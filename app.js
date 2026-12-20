@@ -45,7 +45,7 @@
 
   // ───────────── Zustand ─────────────
   const S = {
-    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [],
+    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {},
     online: new Set(), page: 'overview', arg: null, forumCat: 'all', calDate: firstOfMonth(new Date()), calView: 'month', adminTab: null,
     lastVisit: 0, entered: false
   };
@@ -127,7 +127,7 @@
     async join(name) { return run(db.rpc('arr_join', { p_name: name || null })); },
     async loadAll() {
       const uid = S.user.id;
-      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles] = await Promise.all([
+      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows] = await Promise.all([
         run(db.from('arr_roles').select('id,name,color,perms,rank,created_at').order('rank', { ascending: false })),
         run(db.from('arr_profiles').select('id,display_name,discord_name,character_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at')),
         run(db.from('arr_posts').select('*').order('created_at', { ascending: false }).limit(500)),
@@ -138,10 +138,12 @@
         run(db.from('arr_warnings').select('*').order('created_at', { ascending: false }).limit(1000)),
         run(db.from('arr_settings').select('*').eq('id', 1).maybeSingle()),
         run(db.from('arr_ranks').select('*').order('number', { ascending: false })),
-        run(db.from('arr_member_roles').select('user_id,role_id'))
+        run(db.from('arr_member_roles').select('user_id,role_id')),
+        run(db.rpc('arr_service_numbers'))
       ]);
       const replyCounts = {}; replies.forEach(r => { replyCounts[r.post_id] = (replyCounts[r.post_id] || 0) + 1; });
-      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles };
+      const dns = {}; (dnRows || []).forEach(x => { dns[x.user_id] = x.service_number; });
+      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns };
     },
     async loadReplies(postId) { return run(db.from('arr_replies').select('*').eq('post_id', postId).order('created_at')); },
     async updateMe(patch) { return run(db.from('arr_profiles').update(patch).eq('id', S.user.id)); },
@@ -202,10 +204,10 @@
     const memberRoles = [{ user_id: 'u2', role_id: 'r1' }, { user_id: 'u4', role_id: 'r2' }];
     const P = (i, name, rank, status, extra = {}) => ({ id: i, display_name: name, discord_name: null, character_name: null, bio: null, rank_id: rank, status, is_owner: false, show_online: true, notify_enabled: true, last_seen_at: iso(now - 5 * H), created_at: iso(now - 30 * D), ...extra });
     const profiles = [
-      P('u1', 'Mary-Beth', 'k1', 'active', { is_owner: true, character_name: 'Dr. Mary-Beth Gaskill', bio: 'Koordiniert die medizinische Versorgung in Valentine.', discord_name: 'marybeth' }),
-      P('u2', 'Elias Crowe', 'k3', 'active', { character_name: 'Dr. Elias Crowe', bio: 'Unterwegs zwischen Valentine und Strawberry.' }),
+      P('u1', 'Mary-Beth', 'k1', 'active', { is_owner: true, service_number: '1', character_name: 'Dr. Mary-Beth Gaskill', bio: 'Koordiniert die medizinische Versorgung in Valentine.', discord_name: 'marybeth' }),
+      P('u2', 'Elias Crowe', 'k3', 'active', { service_number: '4', character_name: 'Dr. Elias Crowe', bio: 'Unterwegs zwischen Valentine und Strawberry.' }),
       P('u3', 'Jonah Reed', 'k4', 'active', { bio: 'Bereitschaft und Erstversorgung.' }),
-      P('u4', 'Clara Whitmore', 'k2', 'active', { bio: 'Sprechstunde in Saint Denis.' }),
+      P('u4', 'Clara Whitmore', 'k2', 'active', { service_number: '2', bio: 'Sprechstunde in Saint Denis.' }),
       P('u5', 'Arthur Bell', 'k5', 'active'),
       P('u6', 'Rose Carter', 'k4', 'active'),
       P('u7', 'Samuel Pike', null, 'pending', { discord_name: 'sam_pike', character_name: 'Samuel Pike', created_at: iso(now - 2 * H) })
@@ -242,7 +244,7 @@
     const me = () => profiles.find(p => p.id === ME);
     return {
       async join() { return clone(me()); },
-      async loadAll() { return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles }); },
+      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns }); },
       async loadReplies(pid) { return clone(replies.filter(r => r.post_id === pid)); },
       async updateMe(patch) { Object.assign(me(), patch); },
       async createPost(row) { const p = { id: id(), author_id: ME, pinned: false, created_at: iso(Date.now()), updated_at: iso(Date.now()), ...row }; posts.unshift(p); return clone(p); },
@@ -438,18 +440,31 @@
   }
 
   function renderMembers() {
-    const q = ($('#member-search').value || '').toLowerCase().trim();
-    const onlyOnline = $('#member-filter').value === 'online';
+    const fillSel = (sel, items, first) => { const el = $(sel), v = el.value; el.innerHTML = `<option value="">${first}</option>` + items.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join(''); el.value = items.some(([id]) => id === v) ? v : ''; };
+    fillSel('#member-role-filter', sortedRoleList().map(r => [r.id, r.name]), 'Rolle: Alle');
+    fillSel('#member-rank-filter', sortedRanks().map(r => [r.id, `${r.name} (${r.number})`]), 'Rang: Alle');
+    const q = ($('#member-search').value || '').toLowerCase().trim(), onlyOnline = $('#member-filter').value === 'online';
+    const roleF = $('#member-role-filter').value, rankF = $('#member-rank-filter').value, sort = $('#member-sort').value;
+    const dn = p => S.dns[p.id] || '';
+    const byName = (a, b) => a.display_name.localeCompare(b.display_name, 'de');
+    const sorter = { rank: (a, b) => (rankOf(b) - rankOf(a)) || byName(a, b), name: byName, date: (a, b) => new Date(a.created_at) - new Date(b.created_at), dn: (a, b) => ((Number(dn(a)) || 1e9) - (Number(dn(b)) || 1e9)) || byName(a, b) }[sort] || byName;
     const list = activeMembers()
-      .filter(p => !q || [p.display_name, p.character_name, p.discord_name, roleLabel(p), p.bio].join(' ').toLowerCase().includes(q))
+      .filter(p => !q || [p.display_name, p.character_name, p.discord_name, dn(p), roleLabel(p)].join(' ').toLowerCase().includes(q))
       .filter(p => !onlyOnline || isOnline(p.id))
-      .sort((a, b) => (rankOf(b) - rankOf(a)) || a.display_name.localeCompare(b.display_name, 'de'));
+      .filter(p => !roleF || rolesOfP(p).some(r => r.id === roleF))
+      .filter(p => !rankF || rankOfP(p)?.id === rankF)
+      .sort(sorter);
     $('#members-pill').textContent = `${activeMembers().length} MITGLIEDER`;
     $('#members-grid').innerHTML = list.map(p => {
-      const on = isOnline(p.id);
-      return `<button class="panel member-card" data-member="${p.id}">${avatar(p, 'member-avatar')}<div class="member-copy"><h3>${esc(p.display_name)}</h3>${roleTag(p)}${rolesChips(p)}${p.character_name ? `<p class="char-line">${esc(p.character_name)}</p>` : ''}${p.bio ? `<p class="muted">${esc(p.bio)}</p>` : ''}</div><span class="member-state"><i class="status-dot ${on ? '' : 'off'}"></i>${on ? 'Online' : (can('members_lastseen') && p.last_seen_at ? rel(p.last_seen_at) : 'Offline')}</span></button>`;
-    }).join('') || '<div class="panel empty-panel">Keine Mitglieder gefunden.</div>';
+      const on = isOnline(p.id), rk = rankOfP(p), roles = rolesOfP(p);
+      return `<tr><td><button type="button" class="member-name" data-member="${p.id}"><span class="av-wrap">${avatar(p, 'avatar')}<i class="status-dot ${on ? '' : 'off'}" title="${on ? 'Online' : 'Offline'}"></i></span><span><span class="nm-line"><b>${esc(p.display_name)}</b>${dn(p) ? ` <span class="dn">(DN: ${esc(dn(p))})</span>` : ''}${p.is_owner ? ' <span title="Owner">👑</span>' : ''}</span>${p.character_name ? `<small>${esc(p.character_name)}</small>` : ''}</span></button></td>
+        <td data-label="Rang">${rk ? `<span class="rank-pill" style="--c:${rk.color}"><i></i>${esc(rk.name)} (${rk.number})</span>` : '–'}</td>
+        <td data-label="Einstellung">${fmt(p.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
+        <td data-label="Rollen">${roles.length ? `<span class="chips">${roles.map(roleChip).join('')}</span>` : '<span class="muted">–</span>'}</td>
+        <td class="right"><button type="button" class="button ghost sm-btn" data-member="${p.id}">Akte</button></td></tr>`;
+    }).join('') || '<tr><td colspan="5" class="empty-cell">Keine Mitglieder gefunden.</td></tr>';
   }
+
 
   function openMember(uid) {
     const p = profileById(uid); if (!p) return;
@@ -1140,6 +1155,7 @@
   $('#sidebar-backdrop').addEventListener('click', closeSidebar);
   $('#member-search').addEventListener('input', renderMembers);
   $('#member-filter').addEventListener('change', renderMembers);
+  ['#member-role-filter', '#member-rank-filter', '#member-sort'].forEach(sel => $(sel).addEventListener('change', renderMembers));
   $('#prev-month').addEventListener('click', () => { S.calDate = new Date(S.calDate.getFullYear(), S.calDate.getMonth() - 1, 1); renderCalendar(); });
   $('#next-month').addEventListener('click', () => { S.calDate = new Date(S.calDate.getFullYear(), S.calDate.getMonth() + 1, 1); renderCalendar(); });
   $('#go-today').addEventListener('click', () => { S.calDate = firstOfMonth(new Date()); renderCalendar(); });

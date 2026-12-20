@@ -400,3 +400,13 @@ end;
 $$;
 revoke all on function public.arr_reorder_roles(uuid[]) from public, anon, authenticated;
 grant execute on function public.arr_reorder_roles(uuid[]) to authenticated;
+
+-- ───────── Dienstnummern für die Mitgliederübersicht (nur DN, sonst nichts aus den privaten Zusatzdaten) ─────────
+create or replace function public.arr_service_numbers()
+returns table(user_id uuid, service_number text) language sql stable security definer set search_path = '' as $$
+  select d.user_id, d.service_number from public.arr_member_admin_details d
+  join public.arr_profiles p on p.id = d.user_id and p.status = 'active'
+  where public.arr_is_active() and d.service_number is not null
+$$;
+revoke all on function public.arr_service_numbers() from public, anon, authenticated;
+grant execute on function public.arr_service_numbers() to authenticated;
