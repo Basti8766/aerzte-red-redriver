@@ -129,6 +129,7 @@
     async setMember(uid, status, roleId) { return run(db.rpc('arr_set_member', { p_user: uid, p_status: status, p_role: roleId || null })); },
     async saveRole(r) { return run(db.rpc('arr_save_role', { p_id: r.id || null, p_name: r.name, p_color: r.color, p_rank: r.rank, p_perms: r.perms })); },
     async deleteRole(id) { return run(db.rpc('arr_delete_role', { p_id: id })); },
+    async reorderRoles(ids) { return run(db.rpc('arr_reorder_roles', { p_ids: ids })); },
     async broadcast(title, body) { return run(db.rpc('arr_broadcast', { p_title: title, p_body: body })); }
   };
 
@@ -196,7 +197,8 @@
       async markRead(ids) { notifications.forEach(x => { if (!ids || ids.includes(x.id)) x.read = true; }); },
       async deleteNotifications(ids) { ids.forEach(i => notifications.splice(notifications.findIndex(x => x.id === i), 1)); },
       async setMember(uid, status, roleId) { Object.assign(profiles.find(p => p.id === uid), { status, role_id: roleId || null }); },
-      async saveRole(r) { if (r.id) Object.assign(roles.find(x => x.id === r.id), r); else roles.push({ ...r, id: id() }); roles.sort((a, b) => b.rank - a.rank); },
+      async saveRole(r) { if (r.id) Object.assign(roles.find(x => x.id === r.id), { name: r.name, color: r.color, perms: r.perms }); else roles.push({ ...r, id: id(), rank: Math.min(...roles.map(x => x.rank)) - 1 }); roles.sort((a, b) => b.rank - a.rank); },
+      async reorderRoles(ids) { ids.forEach((rid, i) => { roles.find(x => x.id === rid).rank = 990 - i * 10; }); roles.sort((a, b) => b.rank - a.rank); },
       async deleteRole(rid) { roles.splice(roles.findIndex(r => r.id === rid), 1); profiles.forEach(p => { if (p.role_id === rid) p.role_id = null; }); },
       async broadcast() { return profiles.filter(p => p.status === 'active').length; }
     };
@@ -483,6 +485,14 @@
   }
   function canManage(p) { return p && p.id !== S.me.id && !p.is_owner && rankOf(p) < rankOf(S.me) && (p.status === 'pending' ? (can('members.approve') || can('members.manage')) : can('members.manage')); }
   function assignableRoles() { const mine = rankOf(S.me); return S.roles.filter(r => r.rank < mine).sort((a, b) => b.rank - a.rank); }
+  function sortedRoles() { return [...S.roles].sort((a, b) => (b.rank - a.rank) || String(a.created_at || '').localeCompare(String(b.created_at || ''))); }
+  function lockedCount(list) { const mine = rankOf(S.me); return list.filter(r => r.rank >= mine).length; }
+  function inkOn(hex) { const n = parseInt(String(hex).slice(1), 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l > 0.6 ? '#13201a' : '#f4f7f2'; }
+  async function applyRoleOrder(ids, movedName) {
+    $('#role-list')?.classList.add('busy');
+    if (await guarded(() => api.reorderRoles(ids), movedName ? `„${movedName}“ verschoben.` : null)) await reload();
+    else renderAdmin();
+  }
   function roleSelect(current, attr) { return `<select class="select-box" ${attr}><option value="">Ohne Rolle</option>${assignableRoles().map(r => `<option value="${r.id}" ${r.id === current ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>`; }
 
   function renderAdmin() {
@@ -504,27 +514,28 @@
         return `<div class="admin-row">${avatar(p)}<div class="admin-who"><b>${esc(p.display_name)}${p.id === S.me.id ? ' (du)' : ''}</b><small>${esc(p.character_name || '')}${p.last_seen_at ? ' · zuletzt ' + rel(p.last_seen_at) : ''}</small></div>${ok ? `${roleSelect(p.role_id, 'data-change-role="' + p.id + '"')}<button class="button ghost danger" data-block="${p.id}">Sperren</button>` : roleTag(p)}</div>`;
       }).join('')}</div>`;
     } else if (S.adminTab === 'roles') {
-      const mine = rankOf(S.me);
-      body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">ROLLEN &amp; RECHTE</p><h3>Rollen im Team</h3></div><button class="button primary" data-role-new>＋ Neue Rolle</button></div><p class="muted admin-hint">Höherer Rang = mehr Verantwortung. Wer Mitglieder verwalten darf, kann nur Rollen unter dem eigenen Rang vergeben.</p>${[...S.roles].sort((a, b) => b.rank - a.rank).map(r => {
+      const list = sortedRoles(); const locked = lockedCount(list);
+      body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">ROLLEN &amp; RECHTE</p><h3>Rollen im Team</h3></div><button class="button primary" data-role-new>＋ Neue Rolle</button></div><p class="muted admin-hint">Oben steht die höchste Rolle. Mit ▲ ▼ oder durch Ziehen am ⠿ verschiebst du Rollen. Rollen auf oder über deiner eigenen Stufe kannst du nicht verschieben oder bearbeiten.</p><div id="role-list">${list.map((r, i) => {
         const count = activeMembers().filter(p => p.role_id === r.id).length;
-        return `<div class="admin-row role-row"><span class="role-dot" style="background:${r.color}"></span><div class="admin-who"><b>${esc(r.name)}</b><small>Rang ${r.rank} · ${count} ${count === 1 ? 'Mitglied' : 'Mitglieder'} · ${r.perms.length ? r.perms.map(p => esc(PERMS[p]?.split(' (')[0] || p)).join(', ') : 'nur lesen'}</small></div>${r.rank < mine ? `<button class="button ghost" data-role-edit="${r.id}">Bearbeiten</button>` : '<span class="muted small">über/gleich deinem Rang</span>'}</div>`;
-      }).join('')}</div>`;
+        const lock = i < locked;
+        return `<div class="admin-row role-row ${lock ? 'locked' : ''}" data-rrow="${r.id}"><span class="mv"><span class="grip" ${lock ? '' : 'draggable="true"'} title="${lock ? 'Gesperrt' : 'Ziehen zum Verschieben'}" aria-hidden="true">⠿</span><button type="button" class="icon-button small-icon" data-role-move="-1" data-role-id="${r.id}" aria-label="Nach oben" ${lock || i <= locked ? 'disabled' : ''}>▲</button><button type="button" class="icon-button small-icon" data-role-move="1" data-role-id="${r.id}" aria-label="Nach unten" ${lock || i === list.length - 1 ? 'disabled' : ''}>▼</button></span><div class="admin-who"><span class="role-badge" style="background:${r.color};color:${inkOn(r.color)}">${esc(r.name)}</span><small>${r.perms.length} von ${Object.keys(PERMS).length} Rechten · ${count} ${count === 1 ? 'Mitglied' : 'Mitglieder'}</small></div>${lock ? '<span class="muted small">🔒 deine Stufe oder höher</span>' : `<button class="button ghost" data-role-edit="${r.id}">Bearbeiten</button>`}</div>`;
+      }).join('')}</div></div>`;
     } else if (S.adminTab === 'broadcast') {
       body.innerHTML = `<form class="panel admin-panel" id="broadcast-form"><div class="panel-head"><div><p class="eyebrow">RUNDSCHREIBEN</p><h3>Nachricht an alle Mitglieder</h3></div></div><p class="muted admin-hint">Erscheint bei allen aktiven Mitgliedern unter Benachrichtigungen – auch bei denen, die allgemeine Hinweise ausgeschaltet haben.</p><label class="field">Titel<input name="title" maxlength="120" required placeholder="Zum Beispiel: Dienstplan geändert"></label><label class="field">Nachricht<textarea name="body" rows="4" maxlength="1000" placeholder="Was sollen alle wissen?"></textarea></label><button class="button primary" type="submit">An alle senden</button></form>`;
     }
   }
 
   function openRoleEditor(rid) {
-    const r = rid ? S.roles.find(x => x.id === rid) : { name: '', color: '#57b99a', rank: Math.max(1, Math.min(rankOf(S.me) - 1, 20)), perms: ['forum.post'] };
-    const mineP = myPerms(); const maxRank = Math.min(999, rankOf(S.me) - 1);
+    const r = rid ? S.roles.find(x => x.id === rid) : { name: '', color: '#57b99a', rank: null, perms: ['forum.post'] };
+    const mineP = myPerms();
     modal({
       eyebrow: 'ROLLEN & RECHTE', title: rid ? 'Rolle bearbeiten' : 'Neue Rolle', submit: 'Rolle speichern',
-      body: `<div class="form-grid"><label class="field">Name<input name="name" maxlength="40" required value="${esc(r.name)}"></label><label class="field">Rang (0–${maxRank})<input name="rank" type="number" min="0" max="${maxRank}" required value="${r.rank}"></label></div><label class="field">Farbe<input name="color" type="color" value="${esc(r.color)}" class="color-input"></label><p class="eyebrow">RECHTE</p><div class="perm-checks">${Object.entries(PERMS).map(([k, v]) => `<label class="check-row ${mineP.includes(k) ? '' : 'disabled'}"><input type="checkbox" name="perm" value="${k}" ${r.perms.includes(k) ? 'checked' : ''} ${mineP.includes(k) ? '' : 'disabled'}><span>${esc(v)}</span></label>`).join('')}</div>${rid ? `<div class="item-actions modal-extra"><button type="button" class="text-action danger-text" data-role-delete="${rid}">Rolle löschen</button></div>` : ''}`,
+      body: `<div class="form-grid"><label class="field">Name<input name="name" maxlength="40" required value="${esc(r.name)}"></label><label class="field">Farbe<input name="color" type="color" value="${esc(r.color)}" class="color-input"></label></div>${rid ? '' : '<p class="muted admin-hint">Neue Rollen kommen ganz nach unten. Danach kannst du sie in der Liste nach oben schieben.</p>'}<p class="eyebrow">RECHTE</p><div class="perm-checks">${Object.entries(PERMS).map(([k, v]) => `<label class="check-row ${mineP.includes(k) ? '' : 'disabled'}"><input type="checkbox" name="perm" value="${k}" ${r.perms.includes(k) ? 'checked' : ''} ${mineP.includes(k) ? '' : 'disabled'}><span>${esc(v)}</span></label>`).join('')}</div>${rid ? `<div class="item-actions modal-extra"><button type="button" class="text-action danger-text" data-role-delete="${rid}">Rolle löschen</button></div>` : ''}`,
       onSubmit: async fd => {
         const perms = fd.getAll('perm');
         // Rechte, die man selbst nicht hat, bleiben unverändert erhalten
         if (rid) r.perms.filter(p => !mineP.includes(p)).forEach(p => perms.push(p));
-        const ok = await guarded(() => api.saveRole({ id: rid, name: String(fd.get('name')).trim(), color: String(fd.get('color')), rank: Number(fd.get('rank')), perms }), 'Rolle gespeichert.');
+        const ok = await guarded(() => api.saveRole({ id: rid, name: String(fd.get('name')).trim(), color: String(fd.get('color')), rank: rid ? r.rank : null, perms }), 'Rolle gespeichert.');
         if (ok) await reload();
         return ok;
       }
@@ -655,10 +666,36 @@
     if (d.reject) return confirmBox('Anfrage ablehnen?', `${nameOf(d.reject)} bekommt keinen Zugang. Du kannst das später unter „Gesperrte Konten“ rückgängig machen.`, 'Ablehnen', async () => { const ok = await guarded(() => api.setMember(d.reject, 'blocked', null), 'Anfrage abgelehnt.'); if (ok) await reload(); return ok; });
     if (d.block) return confirmBox('Mitglied sperren?', `${nameOf(d.block)} verliert sofort den Zugang zum Portal.`, 'Sperren', async () => { const ok = await guarded(() => api.setMember(d.block, 'blocked', profileById(d.block)?.role_id), 'Mitglied gesperrt.'); if (ok) await reload(); return ok; });
     if (d.unblock) { if (await guarded(() => api.setMember(d.unblock, 'pending', null), 'Wieder in die Anfragen verschoben.')) await reload(); return; }
+    if (d.roleMove) {
+      const list = sortedRoles(); const i = list.findIndex(r => r.id === d.roleId); const j = i + Number(d.roleMove);
+      if (i < 0 || j < lockedCount(list) || j >= list.length) return;
+      const ids = list.map(r => r.id); [ids[i], ids[j]] = [ids[j], ids[i]];
+      return applyRoleOrder(ids, list[i].name);
+    }
     if (d.roleNew !== undefined) return openRoleEditor(null);
     if (d.roleEdit) return openRoleEditor(d.roleEdit);
     if (d.roleDelete) { const r = S.roles.find(x => x.id === d.roleDelete); return confirmBox(`Rolle „${r.name}“ löschen?`, 'Mitglieder mit dieser Rolle stehen danach ohne Rolle da.', 'Löschen', async () => { const ok = await guarded(() => api.deleteRole(r.id), 'Rolle gelöscht.'); if (ok) await reload(); return ok; }); }
   });
+
+  (() => {
+    let from = null; const box = $('#admin-body');
+    const clear = () => box.querySelectorAll('.dragging,.dropb,.dropa').forEach(x => x.classList.remove('dragging', 'dropb', 'dropa'));
+    box.addEventListener('dragstart', e => { const row = e.target.closest?.('.grip')?.closest('[data-rrow]'); if (!row || row.classList.contains('locked')) { from = null; return; } from = row.dataset.rrow; row.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', from); e.dataTransfer.setDragImage(row, 20, 20); } catch {} });
+    box.addEventListener('dragover', e => { if (!from) return; const row = e.target.closest('[data-rrow]'); if (!row) return; e.preventDefault(); box.querySelectorAll('.dropb,.dropa').forEach(x => x.classList.remove('dropb', 'dropa')); if (row.dataset.rrow === from) return; const rc = row.getBoundingClientRect(); row.classList.add(e.clientY < rc.top + rc.height / 2 ? 'dropb' : 'dropa'); });
+    box.addEventListener('drop', e => {
+      if (!from) return; e.preventDefault();
+      const row = e.target.closest('[data-rrow]'); const list = sortedRoles(); const ids = list.map(r => r.id); const i = ids.indexOf(from);
+      if (row && i >= 0 && row.dataset.rrow !== from) {
+        const rc = row.getBoundingClientRect(), before = e.clientY < rc.top + rc.height / 2;
+        ids.splice(i, 1); let j = ids.indexOf(row.dataset.rrow); if (!before) j++;
+        const locked = lockedCount(list);
+        if (j < locked) toast('Rollen auf oder über deiner Stufe kannst du nicht verschieben.');
+        else { ids.splice(j, 0, from); applyRoleOrder(ids, list[i].name); }
+      }
+      from = null; clear();
+    });
+    box.addEventListener('dragend', () => { from = null; clear(); });
+  })();
 
   document.addEventListener('change', async e => {
     const t = e.target;

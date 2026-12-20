@@ -10,7 +10,7 @@ Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates komme
 
 - **Anmeldung** per E-Mail/Passwort oder Discord, inkl. „Passwort vergessen“
 - **Freischaltung:** Neue Konten landen im Wartebereich, bis die Leitung sie freischaltet. Die allererste Person, die sich anmeldet, wird automatisch Portal-Inhaber.
-- **Rollen & Rechte:** frei anlegbare Rollen mit Rang, Farbe und einzelnen Rechten. Man kann nur Rollen unter dem eigenen Rang vergeben oder bearbeiten.
+- **Rollen & Rechte:** frei anlegbare Rollen mit Farbe und einzelnen Rechten. Sortiert wie in Squad Hub: oben steht die höchste Rolle, verschoben wird mit ▲ ▼ oder per Ziehen am ⠿. Rollen auf oder über der eigenen Stufe kann man weder verschieben noch bearbeiten oder vergeben.
 - **Schwarzes Brett:** Beiträge in drei Bereichen, Antworten, Bearbeiten/Löschen, Anheften, Bekanntmachungen nur mit Recht
 - **Kalender:** Monats- und Listenansicht, Termine mit Ort und Ende, Zu-/Absagen
 - **Benachrichtigungen:** automatisch bei neuen Beiträgen, Antworten, Terminen, Anmeldungen und Freischaltungen, live ohne Neuladen; Rundschreiben an alle
@@ -31,7 +31,7 @@ Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates komme
 | `calendar.manage` | Alle Termine bearbeiten und löschen |
 | `notify.broadcast` | Rundschreiben senden |
 
-Standardrollen: Leitung (100), Arzt (50), Sanitäter (30), Anwärter (10) – alles in der Verwaltung änderbar.
+Standardrollen (von oben nach unten): Leitung, Arzt, Sanitäter, Anwärter – alles in der Verwaltung änderbar.
 
 ## Technik
 

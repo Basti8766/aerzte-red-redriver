@@ -53,3 +53,11 @@ body.light .admin-tabs,body.light .sheet-bio{background:#f2f6f2}body.light .post
 @media(max-width:850px){.sidebar-backdrop{display:block;position:fixed;inset:0;background:#0008;z-index:4;opacity:0;pointer-events:none;transition:.2s}.sidebar-backdrop.show{opacity:1;pointer-events:auto}}
 @media(max-width:620px){.post-detail{padding:17px}.post-title{font-size:22px}.admin-row .select-box{flex:1}.heading-actions{flex-direction:column;align-items:flex-end;gap:8px}.cal-day button.cal-event{height:6px;color:transparent}.admin-panel{padding:15px}}
 @media(max-width:850px){.agenda-panel{display:block!important}}
+.role-row .mv{display:flex;align-items:center;gap:4px}.role-row .mv .icon-button{width:28px;height:28px;font-size:10px}.role-row .mv .icon-button:disabled{opacity:.3;cursor:not-allowed;transform:none}
+.grip{cursor:grab;color:var(--muted-2);font-size:16px;padding:0 4px;user-select:none}.role-row.locked .grip{cursor:not-allowed;opacity:.3}
+.role-badge{display:inline-flex;align-items:center;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.role-row.locked{opacity:.75}.role-row.dragging{opacity:.4}.role-row.dropb{box-shadow:inset 0 2px 0 #62b58f}.role-row.dropa{box-shadow:inset 0 -2px 0 #62b58f}
+@media(max-width:620px){.role-row .grip{display:none}.role-row .admin-who{min-width:100px}}
+#role-list.busy{opacity:.6;pointer-events:none}
+.role-row{flex-wrap:nowrap}.role-row .admin-who{min-width:0;justify-items:start}.role-row .admin-who small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media(max-width:620px){.role-row .button{padding:7px 10px}.role-row .muted.small{font-size:9px;text-align:right}}
