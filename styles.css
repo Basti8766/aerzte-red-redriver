@@ -132,3 +132,4 @@ body.light .data-table th{background:#eef3ef}body.light .role-chip,body.light .c
 .data-table tr.dragging{opacity:.4}.data-table tr.dropb td{box-shadow:inset 0 3px 0 #62b58f}.data-table tr.dropa td{box-shadow:inset 0 -3px 0 #62b58f}
 #rank-table.busy{opacity:.6;pointer-events:none}
 @media(max-width:620px){.data-table .grip{display:none}.data-table .mv-col{width:70px}}
+#role-table.busy{opacity:.6;pointer-events:none}

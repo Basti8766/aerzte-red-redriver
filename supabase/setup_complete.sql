@@ -1654,3 +1654,23 @@ end;
 $$;
 revoke all on function public.arr_reorder_ranks(uuid[]) from public, anon, authenticated;
 grant execute on function public.arr_reorder_ranks(uuid[]) to authenticated;
+
+-- ───────── Rollen sortieren (▲ ▼ / Ziehen): nur Anzeige-Reihenfolge, Spalte rank = Position ─────────
+create or replace function public.arr_reorder_roles(p_ids uuid[])
+returns void language plpgsql security definer set search_path = '' as $$
+declare cur_ids uuid[]; n int;
+begin
+  if not public.arr_can('manage_roles') then raise exception 'Dir fehlt das Recht „Rollen bearbeiten“.'; end if;
+  select coalesce(array_agg(id), '{}') into cur_ids from public.arr_roles;
+  if p_ids is null or cardinality(p_ids) <> cardinality(cur_ids) or not (p_ids @> cur_ids and cur_ids @> p_ids) then
+    raise exception 'Die Rollenliste ist nicht mehr aktuell – bitte neu laden.'; end if;
+  n := cardinality(p_ids);
+  if n > 999 then raise exception 'Zu viele Rollen.'; end if;
+  for i in 1..n loop
+    update public.arr_roles set rank = n - i + 1 where id = p_ids[i];
+  end loop;
+  perform public.arr_log_add('hat die Rollen-Reihenfolge geändert', null, null);
+end;
+$$;
+revoke all on function public.arr_reorder_roles(uuid[]) from public, anon, authenticated;
+grant execute on function public.arr_reorder_roles(uuid[]) to authenticated;

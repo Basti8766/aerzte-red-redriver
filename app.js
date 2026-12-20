@@ -95,7 +95,7 @@
   const rankById = id => S.ranks.find(r => r.id === id) || null;
   const defaultRank = () => S.ranks.find(r => r.is_default) || null;
   const rankOfP = p => p ? (rankById(p.rank_id) || defaultRank()) : null;
-  const rolesOfP = p => p ? S.memberRoles.filter(m => m.user_id === p.id).map(m => roleById(m.role_id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'de')) : [];
+  const rolesOfP = p => p ? S.memberRoles.filter(m => m.user_id === p.id).map(m => roleById(m.role_id)).filter(Boolean).sort((a, b) => ((b.rank || 0) - (a.rank || 0)) || a.name.localeCompare(b.name, 'de')) : [];
   function permsOfP(p) {
     if (!p || p.status !== 'active') return [];
     if (p.is_owner) return Object.keys(PERMS);
@@ -111,7 +111,7 @@
   }
   const myPerms = () => permsOfP(S.me);
   const sortedRanks = () => [...S.ranks].sort((a, b) => (b.number - a.number) || a.name.localeCompare(b.name, 'de'));
-  const sortedRoleList = () => [...S.roles].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const sortedRoleList = () => [...S.roles].sort((a, b) => ((b.rank || 0) - (a.rank || 0)) || a.name.localeCompare(b.name, 'de'));
   const roleChip = r => `<span class="role-chip" style="--c:${r.color}">${esc(r.name)}</span>`;
   const activeMembers = () => S.profiles.filter(p => p.status === 'active');
   const isOnline = id => S.online.has(id);
@@ -128,7 +128,7 @@
     async loadAll() {
       const uid = S.user.id;
       const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles] = await Promise.all([
-        run(db.from('arr_roles').select('id,name,color,perms,created_at').order('name')),
+        run(db.from('arr_roles').select('id,name,color,perms,rank,created_at').order('rank', { ascending: false })),
         run(db.from('arr_profiles').select('id,display_name,discord_name,character_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at')),
         run(db.from('arr_posts').select('*').order('created_at', { ascending: false }).limit(500)),
         run(db.from('arr_replies').select('post_id')),
@@ -167,6 +167,7 @@
     async reorderRanks(ids) { return run(db.rpc('arr_reorder_ranks', { p_ids: ids })); },
     async saveRole(r) { return run(db.rpc('arr_save_role', { p_id: r.id || null, p_name: r.name, p_color: r.color, p_perms: r.perms })); },
     async deleteRole(id) { return run(db.rpc('arr_delete_role', { p_id: id })); },
+    async reorderRoles(ids) { return run(db.rpc('arr_reorder_roles', { p_ids: ids })); },
     async warn(uid, why) { return run(db.rpc('arr_warn', { p_user: uid, p_reason: why })); },
     async timeout(uid, hours, why) { return run(db.rpc('arr_timeout', { p_user: uid, p_hours: hours || 0, p_reason: why || null })); },
     async deleteWarning(id) { return run(db.rpc('arr_delete_warning', { p_id: id })); },
@@ -195,8 +196,8 @@
       { id: 'k5', name: 'Anwärter', number: 1, color: '#92a19f', perms: [...BASIC], is_default: true }
     ];
     const roles = [
-      { id: 'r1', name: 'Ausbilder', color: '#2e6bd6', perms: ['events_create', 'warns_view', 'warn'] },
-      { id: 'r2', name: 'Personalabteilung', color: '#f28c00', perms: ['approve_members', 'users_view', 'users_edit', 'invite'] }
+      { id: 'r1', name: 'Ausbilder', color: '#2e6bd6', rank: 2, perms: ['events_create', 'warns_view', 'warn'] },
+      { id: 'r2', name: 'Personalabteilung', color: '#f28c00', rank: 1, perms: ['approve_members', 'users_view', 'users_edit', 'invite'] }
     ];
     const memberRoles = [{ user_id: 'u2', role_id: 'r1' }, { user_id: 'u4', role_id: 'r2' }];
     const P = (i, name, rank, status, extra = {}) => ({ id: i, display_name: name, discord_name: null, character_name: null, bio: null, rank_id: rank, status, is_owner: false, show_online: true, notify_enabled: true, last_seen_at: iso(now - 5 * H), created_at: iso(now - 30 * D), ...extra });
@@ -261,7 +262,8 @@
       async saveRank(r) { if (r.is_default) ranks.forEach(x => { x.is_default = false; }); if (r.id) Object.assign(ranks.find(x => x.id === r.id), r); else ranks.push({ ...r, id: id() }); },
       async reorderRanks(ids) { ids.forEach((rid, i) => { ranks.find(r => r.id === rid).number = ids.length - i; }); },
       async deleteRank(rid) { ranks.splice(ranks.findIndex(r => r.id === rid), 1); profiles.forEach(p => { if (p.rank_id === rid) p.rank_id = null; }); },
-      async saveRole(r) { if (r.id) Object.assign(roles.find(x => x.id === r.id), r); else roles.push({ ...r, id: id() }); },
+      async saveRole(r) { if (r.id) Object.assign(roles.find(x => x.id === r.id), r); else roles.push({ ...r, id: id(), rank: 0 }); },
+      async reorderRoles(ids) { ids.forEach((rid, i) => { roles.find(r => r.id === rid).rank = ids.length - i; }); },
       async deleteRole(rid) { roles.splice(roles.findIndex(r => r.id === rid), 1); memberRoles.splice(0, memberRoles.length, ...memberRoles.filter(m => m.role_id !== rid)); },
       async warn(uid, why) {
         warnings.unshift({ id: id(), target: uid, by_id: ME, reason: why, created_at: iso(Date.now()) });
@@ -763,13 +765,17 @@
     $('#rank-table')?.classList.add('busy');
     if (await guarded(() => api.reorderRanks(ids), name ? `„${name}“ verschoben.` : null)) await reload(); else renderAdmin();
   }
+  async function applyRoleOrder(ids, name) {
+    $('#role-table')?.classList.add('busy');
+    if (await guarded(() => api.reorderRoles(ids), name ? `„${name}“ verschoben.` : null)) await reload(); else renderAdmin();
+  }
   function renderAdminRoleList(body) {
-    const list = sortedRoleList();
-    body.innerHTML = `<div class="panel admin-panel table-panel"><div class="panel-head"><div><p class="eyebrow">ZUSATZRECHTE</p><h3>Rollen <span class="tip" tabindex="0" title="Rollen werden einzeln angelegt und geben zusätzliche Rechte – unabhängig vom Rang. Ein Benutzer kann beliebig viele Rollen haben.">?</span></h3></div><button type="button" class="button primary" data-role-new>＋ Neue Rolle</button></div>
-      <div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Farbe</th><th>Rechte</th><th>Mitglieder</th><th class="right">Aktionen</th></tr></thead><tbody>${list.map(r => {
-        const ok = roleGrantable(r);
-        return `<tr><td>${roleChip(r)}</td><td>${colorPill(r.color)}</td><td class="perm-list">${r.perms.length ? r.perms.map(k => esc(PERMS[k] || k)).join(' · ') : '<span class="muted">keine</span>'}</td><td>${membersWithRole(r)}</td><td class="right"><div class="row-actions">${ok ? `<button type="button" class="icon-button small-icon" data-role-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-role-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button>` : '<span class="meta" title="Hat Rechte, die du selbst nicht hast">🔒</span>'}</div></td></tr>`;
-      }).join('') || '<tr><td colspan="5" class="empty-cell">Noch keine Rollen – lege z. B. „Ausbilder“ oder „Personalabteilung“ an.</td></tr>'}</tbody></table></div></div>`;
+    const list = sortedRoleList(), last = list.length - 1;
+    body.innerHTML = `<div class="panel admin-panel table-panel"><div class="panel-head"><div><p class="eyebrow">ZUSATZRECHTE</p><h3>Rollen <span class="tip" tabindex="0" title="Rollen werden einzeln angelegt und geben zusätzliche Rechte – unabhängig vom Rang. Ein Benutzer kann beliebig viele Rollen haben. Mit ▲ ▼ oder Ziehen am ⠿ legst du die Reihenfolge fest, in der sie angezeigt werden.">?</span></h3></div><button type="button" class="button primary" data-role-new>＋ Neue Rolle</button></div>
+      <div class="table-wrap"><table class="data-table" id="role-table"><thead><tr><th class="mv-col">Reihenfolge</th><th>Name</th><th>Farbe</th><th>Rechte</th><th>Mitglieder</th><th class="right">Aktionen</th></tr></thead><tbody>${list.map(r => {
+        const ok = roleGrantable(r), i = list.indexOf(r);
+        return `<tr data-rl="${r.id}"><td class="mv-col"><span class="mv"><span class="grip" draggable="true" title="Ziehen zum Verschieben" aria-hidden="true">⠿</span><button type="button" class="mvb" data-rl-move="-1" data-rl-id="${r.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rl-move="1" data-rl-id="${r.id}" aria-label="Nach unten" ${i === last ? 'disabled' : ''}>▼</button></span></td><td>${roleChip(r)}</td><td>${colorPill(r.color)}</td><td class="perm-list">${r.perms.length ? r.perms.map(k => esc(PERMS[k] || k)).join(' · ') : '<span class="muted">keine</span>'}</td><td>${membersWithRole(r)}</td><td class="right"><div class="row-actions">${ok ? `<button type="button" class="icon-button small-icon" data-role-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-role-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button>` : '<span class="meta" title="Hat Rechte, die du selbst nicht hast">🔒</span>'}</div></td></tr>`;
+      }).join('') || '<tr><td colspan="6" class="empty-cell">Noch keine Rollen – lege z. B. „Ausbilder“ oder „Personalabteilung“ an.</td></tr>'}</tbody></table></div></div>`;
   }
   function permChecks(current, keepLocked) {
     const mineP = myPerms(), owner = S.me.is_owner;
@@ -1037,12 +1043,37 @@
     if (d.rankNew !== undefined) return openRankEditor(null);
     if (d.rankEdit) return openRankEditor(d.rankEdit);
     if (d.rankDel) { if (!armed(t, '✓?')) return; const r = rankById(d.rankDel); if (await guarded(() => api.deleteRank(d.rankDel), `Rang „${r?.name}“ gelöscht.`)) await reload(); return; }
+    if (d.rlMove) {
+      const list = sortedRoleList(), i = list.findIndex(r => r.id === d.rlId), j = i + Number(d.rlMove);
+      if (i < 0 || j < 0 || j >= list.length) return;
+      const ids = list.map(r => r.id); [ids[i], ids[j]] = [ids[j], ids[i]];
+      return applyRoleOrder(ids, list[i].name);
+    }
     if (d.roleNew !== undefined) return openRoleEditor(null);
     if (d.roleEdit) return openRoleEditor(d.roleEdit);
     if (d.roleDel) { if (!armed(t, '✓?')) return; const r = roleById(d.roleDel); if (await guarded(() => api.deleteRole(d.roleDel), `Rolle „${r?.name}“ gelöscht.`)) await reload(); return; }
     if (d.pickColor) { const inp = t.closest('form')?.querySelector('input[name=color]'); if (inp) inp.value = d.pickColor; return; }
     if (d.permAll) { const on = d.permAll === '1'; t.closest('form')?.querySelectorAll('input[name=perm]:not([disabled])').forEach(i => { i.checked = on; }); return; }
   });
+
+  // Rollen ziehen (am ⠿)
+  (() => {
+    let from = null; const box = $('#admin-body');
+    const clear = () => box.querySelectorAll('[data-rl].dragging,[data-rl].dropb,[data-rl].dropa').forEach(x => x.classList.remove('dragging', 'dropb', 'dropa'));
+    box.addEventListener('dragstart', e => { const it = e.target.closest?.('.grip')?.closest('[data-rl]'); if (!it) { from = null; return; } from = it.dataset.rl; it.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', from); e.dataTransfer.setDragImage(it, 20, 20); } catch {} });
+    box.addEventListener('dragover', e => { if (!from) return; const it = e.target.closest('[data-rl]'); if (!it) return; e.preventDefault(); box.querySelectorAll('[data-rl].dropb,[data-rl].dropa').forEach(x => x.classList.remove('dropb', 'dropa')); if (it.dataset.rl === from) return; const rc = it.getBoundingClientRect(); it.classList.add(e.clientY < rc.top + rc.height / 2 ? 'dropb' : 'dropa'); });
+    box.addEventListener('drop', e => {
+      if (!from) return; e.preventDefault();
+      const it = e.target.closest('[data-rl]'), list = sortedRoleList(), ids = list.map(r => r.id), i = ids.indexOf(from);
+      if (it && i >= 0 && it.dataset.rl !== from) {
+        const rc = it.getBoundingClientRect(), before = e.clientY < rc.top + rc.height / 2;
+        ids.splice(i, 1); let j = ids.indexOf(it.dataset.rl); if (!before) j++;
+        ids.splice(j, 0, from); applyRoleOrder(ids, list[i].name);
+      }
+      from = null; clear();
+    });
+    box.addEventListener('dragend', () => { from = null; clear(); });
+  })();
 
   // Ränge ziehen (am ⠿)
   (() => {
