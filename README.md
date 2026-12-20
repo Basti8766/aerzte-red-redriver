@@ -1,22 +1,50 @@
 # Ärzte Red Redriver – internes RP-Portal
 
-Statisches Webportal für die RDR 2 RP Gemeinschaft **Ärzte Red Redriver**. Das Projekt ist für rund 10–15 Mitglieder ausgelegt und nutzt GitHub Pages für die Oberfläche sowie Supabase für Auth, Datenbank und Realtime.
+Webportal für die RDR 2 RP-Gemeinschaft **Ärzte Red Redriver** (ausgelegt für rund 10–15 Mitglieder).
+Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates kommen von Supabase.
+
+**Adresse:** https://basti8766.github.io/aerzte-red-redriver/
+**Vorschau mit Beispieldaten (ohne Login):** https://basti8766.github.io/aerzte-red-redriver/?preview=1
+
+## Funktionen
+
+- **Anmeldung** per E-Mail/Passwort oder Discord, inkl. „Passwort vergessen“
+- **Freischaltung:** Neue Konten landen im Wartebereich, bis die Leitung sie freischaltet. Die allererste Person, die sich anmeldet, wird automatisch Portal-Inhaber.
+- **Rollen & Rechte:** frei anlegbare Rollen mit Rang, Farbe und einzelnen Rechten. Man kann nur Rollen unter dem eigenen Rang vergeben oder bearbeiten.
+- **Schwarzes Brett:** Beiträge in drei Bereichen, Antworten, Bearbeiten/Löschen, Anheften, Bekanntmachungen nur mit Recht
+- **Kalender:** Monats- und Listenansicht, Termine mit Ort und Ende, Zu-/Absagen
+- **Benachrichtigungen:** automatisch bei neuen Beiträgen, Antworten, Terminen, Anmeldungen und Freischaltungen, live ohne Neuladen; Rundschreiben an alle
+- **Mitglieder:** echte Mitgliederliste mit Online-Status, Suche, Profilansicht
+- Profil, Einstellungen (Online-Status unsichtbar, Benachrichtigungen, Hell/Dunkel, Passwort)
+
+### Rechte
+
+| Recht | Bedeutung |
+|---|---|
+| `members.approve` | Neue Mitglieder freischalten |
+| `members.manage` | Rollen vergeben, Mitglieder sperren |
+| `roles.manage` | Rollen anlegen und bearbeiten |
+| `forum.post` | Beiträge und Antworten schreiben |
+| `forum.announce` | Bekanntmachungen veröffentlichen |
+| `forum.moderate` | Anheften, fremde Beiträge bearbeiten/löschen |
+| `calendar.create` | Termine erstellen (eigene bearbeiten) |
+| `calendar.manage` | Alle Termine bearbeiten und löschen |
+| `notify.broadcast` | Rundschreiben senden |
+
+Standardrollen: Leitung (100), Arzt (50), Sanitäter (30), Anwärter (10) – alles in der Verwaltung änderbar.
+
+## Technik
+
+- Supabase-Projekt: das gleiche wie Squad Hub (`wlnimmedzesyddaunahm`), aber mit eigenen Tabellen und Funktionen mit Präfix `arr_`. Die Konten (Logins) sind gemeinsam, der Portal-Zugang wird aber getrennt freigeschaltet.
+- `supabase/schema.sql` enthält das komplette Schema inklusive Sicherheitsregeln (RLS). Es ist bereits eingespielt und kann gefahrlos erneut ausgeführt werden.
+- Alle Rechte werden in der Datenbank geprüft – die Oberfläche blendet nur aus, was man nicht darf.
+- `config.js` enthält nur den öffentlichen *publishable key*. Niemals einen `service_role`- oder Secret-Key eintragen.
+
+## Einmalige Einstellungen in Supabase
+
+Im Supabase-Dashboard unter **Authentication → URL Configuration → Redirect URLs** muss
+`https://basti8766.github.io/aerzte-red-redriver/**` eingetragen sein. Sonst führen Bestätigungs-Mails und der Discord-Login zurück zu Squad Hub.
 
 ## Lokal starten
 
-`index.html` kann über einen lokalen Webserver geöffnet werden, zum Beispiel `python3 -m http.server 8000`. Für reine UI-Vorschau ohne Supabase auf `/?preview=1` gehen.
-
-## Supabase verbinden
-
-1. Im Supabase-Projekt **Project Settings → API Keys** den *publishable key* kopieren.
-2. In `config.js` `PASTE_SUPABASE_PUBLISHABLE_KEY_HERE` ersetzen. Niemals den `service_role`- oder Secret-Key in den Browser eintragen.
-3. `supabase/schema.sql` im SQL Editor des Projekts ausführen.
-4. In **Authentication → URL Configuration** die lokale URL sowie später `https://basti8766.github.io/aerzte-red-redriver/` eintragen.
-5. In **Authentication → Providers** Discord aktivieren und Discord OAuth Client ID/Secret hinterlegen. Redirect-URI aus Supabase in Discord Developer Portal eintragen.
-6. GitHub Repository → **Settings → Pages** auf *GitHub Actions* setzen. Nach Push auf `main` veröffentlicht der Workflow die Seite.
-
-Die Registrierung ist zunächst offen. Für den kleinen Mitgliederkreis kann die Admin-Freigabe in Supabase über `profiles.is_approved` gesetzt werden. Neue Konten sind bis zur Freigabe nicht für Portal-Daten zugelassen. Rollenbezeichnungen und Verwaltungsrechte sind absichtlich noch nicht festgelegt.
-
-## Enthalten
-
-Login/Registrierung (E-Mail/Passwort) und Discord OAuth, Profile, Online-Präsenz, Forum-Grundfunktionen, Kalender, Benachrichtigungen, Farbschema, responsive Portalnavigation und eine Basis-Adminseite. Die Oberfläche zeigt im Vorschau-Modus Beispieldaten, echte Daten werden aus Supabase gelesen.
+`python3 -m http.server 8000` im Projektordner, dann `http://localhost:8000/?preview=1` öffnen.
