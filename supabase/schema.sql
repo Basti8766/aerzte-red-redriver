@@ -34,6 +34,14 @@ create table if not exists public.arr_profiles (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.arr_member_admin_details (
+  user_id uuid primary key references public.arr_profiles(id) on delete cascade,
+  service_number text check (service_number is null or service_number ~ '^[0-9]{1,8}$'),
+  birthday date,
+  requested_department text check (requested_department is null or char_length(requested_department) <= 80),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.arr_posts (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(title) between 3 and 120),
@@ -223,38 +231,7 @@ begin
 end;
 $$;
 
--- Reihenfolge der Rollen festlegen (wie in Squad Hub: oben = höchste Rolle).
--- Rollen auf oder über der eigenen Stufe bleiben unverändert oben stehen.
-create or replace function public.arr_reorder_roles(p_ids uuid[])
-returns void language plpgsql security definer set search_path = '' as $$
-declare
-  my_rank int := public.arr_rank_of(auth.uid());
-  cur_ids uuid[];
-  locked uuid[];
-  movable uuid[];
-  k int; m int; base int; step int;
-begin
-  if not public.arr_can('roles.manage') then raise exception 'Dir fehlt das Recht, Rollen zu verwalten.'; end if;
-  select coalesce(array_agg(id), '{}') into cur_ids from public.arr_roles;
-  if p_ids is null or cardinality(p_ids) <> cardinality(cur_ids) or not (p_ids @> cur_ids and cur_ids @> p_ids) then
-    raise exception 'Die Rollenliste ist nicht mehr aktuell – bitte neu laden.'; end if;
-  select coalesce(array_agg(id), '{}') into locked from public.arr_roles where rank >= my_rank;
-  k := cardinality(locked);
-  if k > 0 and not (p_ids[1:k] @> locked and locked @> p_ids[1:k]) then
-    raise exception 'Rollen auf oder über deiner Stufe kannst du nicht verschieben.'; end if;
-  movable := p_ids[k + 1 : cardinality(p_ids)];
-  m := cardinality(movable);
-  if m = 0 then return; end if;
-  base := least(my_rank, 1000);
-  step := greatest(1, least(10, base / (m + 1)));
-  if base - step * m < 0 then raise exception 'Zu viele Rollen unter deiner Stufe.'; end if;
-  for i in 1..m loop
-    update public.arr_roles set rank = base - step * i where id = movable[i];
-  end loop;
-end;
-$$;
-
--- Rolle anlegen oder ändern (Name, Farbe, Rechte). Neue Rollen kommen ganz nach unten.
+-- Rolle anlegen oder ändern.
 create or replace function public.arr_save_role(p_id uuid, p_name text, p_color text, p_rank int, p_perms text[])
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
@@ -263,20 +240,18 @@ declare
   my_perms text[] := coalesce((select r.perms from public.arr_profiles m join public.arr_roles r on r.id = m.role_id where m.id = auth.uid()), '{}');
   old_rank int;
   rid uuid;
-  ord uuid[];
 begin
   if not public.arr_can('roles.manage') then raise exception 'Dir fehlt das Recht, Rollen zu verwalten.'; end if;
+  if p_rank >= my_rank then raise exception 'Der Rang muss unter deinem eigenen liegen (%).', my_rank; end if;
   if not is_owner and not (coalesce(p_perms, '{}') <@ my_perms) then
     raise exception 'Du kannst nur Rechte vergeben, die du selbst hast.'; end if;
   if p_id is null then
-    insert into public.arr_roles(name, color, rank, perms) values (trim(p_name), p_color, 0, coalesce(p_perms, '{}')) returning id into rid;
-    select array_agg(id order by rank desc, created_at) into ord from public.arr_roles where id <> rid;
-    perform public.arr_reorder_roles(coalesce(ord, '{}') || rid);
+    insert into public.arr_roles(name, color, rank, perms) values (trim(p_name), p_color, p_rank, coalesce(p_perms, '{}')) returning id into rid;
   else
     select rank into old_rank from public.arr_roles where id = p_id for update;
     if not found then raise exception 'Rolle nicht gefunden.'; end if;
     if old_rank >= my_rank then raise exception 'Diese Rolle steht gleich oder über deiner.'; end if;
-    update public.arr_roles set name = trim(p_name), color = p_color, perms = coalesce(p_perms, '{}')
+    update public.arr_roles set name = trim(p_name), color = p_color, rank = p_rank, perms = coalesce(p_perms, '{}')
     where id = p_id returning id into rid;
   end if;
   return rid;
@@ -419,7 +394,7 @@ for each row execute function public.arr_on_event();
 
 -- ───────────────────────── Zugriffsrechte ─────────────────────────
 do $$ declare t text; begin
-  foreach t in array array['arr_roles','arr_profiles','arr_posts','arr_replies','arr_events','arr_rsvps','arr_notifications'] loop
+  foreach t in array array['arr_roles','arr_profiles','arr_member_admin_details','arr_posts','arr_replies','arr_events','arr_rsvps','arr_notifications'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
   end loop;
@@ -440,7 +415,7 @@ grant update (read) on public.arr_notifications to authenticated;
 
 do $$ declare f text; begin
   foreach f in array array['arr_is_active()','arr_can(text)','arr_rank_of(uuid)','arr_notify_users(uuid[],text,text,text,text)',
-    'arr_join(text)','arr_set_member(uuid,text,uuid)','arr_save_role(uuid,text,text,int,text[])','arr_delete_role(uuid)','arr_reorder_roles(uuid[])',
+    'arr_join(text)','arr_set_member(uuid,text,uuid)','arr_save_role(uuid,text,text,int,text[])','arr_delete_role(uuid)',
     'arr_broadcast(text,text)','arr_on_post()','arr_on_reply()','arr_on_event()'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;
@@ -452,7 +427,6 @@ grant execute on function public.arr_join(text) to authenticated;
 grant execute on function public.arr_set_member(uuid,text,uuid) to authenticated;
 grant execute on function public.arr_save_role(uuid,text,text,int,text[]) to authenticated;
 grant execute on function public.arr_delete_role(uuid) to authenticated;
-grant execute on function public.arr_reorder_roles(uuid[]) to authenticated;
 grant execute on function public.arr_broadcast(text,text) to authenticated;
 
 -- Rollen: alle Angemeldeten dürfen lesen (nur Namen/Farben), Änderungen nur per Funktion.
