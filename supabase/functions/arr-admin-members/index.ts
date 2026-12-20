@@ -55,8 +55,8 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await callerClient.rpc("arr_can", { p: perm });
     return !error && data === true;
   };
-  const [canAssign, canInvite] = await Promise.all([can("assign_roles"), can("invite")]);
-  if (!canAssign && !canInvite) return reply(origin, { error: "Dir fehlt das Recht „Rollen zuweisen“." }, 403);
+  const [canView, canEdit, canInvite, canRanks, canRoles] = await Promise.all([can("users_view"), can("users_edit"), can("invite"), can("assign_ranks"), can("assign_roles")]);
+  if (!canView && !canInvite && !canEdit) return reply(origin, { error: "Dir fehlt das Recht „Benutzerübersicht sehen“." }, 403);
   const { data: callerRank, error: rankError } = await callerClient.rpc("arr_rank_of", { p_user: authData.user.id });
   if (rankError || typeof callerRank !== "number") return reply(origin, { error: "Dein Rang konnte nicht geprüft werden." }, 403);
 
@@ -67,19 +67,18 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json();
     if (body.action === "list") {
-      if (!canAssign) return reply(origin, { error: "Dir fehlt das Recht „Rollen zuweisen“." }, 403);
+      if (!canView) return reply(origin, { error: "Dir fehlt das Recht „Benutzerübersicht sehen“." }, 403);
       const [{ data: profiles, error: profilesError }, { data: details, error: detailsError }, { data: roles, error: rolesError }] = await Promise.all([
-        admin.from("arr_profiles").select("id,display_name,character_name,discord_name,role_id,status,is_owner,created_at,timeout_until"),
+        admin.from("arr_profiles").select("id,display_name,character_name,discord_name,rank_id,status,is_owner,created_at,timeout_until"),
         admin.from("arr_member_admin_details").select("user_id,service_number,birthday,requested_department"),
-        admin.from("arr_roles").select("id,name,rank,color,perms,is_default"),
+        admin.from("arr_member_roles").select("user_id,role_id"),
       ]);
       if (profilesError || detailsError || rolesError) throw profilesError || detailsError || rolesError;
       const detailsByUser = new Map((details || []).map((x) => [x.user_id, x]));
-      const rolesById = new Map((roles || []).map((x) => [x.id, x]));
       const members = (profiles || []).map((p) => ({
         ...p,
         ...(detailsByUser.get(p.id) || {}),
-        role: rolesById.get(p.role_id) || null,
+        role_ids: (roles || []).filter((x) => x.user_id === p.id).map((x) => x.role_id),
       }));
       return reply(origin, { members });
     }
@@ -91,15 +90,28 @@ Deno.serve(async (req: Request) => {
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(origin, { error: "Bitte eine gültige E-Mail-Adresse eingeben." }, 400);
       if (!displayName) return reply(origin, { error: "Bitte einen Anzeigenamen angeben." }, 400);
 
-      let roleId: string | null = cleanText(body.role_id, 64);
-      if (!roleId) {
-        const { data: def } = await admin.from("arr_roles").select("id").eq("is_default", true).maybeSingle();
-        roleId = def?.id ?? null;
+      let rankId: string | null = cleanText(body.rank_id, 64);
+      if (rankId && !canRanks) {
+        const { data: def } = await admin.from("arr_ranks").select("id").eq("is_default", true).maybeSingle();
+        if (def?.id !== rankId) return reply(origin, { error: "Ohne „Ränge zuweisen“ kannst du nur mit dem Standardrang einladen." }, 403);
       }
-      if (roleId) {
-        const { data: role, error: roleError } = await admin.from("arr_roles").select("rank").eq("id", roleId).maybeSingle();
-        if (roleError || !role) return reply(origin, { error: "Die ausgewählte Rolle wurde nicht gefunden." }, 400);
-        if (role.rank >= callerRank) return reply(origin, { error: "Du kannst nur eine Rolle unter deinem eigenen Rang vergeben." }, 403);
+      if (!rankId) {
+        const { data: def } = await admin.from("arr_ranks").select("id").eq("is_default", true).maybeSingle();
+        rankId = def?.id ?? null;
+      }
+      if (rankId) {
+        const { data: rank, error: rankErr } = await admin.from("arr_ranks").select("number").eq("id", rankId).maybeSingle();
+        if (rankErr || !rank) return reply(origin, { error: "Der ausgewählte Rang wurde nicht gefunden." }, 400);
+        if (rank.number >= callerRank) return reply(origin, { error: "Du kannst nur einen Rang unter deinem eigenen vergeben." }, 403);
+      }
+      const roleIds: string[] = Array.isArray(body.role_ids) ? body.role_ids.filter((x: unknown) => typeof x === "string").slice(0, 30) : [];
+      if (roleIds.length) {
+        if (!canRoles) return reply(origin, { error: "Dir fehlt das Recht „Rollen zuweisen“." }, 403);
+        const { data: myPerms } = await callerClient.rpc("arr_perms_of", { p_user: authData.user.id });
+        const { data: roleRows } = await admin.from("arr_roles").select("id,name,perms").in("id", roleIds);
+        const mine = new Set<string>(Array.isArray(myPerms) ? myPerms : []);
+        const tooMuch = (roleRows || []).filter((r) => !(r.perms || []).every((x: string) => mine.has(x)));
+        if (callerRank < 1000 && tooMuch.length) return reply(origin, { error: "Diese Rolle hat Rechte, die du selbst nicht hast: " + tooMuch.map((r) => r.name).join(", ") }, 403);
       }
 
       const serviceNumber = cleanText(body.service_number, 8);
@@ -119,7 +131,7 @@ Deno.serve(async (req: Request) => {
         display_name: displayName,
         status: "active",
         is_owner: false,
-        role_id: roleId,
+        rank_id: rankId,
       }, { onConflict: "id" });
       if (profileError) {
         await admin.auth.admin.deleteUser(invitation.user.id);
@@ -137,16 +149,17 @@ Deno.serve(async (req: Request) => {
         await admin.auth.admin.deleteUser(invitation.user.id);
         throw detailsError;
       }
+      if (roleIds.length) await admin.from("arr_member_roles").insert(roleIds.map((r) => ({ user_id: invitation.user.id, role_id: r, assigned_by: authData.user.id })));
       await admin.from("arr_log").insert({ actor: authData.user.id, action: "hat eingeladen:", target: invitation.user.id, detail: email.replace(/(^.).*(@.*$)/, "$1…$2") });
       return reply(origin, { user_id: invitation.user.id });
     }
 
     if (body.action === "update-details") {
-      if (!canAssign) return reply(origin, { error: "Dir fehlt das Recht „Rollen zuweisen“." }, 403);
+      if (!canEdit) return reply(origin, { error: "Dir fehlt das Recht „Benutzerdaten bearbeiten“." }, 403);
       const userId = cleanText(body.user_id, 64);
       const displayName = cleanText(body.display_name, 40);
       if (!userId || !displayName) return reply(origin, { error: "Benutzer und Anzeigename werden benötigt." }, 400);
-      const { data: target, error: targetError } = await admin.from("arr_profiles").select("id,is_owner,role_id").eq("id", userId).maybeSingle();
+      const { data: target, error: targetError } = await admin.from("arr_profiles").select("id,is_owner,rank_id").eq("id", userId).maybeSingle();
       if (targetError || !target) return reply(origin, { error: "Benutzer wurde nicht gefunden." }, 404);
       if (target.is_owner || target.id === authData.user.id) return reply(origin, { error: "Dieses Konto kann hier nicht bearbeitet werden." }, 403);
       const { data: targetRank, error: targetRankError } = await callerClient.rpc("arr_rank_of", { p_user: target.id });

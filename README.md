@@ -10,7 +10,7 @@ Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates komme
 
 - **Anmeldung** per E-Mail/Passwort oder Discord, inkl. „Passwort vergessen“
 - **Freischaltung:** Neue Konten landen im Wartebereich, bis die Leitung sie freischaltet. Die allererste Person, die sich anmeldet, wird automatisch Portal-Inhaber.
-- **Rollen & Rechte wie in Squad Hub:** Rangordnung per Liste, Owner über allen, 20 Rechte in 4 Gruppen, Standardrolle, Verwarnungen mit Auto-Timeout, Timeouts, Protokoll (Details unten)
+- **Ränge + Rollen:** ein Rang pro Benutzer (Nummer = Rangordnung), beliebig viele Rollen mit Zusatzrechten, 35 einzelne Rechte, Verwarnungen mit Auto-Timeout, Timeouts, Protokoll (Details unten)
 - **Schwarzes Brett:** Beiträge in drei Bereichen, Antworten, Bearbeiten/Löschen, Anheften, Bekanntmachungen nur mit Recht
 - **Kalender:** Monats- und Listenansicht, Termine mit Ort und Ende, Zu-/Absagen
 - **Benachrichtigungen:** automatisch bei neuen Beiträgen, Antworten, Terminen, Anmeldungen und Freischaltungen, live ohne Neuladen; Rundschreiben an alle
@@ -18,26 +18,31 @@ Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates komme
 - **Benutzerverwaltung:** Benutzer einladen, Benutzerübersicht mit Dienstnummer, Eintritt, Geburtstag, Wunschabteilung, Rang/Rolle und Aktiv-/Archivstatus
 - Profil, Einstellungen (Online-Status unsichtbar, Benachrichtigungen, Hell/Dunkel, Passwort)
 
-### Rechte (wie in Squad Hub)
+### Ränge, Rollen & Rechte
 
-Rollen stehen in einer Liste – **oben die höchste Rolle**. Der 👑 Owner steht über allen. Man kann nur Leute mit niedrigerer Rolle freischalten, entfernen, verwarnen, timeouten oder ihre Beiträge bearbeiten/löschen – und nur Rollen unterhalb der eigenen vergeben oder bearbeiten.
-Rollen werden unter **Verwaltung → Rollen & Rechte** bearbeitet (aufklappbare Karten, ▲ ▼ oder Ziehen am ⠿, Farben, „Alle Rechte geben“) und gemeinsam mit **„Rollen speichern“** übernommen. Die **Standardrolle** gilt für freigeschaltete Mitglieder ohne eigene Rolle und kann nicht entfernt werden.
+- **Ränge** (Verwaltung → Ränge): Jeder Benutzer hat genau einen Rang mit Name, **Nummer** und Farbe. Die Nummer bestimmt die Rangordnung – höhere Nummer steht darüber, gleiche Nummer = gleiche Stufe. Jeder Rang hat Grundrechte. Der **Standardrang** gilt für neue Mitglieder.
+- **Rollen** (Verwaltung → Rollen): werden einzeln angelegt (z. B. „Ausbilder“, „Personalabteilung“) und geben **zusätzliche** Rechte. Ein Benutzer kann beliebig viele Rollen haben.
+- **Rechte eines Benutzers** = Rechte seines Rangs + Rechte aller seiner Rollen. Der 👑 Owner hat immer alle Rechte.
+- Man kann nur Leute mit niedrigerem Rang verwalten, nur Ränge unterhalb des eigenen vergeben und nur Rollen/Rechte vergeben, die man selbst hat.
+
+35 einzelne Rechte in 5 Gruppen:
 
 | Gruppe | Rechte |
 |---|---|
-| Forum | Forum lesen · Neue Themen erstellen · Im Forum antworten |
-| Bereiche | Kalender sehen · Termine erstellen · Mitgliederliste sehen |
-| Moderation | Beiträge anpinnen · Beiträge anderer bearbeiten · Termine anderer bearbeiten · Beiträge anderer löschen · Timeout vergeben · Verwarnungen geben · Verwarnungen löschen · Ankündigungen schreiben |
-| Verwaltung | Rollen zuweisen · Rollen & Rechte bearbeiten · Mitglieder entfernen · Einladungen erstellen · Protokoll sehen · Rundschreiben senden |
+| Forum | Forum lesen · Neue Themen erstellen · Im Forum antworten · Eigene Beiträge bearbeiten · Eigene Beiträge löschen · Bekanntmachungen schreiben |
+| Kalender | Kalender sehen · Termine erstellen · Eigene Termine bearbeiten & löschen · Zu Terminen zu- und absagen · Zusagen anderer sehen |
+| Mitglieder & Profil | Mitgliederliste sehen · „Zuletzt online“ sehen · Eigenes Profil bearbeiten |
+| Moderation | Beiträge anpinnen · Beiträge anderer bearbeiten · Beiträge anderer löschen · Termine anderer bearbeiten · Termine anderer löschen · Timeout vergeben · Verwarnungen sehen · Verwarnungen geben · Verwarnungen löschen |
+| Verwaltung | Mitglieder freischalten · Ränge zuweisen · Rollen zuweisen · Mitglieder entfernen · Ränge bearbeiten · Rollen bearbeiten · Benutzerübersicht sehen · Benutzerdaten bearbeiten · Einladungen erstellen · Verwarnungs-Regeln ändern · Protokoll sehen · Rundschreiben senden |
 
-**Freischalten:** Verwaltung → Mitglieder, bei der Person eine Rolle statt „Nicht freigeschaltet“ wählen.
-**Verwarnungen:** Ab einer einstellbaren Zahl aktiver Verwarnungen (Standard 3) gibt es automatisch einen Timeout; Verwarnungen verfallen nach einstellbaren Tagen. Im Timeout kann man lesen, aber nichts schreiben.
-**Protokoll:** Alle Verwaltungsaktionen (Freischaltungen, Rollenänderungen, Verwarnungen, Timeouts, gelöschte fremde Beiträge …).
+**Freischalten:** Verwaltung → Mitglieder, bei der Person einen Rang statt „Nicht freigeschaltet“ wählen; Rollen über „＋ Rollen“.
+**Verwarnungen:** Ab einer einstellbaren Zahl aktiver Verwarnungen (Standard 3) gibt es automatisch einen Timeout. Im Timeout kann man lesen, aber nichts schreiben.
+**Protokoll:** Alle Verwaltungsaktionen werden festgehalten.
 
 ## Technik
 
 - Supabase-Projekt: das gleiche wie Squad Hub (`wlnimmedzesyddaunahm`), aber mit eigenen Tabellen und Funktionen mit Präfix `arr_`. Die Konten (Logins) sind gemeinsam, der Portal-Zugang wird aber getrennt freigeschaltet.
-- `supabase/schema.sql` (Grundschema) und danach `supabase/rights_v2.sql` (Rechte-System wie Squad Hub) – beides ist bereits eingespielt und kann gefahrlos erneut ausgeführt werden.
+- `supabase/schema.sql` (Grundschema), danach `rights_v2.sql`, `rights_v3.sql`, `rights_v4.sql` (Ränge + Rollen) – alles eingespielt. Für eine **neue, leere** Datenbank reicht `supabase/setup_complete.sql`.
 - `supabase/functions/arr-admin-members` – Server-Funktion für Benutzerliste, Einladungen und private Zusatzdaten (Dienstnummer, Geburtstag, Wunschabteilung). Bereits bereitgestellt.
 - Alle Rechte werden in der Datenbank geprüft – die Oberfläche blendet nur aus, was man nicht darf.
 - `config.js` enthält nur den öffentlichen *publishable key*. Niemals einen `service_role`- oder Secret-Key eintragen.

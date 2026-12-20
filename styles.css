@@ -104,3 +104,27 @@ body.light .admin-tabs,body.light .sheet-bio{background:#f2f6f2}body.light .post
 .perm-group{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-bottom:8px;width:100%}.perm-group small{width:100%;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--muted-2)}
 body.light .rcard,body.light .wrow{background:#f7faf7}body.light .rrow input[data-f=name],body.light .num-input{background:#f7faf7;color:var(--text)}
 @media(max-width:620px){.arow-actions{width:100%;justify-content:flex-start}.arow-actions .select-box{flex:1}.pgroups{grid-template-columns:1fr}.rcard .grip{display:none}.lockn{margin-left:0}.role-save-bar .select-box{flex:1}}
+
+/* ───── Ränge & Rollen ───── */
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0}
+.role-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 70%,#fff);border-radius:99px;padding:2px 8px;font-size:10px;font-weight:600;white-space:nowrap}
+.role-chip:before{content:'';width:6px;height:6px;border-radius:50%;background:var(--c)}
+.color-pill,.rank-pill{display:inline-flex;align-items:center;gap:6px;border:1px solid color-mix(in srgb,var(--c,#a78bfa) 45%,transparent);background:color-mix(in srgb,var(--c,#a78bfa) 14%,transparent);color:color-mix(in srgb,var(--c,#a78bfa) 75%,#fff);border-radius:99px;padding:4px 10px;font-size:11px;font-weight:600;white-space:nowrap}
+.color-pill i,.rank-pill i{width:7px;height:7px;border-radius:50%;background:var(--c,#a78bfa)}
+.table-panel{padding:0;overflow:hidden}.table-panel>.panel-head{padding:16px 18px;border-bottom:1px solid var(--line);margin:0}
+.table-wrap{overflow:auto}.data-table{width:100%;border-collapse:collapse;min-width:620px}
+.data-table th{font-size:10px;font-weight:500;color:var(--muted);text-align:left;padding:11px 16px;background:var(--surface-2);white-space:nowrap}
+.data-table td{padding:14px 16px;border-top:1px solid var(--line);font-size:12px;vertical-align:middle}
+.data-table tbody tr:hover{background:#ffffff05}.data-table tr.locked{opacity:.65}
+.data-table .num{font-variant-numeric:tabular-nums;font-weight:600}.data-table .right{text-align:right}
+.data-table .perm-list{font-size:10px;color:var(--muted);max-width:420px;line-height:1.5}
+.row-actions{display:inline-flex;gap:6px;justify-content:flex-end}.row-actions .icon-button{width:32px;height:32px;font-size:13px}
+.icon-button.danger{color:#e0a08a;border-color:#5a3a32}
+.std-tag{display:inline-block;margin-left:6px;font-size:9px;font-weight:700;letter-spacing:.5px;color:#d9bd73;background:#3d3420;border-radius:99px;padding:2px 7px;vertical-align:1px}
+.perm-tools{display:flex;gap:8px;margin:0 0 10px}
+.color-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.color-row .color-input{width:52px;height:40px;padding:3px!important;border-radius:8px;border:1px solid #2a3a43;background:#0d171e}
+.std-check{margin:0 0 14px}
+.modal{width:min(760px,calc(100% - 28px))}
+.check-row .role-chip{margin-right:auto}
+body.light .data-table th{background:#eef3ef}body.light .role-chip,body.light .color-pill,body.light .rank-pill{color:color-mix(in srgb,var(--c,#a78bfa) 80%,#000)}
+@media(max-width:620px){.data-table td,.data-table th{padding:10px}.perm-tools{flex-wrap:wrap}}
