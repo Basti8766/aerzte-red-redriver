@@ -128,3 +128,7 @@ body.light .rcard,body.light .wrow{background:#f7faf7}body.light .rrow input[dat
 .check-row .role-chip{margin-right:auto}
 body.light .data-table th{background:#eef3ef}body.light .role-chip,body.light .color-pill,body.light .rank-pill{color:color-mix(in srgb,var(--c,#a78bfa) 80%,#000)}
 @media(max-width:620px){.data-table td,.data-table th{padding:10px}.perm-tools{flex-wrap:wrap}}
+.data-table .mv-col{width:118px}.data-table .mv{display:inline-flex;align-items:center;gap:3px}
+.data-table tr.dragging{opacity:.4}.data-table tr.dropb td{box-shadow:inset 0 3px 0 #62b58f}.data-table tr.dropa td{box-shadow:inset 0 -3px 0 #62b58f}
+#rank-table.busy{opacity:.6;pointer-events:none}
+@media(max-width:620px){.data-table .grip{display:none}.data-table .mv-col{width:70px}}

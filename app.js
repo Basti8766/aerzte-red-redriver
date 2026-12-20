@@ -164,6 +164,7 @@
     async setMemberRoles(uid, ids) { return run(db.rpc('arr_set_member_roles', { p_user: uid, p_roles: ids })); },
     async saveRank(r) { return run(db.rpc('arr_save_rank', { p_id: r.id || null, p_name: r.name, p_number: r.number, p_color: r.color, p_perms: r.perms, p_default: !!r.is_default })); },
     async deleteRank(id) { return run(db.rpc('arr_delete_rank', { p_id: id })); },
+    async reorderRanks(ids) { return run(db.rpc('arr_reorder_ranks', { p_ids: ids })); },
     async saveRole(r) { return run(db.rpc('arr_save_role', { p_id: r.id || null, p_name: r.name, p_color: r.color, p_perms: r.perms })); },
     async deleteRole(id) { return run(db.rpc('arr_delete_role', { p_id: id })); },
     async warn(uid, why) { return run(db.rpc('arr_warn', { p_user: uid, p_reason: why })); },
@@ -258,6 +259,7 @@
       async setMember(uid, status, rankId) { const p = profiles.find(x => x.id === uid); Object.assign(p, { status, rank_id: status === 'active' ? (rankId || ranks.find(r => r.is_default).id) : p.rank_id }); if (status === 'pending') memberRoles.splice(0, memberRoles.length, ...memberRoles.filter(m => m.user_id !== uid)); },
       async setMemberRoles(uid, ids) { memberRoles.splice(0, memberRoles.length, ...memberRoles.filter(m => m.user_id !== uid), ...ids.map(r => ({ user_id: uid, role_id: r }))); },
       async saveRank(r) { if (r.is_default) ranks.forEach(x => { x.is_default = false; }); if (r.id) Object.assign(ranks.find(x => x.id === r.id), r); else ranks.push({ ...r, id: id() }); },
+      async reorderRanks(ids) { ids.forEach((rid, i) => { ranks.find(r => r.id === rid).number = ids.length - i; }); },
       async deleteRank(rid) { ranks.splice(ranks.findIndex(r => r.id === rid), 1); profiles.forEach(p => { if (p.rank_id === rid) p.rank_id = null; }); },
       async saveRole(r) { if (r.id) Object.assign(roles.find(x => x.id === r.id), r); else roles.push({ ...r, id: id() }); },
       async deleteRole(rid) { roles.splice(roles.findIndex(r => r.id === rid), 1); memberRoles.splice(0, memberRoles.length, ...memberRoles.filter(m => m.role_id !== rid)); },
@@ -750,12 +752,16 @@
   const membersWithRole = r => S.memberRoles.filter(m => m.role_id === r.id).length;
   function colorPill(c) { return `<span class="color-pill" style="--c:${esc(c)}"><i></i>${esc(c)}</span>`; }
   function renderAdminRanks(body) {
-    const mine = rankOf(S.me), list = sortedRanks();
-    body.innerHTML = `<div class="panel admin-panel table-panel"><div class="panel-head"><div><p class="eyebrow">RANGORDNUNG</p><h3>Ränge <span class="tip" tabindex="0" title="Jeder Benutzer hat genau einen Rang. Die Nummer bestimmt die Rangordnung: Wer eine höhere Nummer hat, steht darüber. Gleiche Nummer = gleiche Stufe. Ränge geben Grundrechte, Rollen geben zusätzliche Rechte.">?</span></h3></div><button type="button" class="button primary" data-rank-new>＋ Neuer Rang</button></div>
-      <div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Nummer</th><th>Farbe</th><th>Rechte</th><th>Mitglieder</th><th class="right">Aktionen</th></tr></thead><tbody>${list.map(r => {
-        const lock = !S.me.is_owner && r.number >= mine;
-        return `<tr class="${lock ? 'locked' : ''}"><td><b>${esc(r.name)}</b>${r.is_default ? ' <span class="std-tag">Standard</span>' : ''}</td><td class="num">${r.number}</td><td>${colorPill(r.color)}</td><td>${r.perms.length} von ${Object.keys(PERMS).length}</td><td>${membersWithRank(r)}</td><td class="right"><div class="row-actions">${lock ? '<span class="meta">🔒</span>' : `<button type="button" class="icon-button small-icon" data-rank-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button>${r.is_default ? '' : `<button type="button" class="icon-button small-icon danger" data-rank-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button>`}`}</div></td></tr>`;
-      }).join('') || '<tr><td colspan="6" class="empty-cell">Noch keine Ränge.</td></tr>'}</tbody></table></div></div>`;
+    const mine = rankOf(S.me), list = sortedRanks(), locked = S.me.is_owner ? 0 : list.filter(r => r.number >= mine).length, last = list.length - 1;
+    body.innerHTML = `<div class="panel admin-panel table-panel"><div class="panel-head"><div><p class="eyebrow">RANGORDNUNG</p><h3>Ränge <span class="tip" tabindex="0" title="Jeder Benutzer hat genau einen Rang. Die Nummer bestimmt die Rangordnung: Wer eine höhere Nummer hat, steht darüber. Gleiche Nummer = gleiche Stufe. Mit ▲ ▼ oder Ziehen am ⠿ sortierst du die Ränge – die Nummern werden dabei automatisch neu vergeben. Ränge geben Grundrechte, Rollen geben zusätzliche Rechte.">?</span></h3></div><button type="button" class="button primary" data-rank-new>＋ Neuer Rang</button></div>
+      <div class="table-wrap"><table class="data-table" id="rank-table"><thead><tr><th class="mv-col">Reihenfolge</th><th>Name</th><th>Nummer</th><th>Farbe</th><th>Rechte</th><th>Mitglieder</th><th class="right">Aktionen</th></tr></thead><tbody>${list.map(r => {
+        const i = list.indexOf(r), lock = i < locked;
+        return `<tr class="${lock ? 'locked' : ''}" data-rk="${r.id}"><td class="mv-col"><span class="mv"><span class="grip" ${lock ? '' : 'draggable="true"'} title="Ziehen zum Verschieben" aria-hidden="true">⠿</span><button type="button" class="mvb" data-rk-move="-1" data-rk-id="${r.id}" aria-label="Nach oben" ${lock || i <= locked ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rk-move="1" data-rk-id="${r.id}" aria-label="Nach unten" ${lock || i === last ? 'disabled' : ''}>▼</button></span></td><td><b>${esc(r.name)}</b>${r.is_default ? ' <span class="std-tag">Standard</span>' : ''}</td><td class="num">${r.number}</td><td>${colorPill(r.color)}</td><td>${r.perms.length} von ${Object.keys(PERMS).length}</td><td>${membersWithRank(r)}</td><td class="right"><div class="row-actions">${lock ? '<span class="meta">🔒</span>' : `<button type="button" class="icon-button small-icon" data-rank-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button>${r.is_default ? '' : `<button type="button" class="icon-button small-icon danger" data-rank-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button>`}`}</div></td></tr>`;
+      }).join('') || '<tr><td colspan="7" class="empty-cell">Noch keine Ränge.</td></tr>'}</tbody></table></div></div>`;
+  }
+  async function applyRankOrder(ids, name) {
+    $('#rank-table')?.classList.add('busy');
+    if (await guarded(() => api.reorderRanks(ids), name ? `„${name}“ verschoben.` : null)) await reload(); else renderAdmin();
   }
   function renderAdminRoleList(body) {
     const list = sortedRoleList();
@@ -1021,6 +1027,13 @@
     if (d.wdel) { if (!armed(t, '✓?')) return; if (await guarded(() => api.deleteWarning(d.wdel), 'Verwarnung gelöscht.')) await reload(); return; }
     // Verwaltung: Ränge & Rollen
     if (d.rolesFor) return openRolesPicker(d.rolesFor);
+    if (d.rkMove) {
+      const list = sortedRanks(), mine = rankOf(S.me), locked = S.me.is_owner ? 0 : list.filter(r => r.number >= mine).length;
+      const i = list.findIndex(r => r.id === d.rkId), j = i + Number(d.rkMove);
+      if (i < locked || j < locked || j < 0 || j >= list.length) return;
+      const ids = list.map(r => r.id); [ids[i], ids[j]] = [ids[j], ids[i]];
+      return applyRankOrder(ids, list[i].name);
+    }
     if (d.rankNew !== undefined) return openRankEditor(null);
     if (d.rankEdit) return openRankEditor(d.rankEdit);
     if (d.rankDel) { if (!armed(t, '✓?')) return; const r = rankById(d.rankDel); if (await guarded(() => api.deleteRank(d.rankDel), `Rang „${r?.name}“ gelöscht.`)) await reload(); return; }
@@ -1030,6 +1043,27 @@
     if (d.pickColor) { const inp = t.closest('form')?.querySelector('input[name=color]'); if (inp) inp.value = d.pickColor; return; }
     if (d.permAll) { const on = d.permAll === '1'; t.closest('form')?.querySelectorAll('input[name=perm]:not([disabled])').forEach(i => { i.checked = on; }); return; }
   });
+
+  // Ränge ziehen (am ⠿)
+  (() => {
+    let from = null; const box = $('#admin-body');
+    const clear = () => box.querySelectorAll('.dragging,.dropb,.dropa').forEach(x => x.classList.remove('dragging', 'dropb', 'dropa'));
+    box.addEventListener('dragstart', e => { const it = e.target.closest?.('.grip')?.closest('[data-rk]'); if (!it || it.classList.contains('locked')) { from = null; return; } from = it.dataset.rk; it.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', from); e.dataTransfer.setDragImage(it, 20, 20); } catch {} });
+    box.addEventListener('dragover', e => { if (!from) return; const it = e.target.closest('[data-rk]'); if (!it) return; e.preventDefault(); box.querySelectorAll('.dropb,.dropa').forEach(x => x.classList.remove('dropb', 'dropa')); if (it.dataset.rk === from) return; const rc = it.getBoundingClientRect(); it.classList.add(e.clientY < rc.top + rc.height / 2 ? 'dropb' : 'dropa'); });
+    box.addEventListener('drop', e => {
+      if (!from) return; e.preventDefault();
+      const it = e.target.closest('[data-rk]'), list = sortedRanks(), ids = list.map(r => r.id), i = ids.indexOf(from);
+      const mine = rankOf(S.me), locked = S.me.is_owner ? 0 : list.filter(r => r.number >= mine).length;
+      if (it && i >= 0 && it.dataset.rk !== from) {
+        const rc = it.getBoundingClientRect(), before = e.clientY < rc.top + rc.height / 2;
+        ids.splice(i, 1); let j = ids.indexOf(it.dataset.rk); if (!before) j++;
+        if (j < locked) toast('Ränge auf oder über deiner Stufe kannst du nicht verschieben.');
+        else { ids.splice(j, 0, from); applyRankOrder(ids, list[i].name); }
+      }
+      from = null; clear();
+    });
+    box.addEventListener('dragend', () => { from = null; clear(); });
+  })();
 
   document.addEventListener('change', async e => {
     const t = e.target;

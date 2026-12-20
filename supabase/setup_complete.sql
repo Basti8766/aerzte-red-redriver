@@ -1624,3 +1624,33 @@ do $$ begin
     alter publication supabase_realtime add table public.arr_roles;
   end if;
 end $$;
+
+-- ───────── Ränge sortieren (▲ ▼ / Ziehen): Nummern werden nach der Reihenfolge neu vergeben ─────────
+create or replace function public.arr_reorder_ranks(p_ids uuid[])
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  my_rank int := public.arr_rank_of(auth.uid());
+  owner boolean := coalesce((select is_owner from public.arr_profiles where id = auth.uid()), false);
+  cur_ids uuid[]; locked uuid[]; movable uuid[]; k int; m int;
+begin
+  if not public.arr_can('manage_ranks') then raise exception 'Dir fehlt das Recht „Ränge bearbeiten“.'; end if;
+  select coalesce(array_agg(id), '{}') into cur_ids from public.arr_ranks;
+  if p_ids is null or cardinality(p_ids) <> cardinality(cur_ids) or not (p_ids @> cur_ids and cur_ids @> p_ids) then
+    raise exception 'Die Rangliste ist nicht mehr aktuell – bitte neu laden.'; end if;
+  if owner then locked := '{}';
+  else select coalesce(array_agg(id), '{}') into locked from public.arr_ranks where number >= my_rank; end if;
+  k := cardinality(locked);
+  if k > 0 and not (p_ids[1:k] @> locked and locked @> p_ids[1:k]) then
+    raise exception 'Ränge auf oder über deiner Stufe kannst du nicht verschieben.'; end if;
+  movable := p_ids[k + 1 : cardinality(p_ids)];
+  m := cardinality(movable);
+  if m = 0 then return; end if;
+  if m > 99 or (not owner and m >= my_rank) then raise exception 'Zu viele Ränge unter deiner Stufe zum Durchnummerieren.'; end if;
+  for i in 1..m loop
+    update public.arr_ranks set number = m - i + 1 where id = movable[i];
+  end loop;
+  perform public.arr_log_add('hat die Rang-Reihenfolge geändert', null, null);
+end;
+$$;
+revoke all on function public.arr_reorder_ranks(uuid[]) from public, anon, authenticated;
+grant execute on function public.arr_reorder_ranks(uuid[]) to authenticated;
