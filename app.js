@@ -32,7 +32,7 @@
 
   // ───────────── Zustand ─────────────
   const S = {
-    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [],
+    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [],
     online: new Set(), page: 'overview', arg: null, forumCat: 'all', calDate: firstOfMonth(new Date()), calView: 'month', adminTab: null,
     lastVisit: 0, entered: false
   };
@@ -129,8 +129,10 @@
     async setMember(uid, status, roleId) { return run(db.rpc('arr_set_member', { p_user: uid, p_status: status, p_role: roleId || null })); },
     async saveRole(r) { return run(db.rpc('arr_save_role', { p_id: r.id || null, p_name: r.name, p_color: r.color, p_rank: r.rank, p_perms: r.perms })); },
     async deleteRole(id) { return run(db.rpc('arr_delete_role', { p_id: id })); },
-    async reorderRoles(ids) { return run(db.rpc('arr_reorder_roles', { p_ids: ids })); },
-    async broadcast(title, body) { return run(db.rpc('arr_broadcast', { p_title: title, p_body: body })); }
+    async broadcast(title, body) { return run(db.rpc('arr_broadcast', { p_title: title, p_body: body })); },
+    async adminMembers() { const data = await run(db.functions.invoke('arr-admin-members', { body: { action: 'list' } })); return data.members || []; },
+    async inviteMember(row) { return run(db.functions.invoke('arr-admin-members', { body: { action: 'invite', ...row } })); },
+    async updateAdminDetails(uid, row) { return run(db.functions.invoke('arr-admin-members', { body: { action: 'update-details', user_id: uid, ...row } })); }
   };
 
   // ───────────── Datenzugriff: Vorschau (nur im Browser) ─────────────
@@ -197,10 +199,12 @@
       async markRead(ids) { notifications.forEach(x => { if (!ids || ids.includes(x.id)) x.read = true; }); },
       async deleteNotifications(ids) { ids.forEach(i => notifications.splice(notifications.findIndex(x => x.id === i), 1)); },
       async setMember(uid, status, roleId) { Object.assign(profiles.find(p => p.id === uid), { status, role_id: roleId || null }); },
-      async saveRole(r) { if (r.id) Object.assign(roles.find(x => x.id === r.id), { name: r.name, color: r.color, perms: r.perms }); else roles.push({ ...r, id: id(), rank: Math.min(...roles.map(x => x.rank)) - 1 }); roles.sort((a, b) => b.rank - a.rank); },
-      async reorderRoles(ids) { ids.forEach((rid, i) => { roles.find(x => x.id === rid).rank = 990 - i * 10; }); roles.sort((a, b) => b.rank - a.rank); },
+      async saveRole(r) { if (r.id) Object.assign(roles.find(x => x.id === r.id), r); else roles.push({ ...r, id: id() }); roles.sort((a, b) => b.rank - a.rank); },
       async deleteRole(rid) { roles.splice(roles.findIndex(r => r.id === rid), 1); profiles.forEach(p => { if (p.role_id === rid) p.role_id = null; }); },
-      async broadcast() { return profiles.filter(p => p.status === 'active').length; }
+      async broadcast() { return profiles.filter(p => p.status === 'active').length; },
+      async adminMembers() { return clone(profiles.map(p => ({ ...p, service_number: p.service_number || null, birthday: p.birthday || null, requested_department: p.requested_department || null, role: roleById(p.role_id) }))); },
+      async inviteMember(row) { const p = P(id(), row.display_name, row.role_id || null, 'active', { service_number: row.service_number || null, birthday: row.birthday || null, requested_department: row.requested_department || null }); profiles.push(p); return clone(p); },
+      async updateAdminDetails(uid, row) { Object.assign(profiles.find(p => p.id === uid), row); }
     };
   }
   const api = preview ? makeMock() : remote;
@@ -478,21 +482,13 @@
   function adminTabs() {
     const t = [];
     if (can('members.approve') || can('members.manage')) t.push('requests');
-    if (can('members.manage')) t.push('members');
+    if (can('members.manage')) { t.push('users'); t.push('members'); }
     if (can('roles.manage')) t.push('roles');
     if (can('notify.broadcast')) t.push('broadcast');
     return t;
   }
   function canManage(p) { return p && p.id !== S.me.id && !p.is_owner && rankOf(p) < rankOf(S.me) && (p.status === 'pending' ? (can('members.approve') || can('members.manage')) : can('members.manage')); }
   function assignableRoles() { const mine = rankOf(S.me); return S.roles.filter(r => r.rank < mine).sort((a, b) => b.rank - a.rank); }
-  function sortedRoles() { return [...S.roles].sort((a, b) => (b.rank - a.rank) || String(a.created_at || '').localeCompare(String(b.created_at || ''))); }
-  function lockedCount(list) { const mine = rankOf(S.me); return list.filter(r => r.rank >= mine).length; }
-  function inkOn(hex) { const n = parseInt(String(hex).slice(1), 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l > 0.6 ? '#13201a' : '#f4f7f2'; }
-  async function applyRoleOrder(ids, movedName) {
-    $('#role-list')?.classList.add('busy');
-    if (await guarded(() => api.reorderRoles(ids), movedName ? `„${movedName}“ verschoben.` : null)) await reload();
-    else renderAdmin();
-  }
   function roleSelect(current, attr) { return `<select class="select-box" ${attr}><option value="">Ohne Rolle</option>${assignableRoles().map(r => `<option value="${r.id}" ${r.id === current ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>`; }
 
   function renderAdmin() {
@@ -513,29 +509,107 @@
         const ok = canManage(p);
         return `<div class="admin-row">${avatar(p)}<div class="admin-who"><b>${esc(p.display_name)}${p.id === S.me.id ? ' (du)' : ''}</b><small>${esc(p.character_name || '')}${p.last_seen_at ? ' · zuletzt ' + rel(p.last_seen_at) : ''}</small></div>${ok ? `${roleSelect(p.role_id, 'data-change-role="' + p.id + '"')}<button class="button ghost danger" data-block="${p.id}">Sperren</button>` : roleTag(p)}</div>`;
       }).join('')}</div>`;
+    } else if (S.adminTab === 'users') {
+      body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Benutzer werden geladen …</p></div>';
+      loadAdminUsers(body);
     } else if (S.adminTab === 'roles') {
-      const list = sortedRoles(); const locked = lockedCount(list);
-      body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">ROLLEN &amp; RECHTE</p><h3>Rollen im Team</h3></div><button class="button primary" data-role-new>＋ Neue Rolle</button></div><p class="muted admin-hint">Oben steht die höchste Rolle. Mit ▲ ▼ oder durch Ziehen am ⠿ verschiebst du Rollen. Rollen auf oder über deiner eigenen Stufe kannst du nicht verschieben oder bearbeiten.</p><div id="role-list">${list.map((r, i) => {
+      const mine = rankOf(S.me);
+      body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">ROLLEN &amp; RECHTE</p><h3>Rollen im Team</h3></div><button class="button primary" data-role-new>＋ Neue Rolle</button></div><p class="muted admin-hint">Höherer Rang = mehr Verantwortung. Wer Mitglieder verwalten darf, kann nur Rollen unter dem eigenen Rang vergeben.</p>${[...S.roles].sort((a, b) => b.rank - a.rank).map(r => {
         const count = activeMembers().filter(p => p.role_id === r.id).length;
-        const lock = i < locked;
-        return `<div class="admin-row role-row ${lock ? 'locked' : ''}" data-rrow="${r.id}"><span class="mv"><span class="grip" ${lock ? '' : 'draggable="true"'} title="${lock ? 'Gesperrt' : 'Ziehen zum Verschieben'}" aria-hidden="true">⠿</span><button type="button" class="icon-button small-icon" data-role-move="-1" data-role-id="${r.id}" aria-label="Nach oben" ${lock || i <= locked ? 'disabled' : ''}>▲</button><button type="button" class="icon-button small-icon" data-role-move="1" data-role-id="${r.id}" aria-label="Nach unten" ${lock || i === list.length - 1 ? 'disabled' : ''}>▼</button></span><div class="admin-who"><span class="role-badge" style="background:${r.color};color:${inkOn(r.color)}">${esc(r.name)}</span><small>${r.perms.length} von ${Object.keys(PERMS).length} Rechten · ${count} ${count === 1 ? 'Mitglied' : 'Mitglieder'}</small></div>${lock ? '<span class="muted small">🔒 deine Stufe oder höher</span>' : `<button class="button ghost" data-role-edit="${r.id}">Bearbeiten</button>`}</div>`;
-      }).join('')}</div></div>`;
+        return `<div class="admin-row role-row"><span class="role-dot" style="background:${r.color}"></span><div class="admin-who"><b>${esc(r.name)}</b><small>Rang ${r.rank} · ${count} ${count === 1 ? 'Mitglied' : 'Mitglieder'} · ${r.perms.length ? r.perms.map(p => esc(PERMS[p]?.split(' (')[0] || p)).join(', ') : 'nur lesen'}</small></div>${r.rank < mine ? `<button class="button ghost" data-role-edit="${r.id}">Bearbeiten</button>` : '<span class="muted small">über/gleich deinem Rang</span>'}</div>`;
+      }).join('')}</div>`;
     } else if (S.adminTab === 'broadcast') {
       body.innerHTML = `<form class="panel admin-panel" id="broadcast-form"><div class="panel-head"><div><p class="eyebrow">RUNDSCHREIBEN</p><h3>Nachricht an alle Mitglieder</h3></div></div><p class="muted admin-hint">Erscheint bei allen aktiven Mitgliedern unter Benachrichtigungen – auch bei denen, die allgemeine Hinweise ausgeschaltet haben.</p><label class="field">Titel<input name="title" maxlength="120" required placeholder="Zum Beispiel: Dienstplan geändert"></label><label class="field">Nachricht<textarea name="body" rows="4" maxlength="1000" placeholder="Was sollen alle wissen?"></textarea></label><button class="button primary" type="submit">An alle senden</button></form>`;
     }
   }
 
+  async function loadAdminUsers(body = $('#admin-body')) {
+    try {
+      S.adminMembers = await api.adminMembers();
+      if (S.page === 'admin' && S.adminTab === 'users' && body === $('#admin-body')) renderAdminUsers(body);
+    } catch (e) {
+      body.innerHTML = `<div class="panel admin-panel"><p class="muted">Benutzer konnten nicht geladen werden: ${esc(errMsg(e))}</p></div>`;
+    }
+  }
+
+  function renderAdminUsers(body = $('#admin-body')) {
+    const active = S.adminMembers.filter(p => p.status === 'active');
+    const archived = S.adminMembers.filter(p => p.status === 'blocked');
+    const admins = active.filter(p => p.is_owner || (p.role?.perms || []).some(x => ['members.approve','members.manage','roles.manage'].includes(x)));
+    const q = ($('#admin-user-search')?.value || '').trim().toLowerCase();
+    const status = $('#admin-user-status')?.value || 'active';
+    const list = S.adminMembers.filter(p => status === 'all' || (status === 'archived' ? p.status === 'blocked' : p.status === 'active'))
+      .filter(p => !q || [p.display_name, p.service_number, p.requested_department, p.role?.name].join(' ').toLowerCase().includes(q))
+      .sort((a,b) => (rankOf(b)-rankOf(a)) || a.display_name.localeCompare(b.display_name,'de'));
+    body.innerHTML = `<div class="admin-user-stats">
+      <article class="panel admin-user-stat"><span>Gesamt</span><b>${S.adminMembers.length}</b></article>
+      <article class="panel admin-user-stat"><span>Aktiv</span><b>${active.length}</b></article>
+      <article class="panel admin-user-stat"><span>Archiv</span><b>${archived.length}</b></article>
+      <article class="panel admin-user-stat"><span>Verwaltung</span><b>${admins.length}</b></article>
+    </div>
+    <div class="admin-user-toolbar"><label class="search-box">⌕<input id="admin-user-search" value="${esc(q)}" placeholder="Name, Dienstnummer, Rang oder Rolle suchen …"></label><button class="button primary" data-user-new>＋ Neuen Benutzer erstellen</button></div>
+    <div class="panel admin-user-table-panel"><div class="panel-head"><div><p class="eyebrow">PORTALZUGÄNGE</p><h3>Benutzerübersicht</h3></div><select class="select-box" id="admin-user-status"><option value="active" ${status==='active'?'selected':''}>Aktive Benutzer</option><option value="archived" ${status==='archived'?'selected':''}>Archiv</option><option value="all" ${status==='all'?'selected':''}>Alle Konten</option></select></div>
+    <div class="admin-user-table-wrap"><table class="admin-user-table"><thead><tr><th>Benutzer</th><th>DN</th><th>Einstellung</th><th>Geburtstag</th><th>Wunschabteilung</th><th>Rang</th><th>Rollen</th><th>Status</th><th>Aktionen</th></tr></thead><tbody>${list.map(p => {
+      const editable = canManage(p);
+      const role = p.role || roleById(p.role_id);
+      const statusLabel = p.status === 'active' ? 'Aktiv' : p.status === 'blocked' ? 'Archiviert' : 'Wartet';
+      return `<tr><td><button class="admin-user-identity" data-user-view="${p.id}">${avatar(p)}<span><b>${esc(p.display_name)}</b><small>${p.character_name ? esc(p.character_name) : (p.discord_name ? 'Discord: '+esc(p.discord_name) : 'ÄRR Mitglied')}</small></span></button></td>
+        <td>${esc(p.service_number || '–')}</td><td>${p.created_at ? fmt(p.created_at,{day:'2-digit',month:'2-digit',year:'numeric'}) : '–'}</td>
+        <td>${p.birthday ? fmt(p.birthday,{day:'2-digit',month:'2-digit',year:'numeric'}) : '–'}</td><td>${esc(p.requested_department || '–')}</td>
+        <td>${role ? `<span class="rank-pill">${esc(role.name)} · ${role.rank}</span>` : '–'}</td><td>${role ? roleTag({ ...p, role_id: role.id }) : '<span class="muted">Ohne Rolle</span>'}</td>
+        <td><span class="status-pill ${p.status}">${statusLabel}</span></td><td><div class="admin-user-actions">
+          <button class="icon-button small-icon" data-user-view="${p.id}" aria-label="Benutzer ansehen" title="Ansehen">◉</button>
+          ${editable ? `<button class="icon-button small-icon" data-user-edit="${p.id}" aria-label="Benutzer bearbeiten" title="Bearbeiten">✎</button>${p.status==='blocked' ? `<button class="icon-button small-icon" data-user-unblock="${p.id}" aria-label="Wieder aktivieren" title="Wieder aktivieren">↻</button>` : `<button class="icon-button small-icon danger" data-user-block="${p.id}" aria-label="Archivieren" title="Archivieren">⌑</button>`}` : ''}
+        </div></td></tr>`;
+    }).join('') || '<tr><td colspan="9" class="empty-cell">Keine Benutzer gefunden.</td></tr>'}</tbody></table></div></div>`;
+    $('#admin-user-search')?.addEventListener('input', () => renderAdminUsers(body));
+    $('#admin-user-status')?.addEventListener('change', () => renderAdminUsers(body));
+  }
+
+  function openAdminUserEditor(uid = null) {
+    const p = uid ? S.adminMembers.find(x => x.id === uid) : null;
+    const roleOptions = assignableRoles().map(r => `<option value="${r.id}" ${p?.role_id === r.id ? 'selected' : ''}>${esc(r.name)} · Rang ${r.rank}</option>`).join('');
+    modal({
+      eyebrow: 'BENUTZERVERWALTUNG', title: uid ? 'Benutzer bearbeiten' : 'Neuen Benutzer einladen',
+      submit: uid ? 'Änderungen speichern' : 'Einladung senden',
+      body: `${uid ? '' : '<p class="muted admin-hint">Der Benutzer erhält eine E-Mail mit einem sicheren Einladungslink und legt sein Passwort selbst fest.</p>'}
+        <label class="field">Anzeigename<input name="display_name" maxlength="40" required value="${esc(p?.display_name || '')}" placeholder="Vor- und Nachname"></label>
+        ${uid ? '' : '<label class="field">E-Mail-Adresse<input name="email" type="email" maxlength="254" required autocomplete="email" placeholder="name@beispiel.de"></label>'}
+        <div class="form-grid"><label class="field">Dienstnummer<input name="service_number" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" value="${esc(p?.service_number || '')}" placeholder="Optional"></label><label class="field">Geburtstag<input name="birthday" type="date" value="${esc(p?.birthday || '')}"></label></div>
+        <label class="field">Wunschabteilung<input name="requested_department" maxlength="80" value="${esc(p?.requested_department || '')}" placeholder="Optional"></label>
+        <label class="field">Rolle<select class="select-box" name="role_id"><option value="">Ohne Rolle</option>${roleOptions}</select></label>`,
+      onSubmit: async fd => {
+        const row = { display_name: String(fd.get('display_name')).trim(), service_number: String(fd.get('service_number') || '').trim() || null, birthday: String(fd.get('birthday') || '') || null, requested_department: String(fd.get('requested_department') || '').trim() || null, role_id: String(fd.get('role_id') || '') || null };
+        if (row.display_name.length < 1) { toast('Bitte einen Anzeigenamen angeben.'); return false; }
+        if (uid) {
+          const saved = await guarded(() => api.updateAdminDetails(uid, { display_name: row.display_name, service_number: row.service_number, birthday: row.birthday, requested_department: row.requested_department }), 'Benutzerdaten gespeichert.');
+          if (!saved) return false;
+          const old = S.adminMembers.find(x => x.id === uid);
+          if (old && old.status !== 'blocked' && old.role_id !== row.role_id) {
+            const changed = await guarded(() => api.setMember(uid, 'active', row.role_id), 'Rolle aktualisiert.');
+            if (!changed) return false;
+          }
+        } else {
+          const invited = await guarded(() => api.inviteMember({ ...row, email: String(fd.get('email') || '').trim() }), 'Einladung wurde versendet.');
+          if (!invited) return false;
+        }
+        await reload();
+        return true;
+      }
+    });
+  }
+
   function openRoleEditor(rid) {
-    const r = rid ? S.roles.find(x => x.id === rid) : { name: '', color: '#57b99a', rank: null, perms: ['forum.post'] };
-    const mineP = myPerms();
+    const r = rid ? S.roles.find(x => x.id === rid) : { name: '', color: '#57b99a', rank: Math.max(1, Math.min(rankOf(S.me) - 1, 20)), perms: ['forum.post'] };
+    const mineP = myPerms(); const maxRank = Math.min(999, rankOf(S.me) - 1);
     modal({
       eyebrow: 'ROLLEN & RECHTE', title: rid ? 'Rolle bearbeiten' : 'Neue Rolle', submit: 'Rolle speichern',
-      body: `<div class="form-grid"><label class="field">Name<input name="name" maxlength="40" required value="${esc(r.name)}"></label><label class="field">Farbe<input name="color" type="color" value="${esc(r.color)}" class="color-input"></label></div>${rid ? '' : '<p class="muted admin-hint">Neue Rollen kommen ganz nach unten. Danach kannst du sie in der Liste nach oben schieben.</p>'}<p class="eyebrow">RECHTE</p><div class="perm-checks">${Object.entries(PERMS).map(([k, v]) => `<label class="check-row ${mineP.includes(k) ? '' : 'disabled'}"><input type="checkbox" name="perm" value="${k}" ${r.perms.includes(k) ? 'checked' : ''} ${mineP.includes(k) ? '' : 'disabled'}><span>${esc(v)}</span></label>`).join('')}</div>${rid ? `<div class="item-actions modal-extra"><button type="button" class="text-action danger-text" data-role-delete="${rid}">Rolle löschen</button></div>` : ''}`,
+      body: `<div class="form-grid"><label class="field">Name<input name="name" maxlength="40" required value="${esc(r.name)}"></label><label class="field">Rang (0–${maxRank})<input name="rank" type="number" min="0" max="${maxRank}" required value="${r.rank}"></label></div><label class="field">Farbe<input name="color" type="color" value="${esc(r.color)}" class="color-input"></label><p class="eyebrow">RECHTE</p><div class="perm-checks">${Object.entries(PERMS).map(([k, v]) => `<label class="check-row ${mineP.includes(k) ? '' : 'disabled'}"><input type="checkbox" name="perm" value="${k}" ${r.perms.includes(k) ? 'checked' : ''} ${mineP.includes(k) ? '' : 'disabled'}><span>${esc(v)}</span></label>`).join('')}</div>${rid ? `<div class="item-actions modal-extra"><button type="button" class="text-action danger-text" data-role-delete="${rid}">Rolle löschen</button></div>` : ''}`,
       onSubmit: async fd => {
         const perms = fd.getAll('perm');
         // Rechte, die man selbst nicht hat, bleiben unverändert erhalten
         if (rid) r.perms.filter(p => !mineP.includes(p)).forEach(p => perms.push(p));
-        const ok = await guarded(() => api.saveRole({ id: rid, name: String(fd.get('name')).trim(), color: String(fd.get('color')), rank: rid ? r.rank : null, perms }), 'Rolle gespeichert.');
+        const ok = await guarded(() => api.saveRole({ id: rid, name: String(fd.get('name')).trim(), color: String(fd.get('color')), rank: Number(fd.get('rank')), perms }), 'Rolle gespeichert.');
         if (ok) await reload();
         return ok;
       }
@@ -662,40 +736,19 @@
     }
     if (d.notifDelete) { if (await guarded(() => api.deleteNotifications([d.notifDelete]))) { S.notifications = S.notifications.filter(n => n.id !== d.notifDelete); renderNotifications(); renderBadges(); } return; }
     // Verwaltung
+    if (d.userNew !== undefined) return openAdminUserEditor();
+    if (d.userView) return openMember(d.userView);
+    if (d.userEdit) return openAdminUserEditor(d.userEdit);
+    if (d.userBlock) return confirmBox('Benutzer archivieren?', 'Der Login bleibt erhalten, aber der Zugang zum Portal wird gesperrt.', 'Archivieren', async () => { const ok = await guarded(() => api.setMember(d.userBlock, 'blocked', profileById(d.userBlock)?.role_id), 'Benutzer archiviert.'); if (ok) await reload(); return ok; });
+    if (d.userUnblock) { if (await guarded(() => api.setMember(d.userUnblock, 'active', profileById(d.userUnblock)?.role_id), 'Benutzer wieder aktiviert.')) await reload(); return; }
     if (d.approve) { const role = $(`[data-role-for="${d.approve}"]`)?.value || null; if (await guarded(() => api.setMember(d.approve, 'active', role), `${nameOf(d.approve)} ist freigeschaltet.`)) await reload(); return; }
     if (d.reject) return confirmBox('Anfrage ablehnen?', `${nameOf(d.reject)} bekommt keinen Zugang. Du kannst das später unter „Gesperrte Konten“ rückgängig machen.`, 'Ablehnen', async () => { const ok = await guarded(() => api.setMember(d.reject, 'blocked', null), 'Anfrage abgelehnt.'); if (ok) await reload(); return ok; });
     if (d.block) return confirmBox('Mitglied sperren?', `${nameOf(d.block)} verliert sofort den Zugang zum Portal.`, 'Sperren', async () => { const ok = await guarded(() => api.setMember(d.block, 'blocked', profileById(d.block)?.role_id), 'Mitglied gesperrt.'); if (ok) await reload(); return ok; });
     if (d.unblock) { if (await guarded(() => api.setMember(d.unblock, 'pending', null), 'Wieder in die Anfragen verschoben.')) await reload(); return; }
-    if (d.roleMove) {
-      const list = sortedRoles(); const i = list.findIndex(r => r.id === d.roleId); const j = i + Number(d.roleMove);
-      if (i < 0 || j < lockedCount(list) || j >= list.length) return;
-      const ids = list.map(r => r.id); [ids[i], ids[j]] = [ids[j], ids[i]];
-      return applyRoleOrder(ids, list[i].name);
-    }
     if (d.roleNew !== undefined) return openRoleEditor(null);
     if (d.roleEdit) return openRoleEditor(d.roleEdit);
     if (d.roleDelete) { const r = S.roles.find(x => x.id === d.roleDelete); return confirmBox(`Rolle „${r.name}“ löschen?`, 'Mitglieder mit dieser Rolle stehen danach ohne Rolle da.', 'Löschen', async () => { const ok = await guarded(() => api.deleteRole(r.id), 'Rolle gelöscht.'); if (ok) await reload(); return ok; }); }
   });
-
-  (() => {
-    let from = null; const box = $('#admin-body');
-    const clear = () => box.querySelectorAll('.dragging,.dropb,.dropa').forEach(x => x.classList.remove('dragging', 'dropb', 'dropa'));
-    box.addEventListener('dragstart', e => { const row = e.target.closest?.('.grip')?.closest('[data-rrow]'); if (!row || row.classList.contains('locked')) { from = null; return; } from = row.dataset.rrow; row.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', from); e.dataTransfer.setDragImage(row, 20, 20); } catch {} });
-    box.addEventListener('dragover', e => { if (!from) return; const row = e.target.closest('[data-rrow]'); if (!row) return; e.preventDefault(); box.querySelectorAll('.dropb,.dropa').forEach(x => x.classList.remove('dropb', 'dropa')); if (row.dataset.rrow === from) return; const rc = row.getBoundingClientRect(); row.classList.add(e.clientY < rc.top + rc.height / 2 ? 'dropb' : 'dropa'); });
-    box.addEventListener('drop', e => {
-      if (!from) return; e.preventDefault();
-      const row = e.target.closest('[data-rrow]'); const list = sortedRoles(); const ids = list.map(r => r.id); const i = ids.indexOf(from);
-      if (row && i >= 0 && row.dataset.rrow !== from) {
-        const rc = row.getBoundingClientRect(), before = e.clientY < rc.top + rc.height / 2;
-        ids.splice(i, 1); let j = ids.indexOf(row.dataset.rrow); if (!before) j++;
-        const locked = lockedCount(list);
-        if (j < locked) toast('Rollen auf oder über deiner Stufe kannst du nicht verschieben.');
-        else { ids.splice(j, 0, from); applyRoleOrder(ids, list[i].name); }
-      }
-      from = null; clear();
-    });
-    box.addEventListener('dragend', () => { from = null; clear(); });
-  })();
 
   document.addEventListener('change', async e => {
     const t = e.target;
