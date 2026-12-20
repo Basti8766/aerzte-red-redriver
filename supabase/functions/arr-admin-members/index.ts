@@ -1,0 +1,167 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.1";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!;
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SITE_URL = "https://basti8766.github.io/aerzte-red-redriver/";
+
+const allowedOrigins = new Set([
+  "https://basti8766.github.io",
+  "http://localhost:8000",
+  "http://127.0.0.1:8000",
+]);
+
+function cors(origin: string | null) {
+  const safeOrigin = origin && allowedOrigins.has(origin) ? origin : "https://basti8766.github.io";
+  return {
+    "Access-Control-Allow-Origin": safeOrigin,
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin",
+  };
+}
+
+function reply(origin: string | null, body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors(origin), "Content-Type": "application/json" },
+  });
+}
+
+function cleanText(value: unknown, max: number) {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text ? text.slice(0, max) : null;
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
+  if (req.method !== "POST") return reply(origin, { error: "Methode nicht erlaubt." }, 405);
+
+  const authorization = req.headers.get("authorization");
+  if (!authorization?.startsWith("Bearer ")) return reply(origin, { error: "Anmeldung erforderlich." }, 401);
+  const token = authorization.slice("Bearer ".length).trim();
+
+  const callerClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data: authData, error: authError } = await callerClient.auth.getUser(token);
+  if (authError || !authData.user) return reply(origin, { error: "Anmeldung abgelaufen. Bitte erneut anmelden." }, 401);
+
+  const { data: allowed, error: permissionError } = await callerClient.rpc("arr_can", { p: "members.manage" });
+  if (permissionError || allowed !== true) return reply(origin, { error: "Dir fehlt das Recht, Benutzer zu verwalten." }, 403);
+  const { data: callerRank, error: rankError } = await callerClient.rpc("arr_rank_of", { p_user: authData.user.id });
+  if (rankError || typeof callerRank !== "number") return reply(origin, { error: "Dein Rang konnte nicht geprüft werden." }, 403);
+
+  const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  try {
+    const body = await req.json();
+    if (body.action === "list") {
+      const [{ data: profiles, error: profilesError }, { data: details, error: detailsError }, { data: roles, error: rolesError }] = await Promise.all([
+        admin.from("arr_profiles").select("id,display_name,character_name,discord_name,role_id,status,is_owner,created_at"),
+        admin.from("arr_member_admin_details").select("user_id,service_number,birthday,requested_department"),
+        admin.from("arr_roles").select("id,name,rank,color,perms"),
+      ]);
+      if (profilesError || detailsError || rolesError) throw profilesError || detailsError || rolesError;
+      const detailsByUser = new Map((details || []).map((x) => [x.user_id, x]));
+      const rolesById = new Map((roles || []).map((x) => [x.id, x]));
+      const members = (profiles || []).map((p) => ({
+        ...p,
+        ...(detailsByUser.get(p.id) || {}),
+        role: rolesById.get(p.role_id) || null,
+      }));
+      return reply(origin, { members });
+    }
+
+    if (body.action === "invite") {
+      const email = cleanText(body.email, 254)?.toLowerCase();
+      const displayName = cleanText(body.display_name, 40);
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(origin, { error: "Bitte eine gültige E-Mail-Adresse eingeben." }, 400);
+      if (!displayName) return reply(origin, { error: "Bitte einen Anzeigenamen angeben." }, 400);
+
+      let roleId: string | null = cleanText(body.role_id, 64);
+      if (roleId) {
+        const { data: role, error: roleError } = await admin.from("arr_roles").select("rank").eq("id", roleId).maybeSingle();
+        if (roleError || !role) return reply(origin, { error: "Die ausgewählte Rolle wurde nicht gefunden." }, 400);
+        if (role.rank >= callerRank) return reply(origin, { error: "Du kannst nur eine Rolle unter deinem eigenen Rang vergeben." }, 403);
+      }
+
+      const serviceNumber = cleanText(body.service_number, 8);
+      if (serviceNumber && !/^\d{1,8}$/.test(serviceNumber)) return reply(origin, { error: "Die Dienstnummer darf nur aus 1 bis 8 Ziffern bestehen." }, 400);
+      const birthday = cleanText(body.birthday, 10);
+      if (birthday && !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return reply(origin, { error: "Bitte ein gültiges Geburtsdatum eingeben." }, 400);
+      const department = cleanText(body.requested_department, 80);
+
+      const { data: invitation, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
+        data: { display_name: displayName },
+        redirectTo: SITE_URL,
+      });
+      if (inviteError || !invitation.user) return reply(origin, { error: inviteError?.message || "Einladung konnte nicht erstellt werden." }, 400);
+
+      const { error: profileError } = await admin.from("arr_profiles").upsert({
+        id: invitation.user.id,
+        display_name: displayName,
+        status: "active",
+        is_owner: false,
+        role_id: roleId,
+      }, { onConflict: "id" });
+      if (profileError) {
+        await admin.auth.admin.deleteUser(invitation.user.id);
+        throw profileError;
+      }
+
+      const { error: detailsError } = await admin.from("arr_member_admin_details").upsert({
+        user_id: invitation.user.id,
+        service_number: serviceNumber,
+        birthday,
+        requested_department: department,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id" });
+      if (detailsError) {
+        await admin.auth.admin.deleteUser(invitation.user.id);
+        throw detailsError;
+      }
+      return reply(origin, { user_id: invitation.user.id });
+    }
+
+    if (body.action === "update-details") {
+      const userId = cleanText(body.user_id, 64);
+      const displayName = cleanText(body.display_name, 40);
+      if (!userId || !displayName) return reply(origin, { error: "Benutzer und Anzeigename werden benötigt." }, 400);
+      const { data: target, error: targetError } = await admin.from("arr_profiles").select("id,is_owner,role_id").eq("id", userId).maybeSingle();
+      if (targetError || !target) return reply(origin, { error: "Benutzer wurde nicht gefunden." }, 404);
+      if (target.is_owner || target.id === authData.user.id) return reply(origin, { error: "Dieses Konto kann hier nicht bearbeitet werden." }, 403);
+      const { data: targetRank, error: targetRankError } = await callerClient.rpc("arr_rank_of", { p_user: target.id });
+      if (targetRankError || targetRank >= callerRank) return reply(origin, { error: "Du kannst nur Benutzer unter deinem eigenen Rang bearbeiten." }, 403);
+
+      const serviceNumber = cleanText(body.service_number, 8);
+      if (serviceNumber && !/^\d{1,8}$/.test(serviceNumber)) return reply(origin, { error: "Die Dienstnummer darf nur aus 1 bis 8 Ziffern bestehen." }, 400);
+      const birthday = cleanText(body.birthday, 10);
+      if (birthday && !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return reply(origin, { error: "Bitte ein gültiges Geburtsdatum eingeben." }, 400);
+      const department = cleanText(body.requested_department, 80);
+
+      const { error: profileError } = await admin.from("arr_profiles").update({ display_name: displayName, updated_at: new Date().toISOString() }).eq("id", userId);
+      if (profileError) throw profileError;
+      const { error: detailsError } = await admin.from("arr_member_admin_details").upsert({
+        user_id: userId,
+        service_number: serviceNumber,
+        birthday,
+        requested_department: department,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id" });
+      if (detailsError) throw detailsError;
+      return reply(origin, { user_id: userId });
+    }
+
+    return reply(origin, { error: "Unbekannte Aktion." }, 400);
+  } catch (error) {
+    console.error("arr-admin-members:", error);
+    return reply(origin, { error: error instanceof Error ? error.message : "Interner Fehler." }, 500);
+  }
+});
