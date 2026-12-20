@@ -56,3 +56,7 @@ Im Supabase-Dashboard unter **Authentication → URL Configuration → Redirect 
 Benutzer werden über die Supabase Edge Function `arr-admin-members` per E-Mail eingeladen. Der Einladungslink führt zur GitHub-Pages-Webseite; die eingeladene Person legt ihr Passwort selbst fest. Die Funktion prüft das Verwaltungsrecht und den Rang des einladenden Mitglieds. Ein geheimer Supabase-Schlüssel wird nie an den Browser ausgeliefert.
 
 Die Zusatzdaten (Dienstnummer, Geburtstag und Wunschabteilung) liegen in `arr_member_admin_details`. Die Tabelle ist für normale Client-Zugriffe gesperrt; nur die Edge Function liest und ändert diese Angaben. Zum Bereitstellen der Funktion: `supabase functions deploy arr-admin-members` ausführen. Die Plattform stellt `SUPABASE_URL`, `SUPABASE_ANON_KEY` und `SUPABASE_SERVICE_ROLE_KEY` als Laufzeitvariablen bereit.
+
+## Neue Version veröffentlichen
+
+Nach Änderungen an `app.js`, `styles.css` oder `config.js` die Versionsnummer `?v=…` in `index.html` erhöhen – sonst zeigen Browser bis zu 10 Minuten die alte Version.
