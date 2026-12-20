@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1118">
+  <title>Ärzte Red Redriver</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="auth-view" class="auth-shell hidden">
+    <div class="auth-art">
+      <div class="brand-mark large-mark"><span class="brand-star">✦</span><span>ÄRR</span></div>
+      <p class="eyebrow">NEW HANOVER · 1899</p>
+      <h1>Die Gesundheit<br>des Westens.</h1>
+      <p class="muted">Das interne Portal der Ärzte Red Redriver.</p>
+      <div class="auth-landscape" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+    <form id="auth-form" class="auth-card">
+      <div class="brand-mark"><span class="brand-star">✦</span><span>ÄRR</span></div>
+      <h2 id="auth-title">Willkommen zurück</h2>
+      <p class="muted" id="auth-subtitle">Melde dich mit deinem Konto an.</p>
+      <label id="name-wrap" class="field hidden">Anzeigename<input id="auth-name" autocomplete="name" placeholder="Dein Name im Portal"></label>
+      <label class="field">E-Mail<input id="auth-email" type="email" autocomplete="email" required placeholder="name@beispiel.de"></label>
+      <label class="field">Passwort<input id="auth-password" type="password" autocomplete="current-password" minlength="8" required placeholder="Mindestens 8 Zeichen"></label>
+      <button class="button primary wide" id="auth-submit" type="submit">Anmelden</button>
+      <button class="button discord wide" id="discord-login" type="button"><span>◉</span> Mit Discord anmelden</button>
+      <p class="auth-switch"><span id="auth-switch-text">Noch kein Konto?</span> <button id="auth-switch" class="link-button" type="button">Registrieren</button></p>
+      <p class="fineprint">Nur für Mitglieder der Ärzte Red Redriver.</p>
+    </form>
+  </div>
+
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand"><div class="brand-mark"><span class="brand-star">✦</span><span>ÄRR</span></div><div><b>Ärzte</b><span>RED REDRIVER</span></div><button id="mobile-close" class="icon-button mobile-only" aria-label="Menü schließen">×</button></div>
+      <button class="identity-card" data-page="profile"><div class="avatar" id="side-avatar">RR</div><div class="identity-copy"><b id="side-name">Mitglied</b><span id="side-role">Mitglied</span></div><span class="status-dot"></span><span class="chevron">⌄</span></button>
+      <div class="online-line"><span class="pulse"></span><span id="online-count">0 Mitglieder online</span></div>
+      <nav class="navigation" aria-label="Hauptnavigation">
+        <p class="nav-caption">PORTAL</p>
+        <button class="nav-link active" data-page="overview"><span class="nav-icon">◫</span>Übersicht</button>
+        <button class="nav-link" data-page="members"><span class="nav-icon">♙</span>Mitglieder<span class="nav-count">12</span></button>
+        <p class="nav-caption section-caption">ZUSAMMENARBEIT</p>
+        <button class="nav-link" data-page="forum"><span class="nav-icon">▤</span>Forum</button>
+        <button class="nav-link" data-page="calendar"><span class="nav-icon">▦</span>Kalender</button>
+        <button class="nav-link" data-page="notifications"><span class="nav-icon">♧</span>Benachrichtigungen<span class="nav-count unread-count hidden">2</span></button>
+        <p class="nav-caption section-caption">KONTO</p>
+        <button class="nav-link" data-page="profile"><span class="nav-icon">♙</span>Mein Profil</button>
+        <button class="nav-link" data-page="settings"><span class="nav-icon">⚙</span>Einstellungen</button>
+        <button class="nav-link hidden" id="admin-nav" data-page="admin"><span class="nav-icon">♜</span>Administration</button>
+      </nav>
+      <div class="sidebar-bottom"><div class="connection"><span class="connection-dot"></span><span id="connection-label">Vorschau-Modus</span></div><button class="nav-link logout-link" id="logout"><span class="nav-icon">↪</span>Abmelden</button><div class="sidebar-foot">ÄRR PORTAL <span>v0.1</span></div></div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar"><button id="menu-toggle" class="icon-button mobile-only" aria-label="Menü öffnen">☰</button><div class="breadcrumb"><span>ÄRZTE RED REDRIVER</span><b>/</b><strong id="crumb-current">Übersicht</strong></div><div class="top-actions"><span class="top-date" id="today-label"></span><button class="icon-button" data-page="notifications" aria-label="Benachrichtigungen">♧<i class="notification-pip"></i></button><button id="theme-toggle" class="icon-button" aria-label="Farbschema umschalten">☾</button><button class="top-avatar" data-page="profile" id="top-avatar">RR</button></div></header>
+      <div class="page-wrap">
+        <section class="page-view active" id="page-overview">
+          <div class="page-heading"><div><p class="eyebrow">NEW HANOVER TERRITORY</p><h1>Guten Tag, <span id="welcome-name">Doktor</span></h1><p class="muted">Willkommen zurück im Ärzteportal.</p></div><button class="button secondary" data-page="calendar">＋ Termin planen</button></div>
+          <div class="hero-card"><div class="hero-copy"><span class="pill live-pill"><i></i> DIENSTBEREIT</span><h2>Ein ruhiger Dienst<br>beginnt mit Überblick.</h2><p>Behalte Termine, Neuigkeiten und dein Team im Blick.</p><button class="text-action" data-page="forum">Zum Schwarzen Brett <span>↗</span></button></div><div class="hero-seal"><span>✦</span><b>ÄRR</b><small>MEDICAL SERVICE<br>EST. 1899</small></div><div class="hero-sun"></div></div>
+          <div class="stats-grid"><article class="stat-card"><div class="stat-icon green">♙</div><div><span>Teammitglieder</span><b>12</b><small>Ärzte und Helfer</small></div><span class="stat-mark">↗</span></article><article class="stat-card"><div class="stat-icon gold">▦</div><div><span>Nächster Termin</span><b id="next-event-stat">Heute</b><small id="next-event-sub">Dienstbesprechung · 18:00</small></div><span class="stat-mark">↗</span></article><article class="stat-card"><div class="stat-icon blue">▤</div><div><span>Neue Beiträge</span><b>3</b><small>seit deinem letzten Besuch</small></div><span class="stat-mark">↗</span></article><article class="stat-card"><div class="stat-icon rust">◉</div><div><span>Gerade online</span><b id="stat-online">4</b><small>Mitglieder im Portal</small></div><span class="stat-mark">●</span></article></div>
+          <div class="dashboard-grid"><article class="panel news-panel"><div class="panel-head"><div><p class="eyebrow">AUS DEM TEAM</p><h3>Neuigkeiten</h3></div><button class="text-action" data-page="forum">Alle ansehen <span>→</span></button></div><div class="news-item"><div class="news-date"><b>19</b><span>DEZ</span></div><div><span class="tag tag-gold">WICHTIG</span><h4>Willkommen im neuen Ärzteportal</h4><p>Hier findet ihr künftig Diensttermine, Neuigkeiten und wichtige Absprachen.</p><small>Von der Leitung · vor 2 Stunden</small></div></div><div class="news-item"><div class="news-date muted-date"><b>21</b><span>DEZ</span></div><div><span class="tag tag-green">TEAM</span><h4>Winterlicher Bereitschaftsdienst</h4><p>Tragt eure Verfügbarkeit für die kommenden Tage im Kalender ein.</p><small>Von Mary-Beth · gestern</small></div></div><div class="news-item"><div class="news-date muted-date"><b>23</b><span>DEZ</span></div><div><span class="tag tag-blue">HINWEIS</span><h4>Neue Vorräte in Valentine</h4><p>Medizinische Ausrüstung wurde am Bahnhof eingelagert.</p><small>Von Elias · vor 2 Tagen</small></div></div></article>
+            <div class="right-stack"><article class="panel calendar-panel"><div class="panel-head"><div><p class="eyebrow">DEIN PLAN</p><h3>Demnächst</h3></div><button class="icon-button small-icon" data-page="calendar" aria-label="Kalender öffnen">↗</button></div><div class="event-row"><div class="event-day"><b>19</b><span>DEZ</span></div><div class="event-info"><b>Dienstbesprechung</b><span>Heute · 18:00 Uhr</span><small>Valentine · Praxis</small></div><span class="event-dot"></span></div><div class="event-row"><div class="event-day"><b>21</b><span>DEZ</span></div><div class="event-info"><b>Bereitschaftsdienst</b><span>Sonntag · 14:00 Uhr</span><small>Saint Denis</small></div><span class="event-dot gold-dot"></span></div><button class="button ghost wide" data-page="calendar">Kalender öffnen</button></article>
+            <article class="panel team-panel"><div class="panel-head"><div><p class="eyebrow">ÄRR MITGLIEDER</p><h3>Im Dienst</h3></div><span class="tiny-online"><i></i> 4 online</span></div><div class="mini-member"><div class="avatar avatar-sm avatar-green">MB</div><span><b>Mary-Beth</b><small>Leitende Ärztin</small></span><i class="status-dot"></i></div><div class="mini-member"><div class="avatar avatar-sm avatar-brown">EC</div><span><b>Elias Crowe</b><small>Feldarzt</small></span><i class="status-dot"></i></div><div class="mini-member"><div class="avatar avatar-sm avatar-gold">JR</div><span><b>Jonah Reed</b><small>Sanitäter</small></span><i class="status-dot"></i></div><button class="text-action full-action" data-page="members">Team ansehen <span>→</span></button></article></div></div>
+        </section>
+
+        <section class="page-view" id="page-members"><div class="page-heading"><div><p class="eyebrow">DIE ÄRR GEMEINSCHAFT</p><h1>Mitglieder</h1><p class="muted">Das Team der Ärzte Red Redriver.</p></div><span class="pill muted-pill">12 MITGLIEDER</span></div><div class="toolbar"><label class="search-box">⌕<input id="member-search" placeholder="Mitglieder suchen …"></label><select class="select-box" id="member-filter"><option value="all">Alle Mitglieder</option><option value="online">Gerade online</option></select></div><div class="members-grid" id="members-grid"></div></section>
+
+        <section class="page-view" id="page-forum"><div class="page-heading"><div><p class="eyebrow">AUSTAUSCH & ABSPRACHEN</p><h1>Schwarzes Brett</h1><p class="muted">Neuigkeiten und Gespräche aus dem Team.</p></div><button class="button primary" id="new-post">＋ Neuer Beitrag</button></div><div class="forum-layout"><div class="forum-categories"><p class="eyebrow">BEREICHE</p><button class="category-button active" data-category="all">Alle Beiträge <span>8</span></button><button class="category-button" data-category="announcements">Bekanntmachungen <span>3</span></button><button class="category-button" data-category="general">Allgemeines <span>4</span></button><button class="category-button" data-category="questions">Fragen & Hilfe <span>1</span></button></div><div class="forum-list" id="forum-list"></div></div></section>
+
+        <section class="page-view" id="page-calendar"><div class="page-heading"><div><p class="eyebrow">DIENSTE & VERANSTALTUNGEN</p><h1>Kalender</h1><p class="muted">Plane Dienste und behalte Termine im Blick.</p></div><button class="button primary" id="new-event">＋ Termin erstellen</button></div><div class="calendar-toolbar panel"><button class="icon-button small-icon" id="prev-month">‹</button><div class="month-title" id="month-title">Dezember 2026</div><button class="icon-button small-icon" id="next-month">›</button><button class="text-action today-action" id="go-today">Heute</button><div class="view-switch"><button class="active">Monat</button><button>Liste</button></div></div><div class="calendar-layout"><div class="panel month-panel"><div class="calendar-grid" id="calendar-grid"></div></div><aside class="panel agenda-panel"><p class="eyebrow">TERMINE</p><h3 id="agenda-title">Im Dezember</h3><div id="agenda-list"></div></aside></div></section>
+
+        <section class="page-view" id="page-notifications"><div class="page-heading"><div><p class="eyebrow">AUF DEM LAUFENDEN</p><h1>Benachrichtigungen</h1><p class="muted">Wichtige Neuigkeiten aus deinem Team.</p></div><button class="text-action" id="mark-read">Alle als gelesen markieren</button></div><div class="panel notification-list" id="notification-list"></div></section>
+
+        <section class="page-view" id="page-profile"><div class="page-heading"><div><p class="eyebrow">DEIN KONTO</p><h1>Mein Profil</h1><p class="muted">Verwalte deine Angaben im Ärzteportal.</p></div></div><form class="panel profile-form" id="profile-form"><div class="profile-banner"><div class="profile-avatar" id="profile-avatar">RR</div><div><p class="eyebrow">MITGLIED SEIT</p><b id="member-since">Heute</b><small class="muted" id="profile-role">Mitglied</small></div><span class="pill live-pill"><i></i> IM PORTAL</span></div><div class="form-grid"><label class="field">Anzeigename<input id="profile-name" maxlength="40" required></label><label class="field">E-Mail-Adresse<input id="profile-email" type="email" disabled></label><label class="field">Discord-Name<input id="profile-discord" maxlength="40" placeholder="Optional"></label><label class="field">Charaktername<input id="profile-character" maxlength="60" placeholder="Dein Charakter im Westen"></label><label class="field full-field">Über mich<textarea id="profile-bio" rows="4" maxlength="400" placeholder="Ein paar Worte über dich …"></textarea></label></div><button class="button primary" type="submit">Änderungen speichern</button></form></section>
+
+        <section class="page-view" id="page-settings"><div class="page-heading"><div><p class="eyebrow">DEIN PORTAL</p><h1>Einstellungen</h1><p class="muted">Passe das Portal an deine Vorlieben an.</p></div></div><div class="settings-list"><article class="panel setting-row"><div><h3>Erscheinungsbild</h3><p class="muted">Dunkles oder helles Farbschema verwenden.</p></div><button id="theme-setting" class="button secondary">Dunkelmodus</button></article><article class="panel setting-row"><div><h3>Online-Status</h3><p class="muted">Zeige dem Team, wenn du im Portal bist.</p></div><label class="switch"><input id="presence-setting" type="checkbox" checked><span></span></label></article><article class="panel setting-row"><div><h3>Benachrichtigungen</h3><p class="muted">Hinweise bei neuen Beiträgen und Terminen.</p></div><label class="switch"><input id="notify-setting" type="checkbox" checked><span></span></label></article><article class="panel setting-row"><div><h3>Konto</h3><p class="muted">Du bist als <span id="settings-email"></span> angemeldet.</p></div><button class="button ghost" id="settings-logout">Abmelden</button></article></div></section>
+
+        <section class="page-view" id="page-admin"><div class="page-heading"><div><p class="eyebrow">PORTAL VERWALTUNG</p><h1>Administration</h1><p class="muted">Mitglieder und Zugänge verwalten.</p></div></div><div class="admin-notice panel"><div class="stat-icon rust">♜</div><div><h3>Rollen- und Rechteverwaltung</h3><p class="muted">Die Rollen und Zuständigkeiten werden gemeinsam festgelegt. Bis dahin vergibt dieses Portal keine Verwaltungsrechte über das Profilformular.</p><p>Für die erste Freischaltung wird ein sicherer Bootstrap-Schritt in Supabase eingerichtet.</p></div></div><div class="panel admin-members"><div class="panel-head"><h3>Mitglieder im Portal</h3><span class="pill muted-pill">Wird nach Login geladen</span></div><p class="muted">Mit der Datenbank verbunden, sobald der Supabase-Schlüssel eingetragen ist.</p></div></section>
+      </div>
+      <footer class="main-footer"><span>ÄRZTE RED REDRIVER</span><span>MEDIZINISCHE VERSORGUNG · NEW HANOVER</span><span>✦ EST. 1899</span></footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <dialog id="modal" class="modal"><form method="dialog" id="modal-form"><div class="modal-head"><div><p class="eyebrow" id="modal-eyebrow">ÄRR PORTAL</p><h2 id="modal-title">Neuer Eintrag</h2></div><button class="icon-button" value="cancel" aria-label="Schließen">×</button></div><div id="modal-fields"></div><div class="modal-actions"><button class="button ghost" value="cancel">Abbrechen</button><button class="button primary" id="modal-submit" value="default">Veröffentlichen</button></div></form></dialog>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
