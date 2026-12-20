@@ -533,6 +533,8 @@
   }
 
   function renderAdminUsers(body = $('#admin-body')) {
+    const searchHadFocus = document.activeElement?.id === 'admin-user-search';
+    const searchCursor = searchHadFocus ? document.activeElement.selectionStart : null;
     const active = S.adminMembers.filter(p => p.status === 'active');
     const archived = S.adminMembers.filter(p => p.status === 'blocked');
     const admins = active.filter(p => p.is_owner || (p.role?.perms || []).some(x => ['members.approve','members.manage','roles.manage'].includes(x)));
@@ -564,6 +566,7 @@
     }).join('') || '<tr><td colspan="9" class="empty-cell">Keine Benutzer gefunden.</td></tr>'}</tbody></table></div></div>`;
     $('#admin-user-search')?.addEventListener('input', () => renderAdminUsers(body));
     $('#admin-user-status')?.addEventListener('change', () => renderAdminUsers(body));
+    if (searchHadFocus) { const input = $('#admin-user-search'); input?.focus(); if (searchCursor !== null) input?.setSelectionRange(searchCursor, searchCursor); }
   }
 
   function openAdminUserEditor(uid = null) {
