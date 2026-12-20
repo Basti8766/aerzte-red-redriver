@@ -10,11 +10,12 @@ Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates komme
 
 - **Anmeldung** per E-Mail/Passwort oder Discord, inkl. „Passwort vergessen“
 - **Freischaltung:** Neue Konten landen im Wartebereich, bis die Leitung sie freischaltet. Die allererste Person, die sich anmeldet, wird automatisch Portal-Inhaber.
-- **Rollen & Rechte:** frei anlegbare Rollen mit Farbe und einzelnen Rechten. Sortiert wie in Squad Hub: oben steht die höchste Rolle, verschoben wird mit ▲ ▼ oder per Ziehen am ⠿. Rollen auf oder über der eigenen Stufe kann man weder verschieben noch bearbeiten oder vergeben.
+- **Rollen & Rechte:** frei anlegbare Rollen mit Rang, Farbe und einzelnen Rechten. Man kann nur Rollen unter dem eigenen Rang vergeben oder bearbeiten.
 - **Schwarzes Brett:** Beiträge in drei Bereichen, Antworten, Bearbeiten/Löschen, Anheften, Bekanntmachungen nur mit Recht
 - **Kalender:** Monats- und Listenansicht, Termine mit Ort und Ende, Zu-/Absagen
 - **Benachrichtigungen:** automatisch bei neuen Beiträgen, Antworten, Terminen, Anmeldungen und Freischaltungen, live ohne Neuladen; Rundschreiben an alle
 - **Mitglieder:** echte Mitgliederliste mit Online-Status, Suche, Profilansicht
+- **Benutzerverwaltung:** Benutzer einladen, Benutzerübersicht mit Dienstnummer, Eintritt, Geburtstag, Wunschabteilung, Rang/Rolle und Aktiv-/Archivstatus
 - Profil, Einstellungen (Online-Status unsichtbar, Benachrichtigungen, Hell/Dunkel, Passwort)
 
 ### Rechte
@@ -31,7 +32,7 @@ Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates komme
 | `calendar.manage` | Alle Termine bearbeiten und löschen |
 | `notify.broadcast` | Rundschreiben senden |
 
-Standardrollen (von oben nach unten): Leitung, Arzt, Sanitäter, Anwärter – alles in der Verwaltung änderbar.
+Standardrollen: Leitung (100), Arzt (50), Sanitäter (30), Anwärter (10) – alles in der Verwaltung änderbar.
 
 ## Technik
 
@@ -48,3 +49,10 @@ Im Supabase-Dashboard unter **Authentication → URL Configuration → Redirect 
 ## Lokal starten
 
 `python3 -m http.server 8000` im Projektordner, dann `http://localhost:8000/?preview=1` öffnen.
+
+
+### Benutzerverwaltung
+
+Benutzer werden über die Supabase Edge Function `arr-admin-members` per E-Mail eingeladen. Der Einladungslink führt zur GitHub-Pages-Webseite; die eingeladene Person legt ihr Passwort selbst fest. Die Funktion prüft das Verwaltungsrecht und den Rang des einladenden Mitglieds. Ein geheimer Supabase-Schlüssel wird nie an den Browser ausgeliefert.
+
+Die Zusatzdaten (Dienstnummer, Geburtstag und Wunschabteilung) liegen in `arr_member_admin_details`. Die Tabelle ist für normale Client-Zugriffe gesperrt; nur die Edge Function liest und ändert diese Angaben. Zum Bereitstellen der Funktion: `supabase functions deploy arr-admin-members` ausführen. Die Plattform stellt `SUPABASE_URL`, `SUPABASE_ANON_KEY` und `SUPABASE_SERVICE_ROLE_KEY` als Laufzeitvariablen bereit.
