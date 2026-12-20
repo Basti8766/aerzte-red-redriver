@@ -99,7 +99,7 @@
   function permsOfP(p) {
     if (!p || p.status !== 'active') return [];
     if (p.is_owner) return Object.keys(PERMS);
-    return [...new Set([...(rankOfP(p)?.perms || []), ...rolesOfP(p).flatMap(r => r.perms || [])])];
+    return [...new Set(rolesOfP(p).flatMap(r => r.perms || []))];
   }
   function rankOf(p) { if (!p) return -1; if (p.is_owner) return 1000; return rankOfP(p)?.number ?? 0; }
   function roleLabel(p) { if (!p) return 'Mitglied'; if (p.status === 'pending') return 'Wartet auf Freischaltung'; return rankOfP(p)?.name || (p.is_owner ? 'Owner' : 'Ohne Rang'); }
@@ -128,8 +128,8 @@
     async loadAll() {
       const uid = S.user.id;
       const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows] = await Promise.all([
-        run(db.from('arr_roles').select('id,name,color,perms,rank,created_at').order('rank', { ascending: false })),
-        run(db.from('arr_profiles').select('id,display_name,discord_name,character_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at')),
+        run(db.from('arr_roles').select('id,name,color,perms,rank,is_default,created_at').order('rank', { ascending: false })),
+        run(db.from('arr_profiles').select('id,display_name,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at')),
         run(db.from('arr_posts').select('*').order('created_at', { ascending: false }).limit(500)),
         run(db.from('arr_replies').select('post_id')),
         run(db.from('arr_events').select('*').order('starts_at').limit(1000)),
@@ -164,10 +164,10 @@
     async deleteNotifications(ids) { return run(db.from('arr_notifications').delete().in('id', ids)); },
     async setMember(uid, status, rankId) { return run(db.rpc('arr_set_member', { p_user: uid, p_status: status, p_rank: rankId || null })); },
     async setMemberRoles(uid, ids) { return run(db.rpc('arr_set_member_roles', { p_user: uid, p_roles: ids })); },
-    async saveRank(r) { return run(db.rpc('arr_save_rank', { p_id: r.id || null, p_name: r.name, p_number: r.number, p_color: r.color, p_perms: r.perms, p_default: !!r.is_default })); },
+    async saveRank(r) { return run(db.rpc('arr_save_rank', { p_id: r.id || null, p_name: r.name, p_number: r.number, p_color: r.color, p_perms: [], p_default: !!r.is_default })); },
     async deleteRank(id) { return run(db.rpc('arr_delete_rank', { p_id: id })); },
     async reorderRanks(ids) { return run(db.rpc('arr_reorder_ranks', { p_ids: ids })); },
-    async saveRole(r) { return run(db.rpc('arr_save_role', { p_id: r.id || null, p_name: r.name, p_color: r.color, p_perms: r.perms })); },
+    async saveRole(r) { return run(db.rpc('arr_save_role', { p_id: r.id || null, p_name: r.name, p_color: r.color, p_perms: r.perms, p_default: !!r.is_default })); },
     async deleteRole(id) { return run(db.rpc('arr_delete_role', { p_id: id })); },
     async reorderRoles(ids) { return run(db.rpc('arr_reorder_roles', { p_ids: ids })); },
     async warn(uid, why) { return run(db.rpc('arr_warn', { p_user: uid, p_reason: why })); },
@@ -191,26 +191,28 @@
     let n = 100; const id = () => 'x' + (n++);
     const ALLP = Object.keys(PERMS);
     const ranks = [
-      { id: 'k1', name: 'Administrator', number: 12, color: '#facc15', perms: ALLP, is_default: false },
-      { id: 'k2', name: 'Chefarzt', number: 10, color: '#de0b35', perms: ALLP.filter(p => !['manage_ranks', 'manage_roles', 'view_log'].includes(p)), is_default: false },
-      { id: 'k3', name: 'Arzt', number: 5, color: '#a78bfa', perms: [...BASIC, 'forum_new', 'events_create', 'events_edit_own', 'pin'], is_default: false },
-      { id: 'k4', name: 'Sanitäter', number: 3, color: '#77a8bd', perms: [...BASIC, 'forum_new', 'events_create', 'events_edit_own'], is_default: false },
-      { id: 'k5', name: 'Anwärter', number: 1, color: '#92a19f', perms: [...BASIC], is_default: true }
+      { id: 'k1', name: 'Administrator', number: 12, color: '#facc15', perms: [], is_default: false },
+      { id: 'k2', name: 'Chefarzt', number: 10, color: '#de0b35', perms: [], is_default: false },
+      { id: 'k3', name: 'Arzt', number: 5, color: '#a78bfa', perms: [], is_default: false },
+      { id: 'k4', name: 'Sanitäter', number: 3, color: '#77a8bd', perms: [], is_default: false },
+      { id: 'k5', name: 'Anwärter', number: 1, color: '#92a19f', perms: [], is_default: true }
     ];
     const roles = [
-      { id: 'r1', name: 'Ausbilder', color: '#2e6bd6', rank: 2, perms: ['events_create', 'warns_view', 'warn'] },
-      { id: 'r2', name: 'Personalabteilung', color: '#f28c00', rank: 1, perms: ['approve_members', 'users_view', 'users_edit', 'invite'] }
+      { id: 'r0', name: 'Mitglied', color: '#57b99a', rank: 4, perms: [...BASIC, 'forum_new', 'events_create', 'events_edit_own'], is_default: true },
+      { id: 'r3', name: 'Leitung', color: '#de0b35', rank: 3, perms: ALLP.filter(p => !['manage_ranks', 'manage_roles', 'view_log'].includes(p)), is_default: false },
+      { id: 'r1', name: 'Ausbilder', color: '#2e6bd6', rank: 2, perms: ['events_create', 'warns_view', 'warn', 'pin'], is_default: false },
+      { id: 'r2', name: 'Personalabteilung', color: '#f28c00', rank: 1, perms: ['approve_members', 'users_view', 'users_edit', 'invite'], is_default: false }
     ];
-    const memberRoles = [{ user_id: 'u2', role_id: 'r1' }, { user_id: 'u4', role_id: 'r2' }];
+    const memberRoles = ['u2', 'u3', 'u4', 'u5', 'u6'].map(u => ({ user_id: u, role_id: 'r0' })).concat([{ user_id: 'u2', role_id: 'r1' }, { user_id: 'u4', role_id: 'r2' }, { user_id: 'u4', role_id: 'r3' }]);
     const P = (i, name, rank, status, extra = {}) => ({ id: i, display_name: name, discord_name: null, character_name: null, bio: null, rank_id: rank, status, is_owner: false, show_online: true, notify_enabled: true, last_seen_at: iso(now - 5 * H), created_at: iso(now - 30 * D), ...extra });
     const profiles = [
-      P('u1', 'Mary-Beth', 'k1', 'active', { is_owner: true, service_number: '1', character_name: 'Dr. Mary-Beth Gaskill', bio: 'Koordiniert die medizinische Versorgung in Valentine.', discord_name: 'marybeth' }),
-      P('u2', 'Elias Crowe', 'k3', 'active', { service_number: '4', character_name: 'Dr. Elias Crowe', bio: 'Unterwegs zwischen Valentine und Strawberry.' }),
+      P('u1', 'Dr. Mary-Beth Gaskill', 'k1', 'active', { is_owner: true, service_number: '1', bio: 'Koordiniert die medizinische Versorgung in Valentine.', discord_name: 'marybeth' }),
+      P('u2', 'Dr. Elias Crowe', 'k3', 'active', { service_number: '4', bio: 'Unterwegs zwischen Valentine und Strawberry.' }),
       P('u3', 'Jonah Reed', 'k4', 'active', { bio: 'Bereitschaft und Erstversorgung.' }),
       P('u4', 'Clara Whitmore', 'k2', 'active', { service_number: '2', bio: 'Sprechstunde in Saint Denis.' }),
       P('u5', 'Arthur Bell', 'k5', 'active'),
       P('u6', 'Rose Carter', 'k4', 'active'),
-      P('u7', 'Samuel Pike', null, 'pending', { discord_name: 'sam_pike', character_name: 'Samuel Pike', created_at: iso(now - 2 * H) })
+      P('u7', 'Samuel Pike', null, 'pending', { discord_name: 'sam_pike', created_at: iso(now - 2 * H) })
     ];
     const posts = [
       { id: 'p1', title: 'Willkommen im neuen Ärzteportal', body: 'Hier findet ihr künftig Diensttermine, Neuigkeiten und wichtige Absprachen. Schaut euch gern um und ergänzt euer Profil.', category: 'announcements', author_id: 'u1', pinned: true, created_at: iso(now - 26 * H), updated_at: iso(now - 26 * H) },
@@ -259,12 +261,12 @@
       async setRsvp(event_id, status) { const i = rsvps.findIndex(r => r.event_id === event_id && r.user_id === ME); if (i >= 0) rsvps.splice(i, 1); if (status) rsvps.push({ event_id, user_id: ME, status }); },
       async markRead(ids) { notifications.forEach(x => { if (!ids || ids.includes(x.id)) x.read = true; }); },
       async deleteNotifications(ids) { ids.forEach(i => notifications.splice(notifications.findIndex(x => x.id === i), 1)); },
-      async setMember(uid, status, rankId) { const p = profiles.find(x => x.id === uid); Object.assign(p, { status, rank_id: status === 'active' ? (rankId || ranks.find(r => r.is_default).id) : p.rank_id }); if (status === 'pending') memberRoles.splice(0, memberRoles.length, ...memberRoles.filter(m => m.user_id !== uid)); },
+      async setMember(uid, status, rankId) { const p = profiles.find(x => x.id === uid); if (status === 'active' && p.status !== 'active') roles.filter(r => r.is_default).forEach(r => { if (!memberRoles.some(m => m.user_id === uid && m.role_id === r.id)) memberRoles.push({ user_id: uid, role_id: r.id }); }); Object.assign(p, { status, rank_id: status === 'active' ? (rankId || ranks.find(r => r.is_default).id) : p.rank_id }); if (status === 'pending') memberRoles.splice(0, memberRoles.length, ...memberRoles.filter(m => m.user_id !== uid)); },
       async setMemberRoles(uid, ids) { memberRoles.splice(0, memberRoles.length, ...memberRoles.filter(m => m.user_id !== uid), ...ids.map(r => ({ user_id: uid, role_id: r }))); },
       async saveRank(r) { if (r.is_default) ranks.forEach(x => { x.is_default = false; }); if (r.id) Object.assign(ranks.find(x => x.id === r.id), r); else ranks.push({ ...r, id: id() }); },
       async reorderRanks(ids) { ids.forEach((rid, i) => { ranks.find(r => r.id === rid).number = ids.length - i; }); },
       async deleteRank(rid) { ranks.splice(ranks.findIndex(r => r.id === rid), 1); profiles.forEach(p => { if (p.rank_id === rid) p.rank_id = null; }); },
-      async saveRole(r) { if (r.id) Object.assign(roles.find(x => x.id === r.id), r); else roles.push({ ...r, id: id(), rank: 0 }); },
+      async saveRole(r) { if (r.is_default) roles.forEach(x => { x.is_default = false; }); if (r.id) Object.assign(roles.find(x => x.id === r.id), r); else roles.push({ ...r, id: id(), rank: 0 }); },
       async reorderRoles(ids) { ids.forEach((rid, i) => { roles.find(r => r.id === rid).rank = ids.length - i; }); },
       async deleteRole(rid) { roles.splice(roles.findIndex(r => r.id === rid), 1); memberRoles.splice(0, memberRoles.length, ...memberRoles.filter(m => m.role_id !== rid)); },
       async warn(uid, why) {
@@ -391,7 +393,7 @@
     const unread = S.notifications.filter(n => !n.read).length;
     $$('.unread-count').forEach(x => { x.textContent = String(unread); x.classList.toggle('hidden', !unread); });
     $('.notification-pip').classList.toggle('hidden', !unread);
-    document.title = (unread ? `(${unread}) ` : '') + 'Ärzte Red Redriver';
+    document.title = (unread ? `(${unread}) ` : '') + 'Ärzte Red River';
     $('#nav-members').textContent = String(activeMembers().length);
     const fresh = newPosts().length; $('#nav-forum').textContent = String(fresh); $('#nav-forum').classList.toggle('hidden', !fresh);
     const pend = can('assign_roles') ? S.profiles.filter(p => p.status === 'pending').length : 0;
@@ -449,7 +451,7 @@
     const byName = (a, b) => a.display_name.localeCompare(b.display_name, 'de');
     const sorter = { rank: (a, b) => (rankOf(b) - rankOf(a)) || byName(a, b), name: byName, date: (a, b) => new Date(a.created_at) - new Date(b.created_at), dn: (a, b) => ((Number(dn(a)) || 1e9) - (Number(dn(b)) || 1e9)) || byName(a, b) }[sort] || byName;
     const list = activeMembers()
-      .filter(p => !q || [p.display_name, p.character_name, p.discord_name, dn(p), roleLabel(p)].join(' ').toLowerCase().includes(q))
+      .filter(p => !q || [p.display_name, p.discord_name, dn(p), roleLabel(p)].join(' ').toLowerCase().includes(q))
       .filter(p => !onlyOnline || isOnline(p.id))
       .filter(p => !roleF || rolesOfP(p).some(r => r.id === roleF))
       .filter(p => !rankF || rankOfP(p)?.id === rankF)
@@ -457,7 +459,7 @@
     $('#members-pill').textContent = `${activeMembers().length} MITGLIEDER`;
     $('#members-grid').innerHTML = list.map(p => {
       const on = isOnline(p.id), rk = rankOfP(p), roles = rolesOfP(p);
-      return `<tr><td><button type="button" class="member-name" data-member="${p.id}"><span class="av-wrap">${avatar(p, 'avatar')}<i class="status-dot ${on ? '' : 'off'}" title="${on ? 'Online' : 'Offline'}"></i></span><span><span class="nm-line"><b>${esc(p.display_name)}</b>${dn(p) ? ` <span class="dn">(DN: ${esc(dn(p))})</span>` : ''}${p.is_owner ? ' <span title="Owner">👑</span>' : ''}</span>${p.character_name ? `<small>${esc(p.character_name)}</small>` : ''}</span></button></td>
+      return `<tr><td><button type="button" class="member-name" data-member="${p.id}"><span class="av-wrap">${avatar(p, 'avatar')}<i class="status-dot ${on ? '' : 'off'}" title="${on ? 'Online' : 'Offline'}"></i></span><span><span class="nm-line"><b>${esc(p.display_name)}</b>${dn(p) ? ` <span class="dn">(DN: ${esc(dn(p))})</span>` : ''}${p.is_owner ? ' <span title="Owner">👑</span>' : ''}</span></span></button></td>
         <td data-label="Rang">${rk ? `<span class="rank-pill" style="--c:${rk.color}"><i></i>${esc(rk.name)} (${rk.number})</span>` : '–'}</td>
         <td data-label="Einstellung">${fmt(p.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
         <td data-label="Rollen">${roles.length ? `<span class="chips">${roles.map(roleChip).join('')}</span>` : '<span class="muted">–</span>'}</td>
@@ -473,7 +475,7 @@
     modal({
       eyebrow: 'MITGLIED', title: p.display_name, submit: manage ? 'Verwalten' : null,
       body: `<div class="member-sheet">${avatar(p, 'profile-avatar')}<div>${roleTag(p)}${rolesChips(p)}<p class="muted">${on ? '● Gerade online' : (can('members_lastseen') && p.last_seen_at ? 'Zuletzt gesehen ' + rel(p.last_seen_at) : 'Offline')}</p></div></div>
-        <dl class="detail-list">${p.character_name ? `<dt>Charakter</dt><dd>${esc(p.character_name)}</dd>` : ''}${p.discord_name ? `<dt>Discord</dt><dd>${esc(p.discord_name)}</dd>` : ''}<dt>Dabei seit</dt><dd>${fmt(p.created_at, { day: '2-digit', month: 'long', year: 'numeric' })}</dd></dl>
+        <dl class="detail-list">${p.discord_name ? `<dt>Discord</dt><dd>${esc(p.discord_name)}</dd>` : ''}<dt>Dabei seit</dt><dd>${fmt(p.created_at, { day: '2-digit', month: 'long', year: 'numeric' })}</dd></dl>
         ${p.bio ? `<p class="sheet-bio">${esc(p.bio)}</p>` : ''}${toInfo(p)}
         ${can('warns_view') && activeWarns(p.id).length ? `<div class="wlist"><small class="muted">Verwarnungen (${activeWarns(p.id).length}${warnLimit() ? ' von ' + warnLimit() + ' bis Timeout' : ''})</small>${activeWarns(p.id).map(w => `<div class="wrow"><span>⚠️ ${esc(w.reason)}<small>${fmt(w.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })} · von ${esc(nameOf(w.by_id))}</small></span></div>`).join('')}</div>` : ''}
         ${modButtons(p) ? `<div class="item-actions modal-extra">${modButtons(p)}</div>` : ''}`,
@@ -569,7 +571,6 @@
     $('#profile-name').value = me.display_name || '';
     $('#profile-email').value = S.user?.email || 'Vorschau-Modus';
     $('#profile-discord').value = me.discord_name || '';
-    $('#profile-character').value = me.character_name || '';
     $('#profile-bio').value = me.bio || '';
     $('#member-since').textContent = fmt(me.created_at, { day: '2-digit', month: 'long', year: 'numeric' });
     $('#profile-role').innerHTML = (me.is_owner ? `👑 Owner · ${esc(roleLabel(me))}` : esc(roleLabel(me))) + rolesChips(me);
@@ -681,10 +682,10 @@
       const pendingN = S.profiles.filter(p => p.status === 'pending').length, blockedN = S.profiles.filter(p => p.status === 'blocked').length;
       const list = S.profiles
         .filter(p => f === 'all' ? p.status !== 'blocked' : f === 'pending' ? p.status === 'pending' : p.status === 'blocked')
-        .filter(p => !q || [p.display_name, p.character_name, p.discord_name, roleLabel(p), ...rolesOfP(p).map(r => r.name)].join(' ').toLowerCase().includes(q))
+        .filter(p => !q || [p.display_name, p.discord_name, roleLabel(p), ...rolesOfP(p).map(r => r.name)].join(' ').toLowerCase().includes(q))
         .sort((a, b) => ((a.status === 'pending') ? 0 : 1) - ((b.status === 'pending') ? 0 : 1) || (rankOf(b) - rankOf(a)) || a.display_name.localeCompare(b.display_name, 'de'));
       const def = defaultRank();
-      body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">FREISCHALTUNG, RÄNGE &amp; ROLLEN</p><h3>Mitglieder <span class="tip" tabindex="0" title="Jeder hat genau einen Rang (bestimmt die Rangordnung) und beliebig viele Rollen (Zusatzrechte). Man kann nur Leute mit niedrigerem Rang verwalten und nur Ränge unterhalb des eigenen vergeben. Der Owner steht über allen.">?</span></h3></div></div>
+      body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">FREISCHALTUNG, RÄNGE &amp; ROLLEN</p><h3>Mitglieder <span class="tip" tabindex="0" title="Jeder hat genau einen Rang (Titel und Rangordnung) und beliebig viele Rollen (die Rechte). Man kann nur Leute mit niedrigerem Rang verwalten und nur Ränge unterhalb des eigenen vergeben. Der Owner steht über allen.">?</span></h3></div></div>
         <div class="toolbar admin-toolbar"><label class="search-box">⌕<input id="mem-search" value="${esc(S.memQ || '')}" placeholder="Name, Rang oder Rolle suchen …"></label><select class="select-box" id="mem-filter"><option value="all" ${f === 'all' ? 'selected' : ''}>Alle Mitglieder</option><option value="pending" ${f === 'pending' ? 'selected' : ''}>Wartend (${pendingN})</option><option value="blocked" ${f === 'blocked' ? 'selected' : ''}>Entfernt (${blockedN})</option></select></div>
         <div class="assign-list">${list.map(p => {
           const self = p.id === S.me.id, pend = p.status === 'pending', out = outranks(p);
@@ -700,7 +701,7 @@
           }
           const rolesBtn = canGiveRoles(p) ? `<button type="button" class="button ghost sm-btn" data-roles-for="${p.id}">＋ Rollen</button>` : '';
           const rm = can('remove_members') && out && !p.is_owner && p.status !== 'blocked' ? `<button type="button" class="button ghost danger sm-btn" data-rm="${p.id}">${pend ? 'Ablehnen' : 'Entfernen'}</button>` : '';
-          const sub = [p.character_name, p.discord_name && 'Discord: ' + p.discord_name, pend ? 'angemeldet ' + rel(p.created_at) : (can('members_lastseen') && p.last_seen_at && 'zuletzt ' + rel(p.last_seen_at))].filter(Boolean).map(esc).join(' · ');
+          const sub = [p.discord_name && 'Discord: ' + p.discord_name, pend ? 'angemeldet ' + rel(p.created_at) : (can('members_lastseen') && p.last_seen_at && 'zuletzt ' + rel(p.last_seen_at))].filter(Boolean).map(esc).join(' · ');
           return `<div class="arow ${pend ? 'is-pending' : ''}">${avatar(p)}<div class="admin-who"><b><button type="button" class="link-name" data-member="${p.id}">${esc(p.display_name)}</button>${self ? ' (du)' : ''}${pend ? ' <span class="pend">· wartet auf Freischaltung</span>' : ''}${warnBadge(p)}</b><small>${sub}</small>${rolesChips(p)}${toInfo(p)}</div><div class="arow-actions">${control}${rolesBtn}${modButtons(p)}${rm}</div></div>`;
         }).join('') || `<p class="muted empty-line">${q ? 'Niemand gefunden.' : f === 'pending' ? 'Keine offenen Anfragen. 🎉' : f === 'blocked' ? 'Niemand entfernt.' : 'Noch keine Mitglieder.'}</p>`}</div></div>`;
     });
@@ -710,7 +711,7 @@
     const have = new Set(rolesOfP(p).map(r => r.id)), list = sortedRoleList();
     modal({
       eyebrow: 'ROLLEN ZUWEISEN', title: p.display_name, submit: list.length ? 'Rollen speichern' : null,
-      body: list.length ? `<p class="muted admin-hint">Rang: <b>${esc(roleLabel(p))}</b>. Rollen geben zusätzliche Rechte. Du kannst nur Rollen vergeben, deren Rechte du selbst hast.</p><div class="perm-checks">${list.map(r => { const ok = roleGrantable(r); return `<label class="check-row ${ok ? '' : 'disabled'}"><input type="checkbox" name="role" value="${r.id}" ${have.has(r.id) ? 'checked' : ''} ${ok ? '' : 'disabled'}>${roleChip(r)}<small class="muted">${r.perms.length} Rechte</small></label>`; }).join('')}</div>`
+      body: list.length ? `<p class="muted admin-hint">Rang: <b>${esc(roleLabel(p))}</b>. Rollen geben die Rechte. Du kannst nur Rollen vergeben, deren Rechte du selbst hast.</p><div class="perm-checks">${list.map(r => { const ok = roleGrantable(r); return `<label class="check-row ${ok ? '' : 'disabled'}"><input type="checkbox" name="role" value="${r.id}" ${have.has(r.id) ? 'checked' : ''} ${ok ? '' : 'disabled'}>${roleChip(r)}<small class="muted">${r.perms.length} Rechte</small></label>`; }).join('')}</div>`
         : `<p class="muted">Es gibt noch keine Rollen.${can('manage_roles') ? ' Lege sie unter Verwaltung → Rollen an.' : ''}</p>`,
       onSubmit: async fd => {
         const keep = [...have].filter(id => !roleGrantable(roleById(id) || { perms: [] }));
@@ -770,11 +771,11 @@
   function colorPill(c) { return `<span class="color-pill" style="--c:${esc(c)}"><i></i>${esc(c)}</span>`; }
   function renderAdminRanks(body) {
     const mine = rankOf(S.me), list = sortedRanks(), locked = S.me.is_owner ? 0 : list.filter(r => r.number >= mine).length, last = list.length - 1;
-    body.innerHTML = `<div class="panel admin-panel table-panel"><div class="panel-head"><div><p class="eyebrow">RANGORDNUNG</p><h3>Ränge <span class="tip" tabindex="0" title="Jeder Benutzer hat genau einen Rang. Die Nummer bestimmt die Rangordnung: Wer eine höhere Nummer hat, steht darüber. Gleiche Nummer = gleiche Stufe. Mit ▲ ▼ oder Ziehen am ⠿ sortierst du die Ränge – die Nummern werden dabei automatisch neu vergeben. Ränge geben Grundrechte, Rollen geben zusätzliche Rechte.">?</span></h3></div><button type="button" class="button primary" data-rank-new>＋ Neuer Rang</button></div>
-      <div class="table-wrap"><table class="data-table" id="rank-table"><thead><tr><th class="mv-col">Reihenfolge</th><th>Name</th><th>Nummer</th><th>Farbe</th><th>Rechte</th><th>Mitglieder</th><th class="right">Aktionen</th></tr></thead><tbody>${list.map(r => {
+    body.innerHTML = `<div class="panel admin-panel table-panel"><div class="panel-head"><div><p class="eyebrow">RANGORDNUNG</p><h3>Ränge <span class="tip" tabindex="0" title="Jeder Benutzer hat genau einen Rang. Die Nummer bestimmt die Rangordnung: Wer eine höhere Nummer hat, steht darüber. Gleiche Nummer = gleiche Stufe. Mit ▲ ▼ oder Ziehen am ⠿ sortierst du die Ränge – die Nummern werden dabei automatisch neu vergeben. Ränge haben keine Rechte – alle Rechte kommen über die Rollen.">?</span></h3></div><button type="button" class="button primary" data-rank-new>＋ Neuer Rang</button></div>
+      <div class="table-wrap"><table class="data-table" id="rank-table"><thead><tr><th class="mv-col">Reihenfolge</th><th>Name</th><th>Nummer</th><th>Farbe</th><th>Mitglieder</th><th class="right">Aktionen</th></tr></thead><tbody>${list.map(r => {
         const i = list.indexOf(r), lock = i < locked;
-        return `<tr class="${lock ? 'locked' : ''}" data-rk="${r.id}"><td class="mv-col"><span class="mv"><span class="grip" ${lock ? '' : 'draggable="true"'} title="Ziehen zum Verschieben" aria-hidden="true">⠿</span><button type="button" class="mvb" data-rk-move="-1" data-rk-id="${r.id}" aria-label="Nach oben" ${lock || i <= locked ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rk-move="1" data-rk-id="${r.id}" aria-label="Nach unten" ${lock || i === last ? 'disabled' : ''}>▼</button></span></td><td><b>${esc(r.name)}</b>${r.is_default ? ' <span class="std-tag">Standard</span>' : ''}</td><td class="num">${r.number}</td><td>${colorPill(r.color)}</td><td>${r.perms.length} von ${Object.keys(PERMS).length}</td><td>${membersWithRank(r)}</td><td class="right"><div class="row-actions">${lock ? '<span class="meta">🔒</span>' : `<button type="button" class="icon-button small-icon" data-rank-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button>${r.is_default ? '' : `<button type="button" class="icon-button small-icon danger" data-rank-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button>`}`}</div></td></tr>`;
-      }).join('') || '<tr><td colspan="7" class="empty-cell">Noch keine Ränge.</td></tr>'}</tbody></table></div></div>`;
+        return `<tr class="${lock ? 'locked' : ''}" data-rk="${r.id}"><td class="mv-col"><span class="mv"><span class="grip" ${lock ? '' : 'draggable="true"'} title="Ziehen zum Verschieben" aria-hidden="true">⠿</span><button type="button" class="mvb" data-rk-move="-1" data-rk-id="${r.id}" aria-label="Nach oben" ${lock || i <= locked ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rk-move="1" data-rk-id="${r.id}" aria-label="Nach unten" ${lock || i === last ? 'disabled' : ''}>▼</button></span></td><td><b>${esc(r.name)}</b>${r.is_default ? ' <span class="std-tag">Standard</span>' : ''}</td><td class="num">${r.number}</td><td>${colorPill(r.color)}</td><td>${membersWithRank(r)}</td><td class="right"><div class="row-actions">${lock ? '<span class="meta">🔒</span>' : `<button type="button" class="icon-button small-icon" data-rank-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button>${r.is_default ? '' : `<button type="button" class="icon-button small-icon danger" data-rank-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button>`}`}</div></td></tr>`;
+      }).join('') || '<tr><td colspan="6" class="empty-cell">Noch keine Ränge.</td></tr>'}</tbody></table></div></div>`;
   }
   async function applyRankOrder(ids, name) {
     $('#rank-table')?.classList.add('busy');
@@ -786,10 +787,10 @@
   }
   function renderAdminRoleList(body) {
     const list = sortedRoleList(), last = list.length - 1;
-    body.innerHTML = `<div class="panel admin-panel table-panel"><div class="panel-head"><div><p class="eyebrow">ZUSATZRECHTE</p><h3>Rollen <span class="tip" tabindex="0" title="Rollen werden einzeln angelegt und geben zusätzliche Rechte – unabhängig vom Rang. Ein Benutzer kann beliebig viele Rollen haben. Mit ▲ ▼ oder Ziehen am ⠿ legst du die Reihenfolge fest, in der sie angezeigt werden.">?</span></h3></div><button type="button" class="button primary" data-role-new>＋ Neue Rolle</button></div>
+    body.innerHTML = `<div class="panel admin-panel table-panel"><div class="panel-head"><div><p class="eyebrow">RECHTE</p><h3>Rollen <span class="tip" tabindex="0" title="Alle Rechte kommen über Rollen. Rollen werden einzeln angelegt; die Standardrolle bekommt jedes Mitglied automatisch beim Freischalten. Ein Benutzer kann beliebig viele Rollen haben. Mit ▲ ▼ oder Ziehen am ⠿ legst du die Reihenfolge fest, in der sie angezeigt werden.">?</span></h3></div><button type="button" class="button primary" data-role-new>＋ Neue Rolle</button></div>
       <div class="table-wrap"><table class="data-table" id="role-table"><thead><tr><th class="mv-col">Reihenfolge</th><th>Name</th><th>Farbe</th><th>Rechte</th><th>Mitglieder</th><th class="right">Aktionen</th></tr></thead><tbody>${list.map(r => {
         const ok = roleGrantable(r), i = list.indexOf(r);
-        return `<tr data-rl="${r.id}"><td class="mv-col"><span class="mv"><span class="grip" draggable="true" title="Ziehen zum Verschieben" aria-hidden="true">⠿</span><button type="button" class="mvb" data-rl-move="-1" data-rl-id="${r.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rl-move="1" data-rl-id="${r.id}" aria-label="Nach unten" ${i === last ? 'disabled' : ''}>▼</button></span></td><td>${roleChip(r)}</td><td>${colorPill(r.color)}</td><td class="perm-list">${r.perms.length ? r.perms.map(k => esc(PERMS[k] || k)).join(' · ') : '<span class="muted">keine</span>'}</td><td>${membersWithRole(r)}</td><td class="right"><div class="row-actions">${ok ? `<button type="button" class="icon-button small-icon" data-role-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-role-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button>` : '<span class="meta" title="Hat Rechte, die du selbst nicht hast">🔒</span>'}</div></td></tr>`;
+        return `<tr data-rl="${r.id}" class="${r.is_default ? 'is-std' : ''}"><td class="mv-col"><span class="mv"><span class="grip" draggable="true" title="Ziehen zum Verschieben" aria-hidden="true">⠿</span><button type="button" class="mvb" data-rl-move="-1" data-rl-id="${r.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rl-move="1" data-rl-id="${r.id}" aria-label="Nach unten" ${i === last ? 'disabled' : ''}>▼</button></span></td><td>${roleChip(r)}${r.is_default ? ' <span class="std-tag">Standard</span>' : ''}</td><td>${colorPill(r.color)}</td><td class="perm-list">${r.perms.length ? r.perms.map(k => esc(PERMS[k] || k)).join(' · ') : '<span class="muted">keine</span>'}</td><td>${membersWithRole(r)}</td><td class="right"><div class="row-actions">${ok ? `<button type="button" class="icon-button small-icon" data-role-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-role-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button>` : '<span class="meta" title="Hat Rechte, die du selbst nicht hast">🔒</span>'}</div></td></tr>`;
       }).join('') || '<tr><td colspan="6" class="empty-cell">Noch keine Rollen – lege z. B. „Ausbilder“ oder „Personalabteilung“ an.</td></tr>'}</tbody></table></div></div>`;
   }
   function permChecks(current, keepLocked) {
@@ -798,15 +799,13 @@
   }
   function colorField(c) { return `<label class="field">Farbe<div class="color-row"><input type="color" name="color" value="${esc(c)}" class="color-input"><div class="sw">${COLORS.map(x => `<button type="button" data-pick-color="${x}" style="background:${x}" aria-label="Farbe ${x}"></button>`).join('')}</div></div></label>`; }
   function openRankEditor(rid) {
-    const r = rid ? rankById(rid) : { name: '', number: Math.max(0, Math.min(99, (sortedRanks().slice(-1)[0]?.number ?? 1))), color: '#a78bfa', perms: [...BASIC], is_default: false };
+    const r = rid ? rankById(rid) : { name: '', number: Math.max(0, Math.min(99, (sortedRanks().slice(-1)[0]?.number ?? 1))), color: '#a78bfa', perms: [], is_default: false };
     const maxN = S.me.is_owner ? 99 : Math.min(99, rankOf(S.me) - 1);
     modal({
       eyebrow: 'RÄNGE', title: rid ? 'Rang bearbeiten' : 'Neuer Rang', submit: 'Rang speichern',
-      body: `<div class="form-grid"><label class="field">Name<input name="name" maxlength="40" required value="${esc(r.name)}" placeholder="z. B. Oberarzt"></label><label class="field">Nummer (Rangordnung, 0–${maxN})<input name="number" type="number" min="0" max="${maxN}" required value="${r.number}"></label></div>${colorField(r.color)}<label class="check-inline std-check"><input type="checkbox" name="is_default" ${r.is_default ? 'checked disabled' : ''}> Standardrang (gilt für neue Mitglieder ohne eigenen Rang)</label><p class="eyebrow">GRUNDRECHTE DIESES RANGS</p>${permChecks(r.perms, true)}`,
+      body: `<div class="form-grid"><label class="field">Name<input name="name" maxlength="40" required value="${esc(r.name)}" placeholder="z. B. Oberarzt"></label><label class="field">Nummer (Rangordnung, 0–${maxN})<input name="number" type="number" min="0" max="${maxN}" required value="${r.number}"></label></div>${colorField(r.color)}<label class="check-inline std-check"><input type="checkbox" name="is_default" ${r.is_default ? 'checked disabled' : ''}> Standardrang (gilt für neue Mitglieder ohne eigenen Rang)</label><p class="muted admin-hint">Ränge bestimmen nur Titel und Rangordnung. Rechte vergibst du über die Rollen.</p>`,
       onSubmit: async fd => {
-        const perms = fd.getAll('perm').map(String);
-        if (rid && !S.me.is_owner) r.perms.filter(k => !myPerms().includes(k)).forEach(k => perms.push(k));
-        const row = { id: rid, name: String(fd.get('name')).trim(), number: Number(fd.get('number')), color: String(fd.get('color')), perms: [...new Set(perms)], is_default: r.is_default || fd.get('is_default') === 'on' };
+        const row = { id: rid, name: String(fd.get('name')).trim(), number: Number(fd.get('number')), color: String(fd.get('color')), perms: [], is_default: r.is_default || fd.get('is_default') === 'on' };
         const ok = await guarded(() => api.saveRank(row), 'Rang gespeichert ✓');
         if (ok) await reload();
         return ok;
@@ -814,12 +813,12 @@
     });
   }
   function openRoleEditor(rid) {
-    const r = rid ? roleById(rid) : { name: '', color: '#2e6bd6', perms: [] };
+    const r = rid ? roleById(rid) : { name: '', color: '#2e6bd6', perms: [...BASIC], is_default: false };
     modal({
       eyebrow: 'ROLLEN', title: rid ? 'Rolle bearbeiten' : 'Neue Rolle', submit: 'Rolle speichern',
-      body: `<label class="field">Name<input name="name" maxlength="40" required value="${esc(r.name)}" placeholder="z. B. Ausbilder"></label>${colorField(r.color)}<p class="eyebrow">ZUSÄTZLICHE RECHTE DIESER ROLLE</p>${permChecks(r.perms, false)}`,
+      body: `<label class="field">Name<input name="name" maxlength="40" required value="${esc(r.name)}" placeholder="z. B. Ausbilder"></label>${colorField(r.color)}<label class="check-inline std-check"><input type="checkbox" name="is_default" ${r.is_default ? 'checked' : ''}> Standardrolle (bekommt jedes Mitglied automatisch beim Freischalten)</label><p class="eyebrow">RECHTE DIESER ROLLE</p>${permChecks(r.perms, false)}`,
       onSubmit: async fd => {
-        const row = { id: rid, name: String(fd.get('name')).trim(), color: String(fd.get('color')), perms: fd.getAll('perm').map(String) };
+        const row = { id: rid, name: String(fd.get('name')).trim(), color: String(fd.get('color')), perms: fd.getAll('perm').map(String), is_default: fd.get('is_default') === 'on' };
         const ok = await guarded(() => api.saveRole(row), 'Rolle gespeichert ✓');
         if (ok) await reload();
         return ok;
@@ -859,7 +858,7 @@
       const editable = can('users_edit') && !p.is_owner && p.id !== S.me.id && outranks(p);
       const rk = p.status === 'active' ? rankOfP(p) : null; const pr = (p.role_ids || []).map(roleById).filter(Boolean);
       const statusLabel = p.status === 'active' ? 'Aktiv' : p.status === 'blocked' ? 'Archiviert' : 'Wartet';
-      return `<tr><td><button class="admin-user-identity" data-user-view="${p.id}">${avatar(p)}<span><b>${esc(p.display_name)}</b><small>${p.character_name ? esc(p.character_name) : (p.discord_name ? 'Discord: '+esc(p.discord_name) : 'ÄRR Mitglied')}</small></span></button></td>
+      return `<tr><td><button class="admin-user-identity" data-user-view="${p.id}">${avatar(p)}<span><b>${esc(p.display_name)}</b><small>${p.discord_name ? 'Discord: '+esc(p.discord_name) : 'ÄRR Mitglied'}</small></span></button></td>
         <td>${esc(p.service_number || '–')}</td><td>${p.created_at ? fmt(p.created_at,{day:'2-digit',month:'2-digit',year:'numeric'}) : '–'}</td>
         <td>${p.birthday ? fmt(p.birthday,{day:'2-digit',month:'2-digit',year:'numeric'}) : '–'}</td><td>${esc(p.requested_department || '–')}</td>
         <td>${rk ? `<span class="rank-pill" style="--c:${rk.color}"><i></i>${esc(rk.name)} · ${rk.number}</span>` : '–'}</td><td>${pr.length ? `<span class="chips">${pr.map(roleChip).join('')}</span>` : '<span class="muted">–</span>'}</td>
@@ -884,7 +883,7 @@
       eyebrow: 'BENUTZERVERWALTUNG', title: uid ? 'Benutzer bearbeiten' : 'Neuen Benutzer einladen',
       submit: uid ? 'Änderungen speichern' : 'Einladung senden',
       body: `${uid ? '' : '<p class="muted admin-hint">Der Benutzer erhält eine E-Mail mit einem sicheren Einladungslink und legt sein Passwort selbst fest.</p>'}
-        <label class="field">Anzeigename<input name="display_name" maxlength="40" required value="${esc(p?.display_name || '')}" placeholder="Vor- und Nachname"></label>
+        <label class="field">Charaktername<input name="display_name" maxlength="60" required value="${esc(p?.display_name || '')}" placeholder="z. B. Arthur Morgan"></label>
         ${uid ? '' : '<label class="field">E-Mail-Adresse<input name="email" type="email" maxlength="254" required autocomplete="email" placeholder="name@beispiel.de"></label>'}
         <div class="form-grid"><label class="field">Dienstnummer<input name="service_number" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" value="${esc(p?.service_number || '')}" placeholder="Optional"></label><label class="field">Geburtstag<input name="birthday" type="date" value="${esc(p?.birthday || '')}"></label></div>
         <label class="field">Wunschabteilung<input name="requested_department" maxlength="80" value="${esc(p?.requested_department || '')}" placeholder="Optional"></label>
@@ -894,7 +893,7 @@
         const row = { display_name: String(fd.get('display_name')).trim(), service_number: String(fd.get('service_number') || '').trim() || null, birthday: String(fd.get('birthday') || '') || null, requested_department: String(fd.get('requested_department') || '').trim() || null };
         const rankId = String(fd.get('rank_id') ?? curRank) || null;
         const roleIds = [...new Set([...fd.getAll('role').map(String), ...[...have].filter(id => !(canRoles && roleGrantable(roleById(id) || { perms: [] })))])];
-        if (!row.display_name) { toast('Bitte einen Anzeigenamen angeben.'); return false; }
+        if (!row.display_name) { toast('Bitte einen Charakternamen angeben.'); return false; }
         if (uid) {
           const saved = await guarded(() => api.updateAdminDetails(uid, row), 'Benutzerdaten gespeichert ✓');
           if (!saved) return false;
@@ -1174,8 +1173,8 @@
   });
   $('#profile-form').addEventListener('submit', async e => {
     e.preventDefault();
-    const patch = { display_name: $('#profile-name').value.trim(), discord_name: $('#profile-discord').value.trim() || null, character_name: $('#profile-character').value.trim() || null, bio: $('#profile-bio').value.trim() || null };
-    if (!patch.display_name) { toast('Bitte einen Anzeigenamen angeben.'); return; }
+    const patch = { display_name: $('#profile-name').value.trim(), discord_name: $('#profile-discord').value.trim() || null, bio: $('#profile-bio').value.trim() || null };
+    if (!patch.display_name) { toast('Bitte einen Charakternamen angeben.'); return; }
     if (await guarded(() => api.updateMe(patch), 'Profil gespeichert.')) { Object.assign(S.me, patch); renderIdentity(); await reload(); }
   });
   $('#presence-setting').addEventListener('change', async e => {
@@ -1262,7 +1261,6 @@
       ? 'Dein Zugang zum Ärzteportal wurde gesperrt oder abgelehnt. Wende dich bei Fragen an die Leitung.'
       : 'Dein Konto ist angelegt und wartet auf die Freischaltung durch die Leitung. Sobald du freigeschaltet bist, öffnet sich das Portal automatisch.';
     $('#pending-name').value = me.display_name || '';
-    $('#pending-character').value = me.character_name || '';
     $('#pending-discord').value = me.discord_name || '';
     $$('#pending-view .field, #pending-save').forEach(el => el.classList.toggle('hidden', blocked));
     clearInterval(pendingTimer);
@@ -1271,7 +1269,7 @@
     }, 15000);
   }
   $('#pending-save').addEventListener('click', async () => {
-    const patch = { display_name: $('#pending-name').value.trim() || S.me.display_name, character_name: $('#pending-character').value.trim() || null, discord_name: $('#pending-discord').value.trim() || null };
+    const patch = { display_name: $('#pending-name').value.trim() || S.me.display_name, discord_name: $('#pending-discord').value.trim() || null };
     if (await guarded(() => api.updateMe(patch), 'Gespeichert. Die Leitung sieht jetzt deine Angaben.')) Object.assign(S.me, patch);
   });
 

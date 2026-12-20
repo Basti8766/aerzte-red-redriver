@@ -86,9 +86,9 @@ Deno.serve(async (req: Request) => {
     if (body.action === "invite") {
       if (!canInvite) return reply(origin, { error: "Dir fehlt das Recht „Einladungen erstellen“." }, 403);
       const email = cleanText(body.email, 254)?.toLowerCase();
-      const displayName = cleanText(body.display_name, 40);
+      const displayName = cleanText(body.display_name, 60);
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(origin, { error: "Bitte eine gültige E-Mail-Adresse eingeben." }, 400);
-      if (!displayName) return reply(origin, { error: "Bitte einen Anzeigenamen angeben." }, 400);
+      if (!displayName) return reply(origin, { error: "Bitte einen Charakternamen angeben." }, 400);
 
       let rankId: string | null = cleanText(body.rank_id, 64);
       if (rankId && !canRanks) {
@@ -157,8 +157,8 @@ Deno.serve(async (req: Request) => {
     if (body.action === "update-details") {
       if (!canEdit) return reply(origin, { error: "Dir fehlt das Recht „Benutzerdaten bearbeiten“." }, 403);
       const userId = cleanText(body.user_id, 64);
-      const displayName = cleanText(body.display_name, 40);
-      if (!userId || !displayName) return reply(origin, { error: "Benutzer und Anzeigename werden benötigt." }, 400);
+      const displayName = cleanText(body.display_name, 60);
+      if (!userId || !displayName) return reply(origin, { error: "Benutzer und Charaktername werden benötigt." }, 400);
       const { data: target, error: targetError } = await admin.from("arr_profiles").select("id,is_owner,rank_id").eq("id", userId).maybeSingle();
       if (targetError || !target) return reply(origin, { error: "Benutzer wurde nicht gefunden." }, 404);
       if (target.is_owner || target.id === authData.user.id) return reply(origin, { error: "Dieses Konto kann hier nicht bearbeitet werden." }, 403);

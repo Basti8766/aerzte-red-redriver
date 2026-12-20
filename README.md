@@ -1,12 +1,14 @@
-# Ärzte Red Redriver – internes RP-Portal
+# Ärzte Red River – internes RP-Portal
 
-Webportal für die RDR 2 RP-Gemeinschaft **Ärzte Red Redriver** (ausgelegt für rund 10–15 Mitglieder).
+Webportal für die RDR 2 RP-Gemeinschaft **Ärzte Red River** (ausgelegt für rund 10–15 Mitglieder).
 Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates kommen von Supabase.
 
 **Adresse:** https://basti8766.github.io/aerzte-red-redriver/
 **Vorschau mit Beispieldaten (ohne Login):** https://basti8766.github.io/aerzte-red-redriver/?preview=1
 
 ## Funktionen
+
+- **Namen:** Es gibt nur einen Namen pro Mitglied – den **Charakternamen** (Registrierung, Profil, Mitgliederliste, Beiträge).
 
 - **Anmeldung** per E-Mail/Passwort oder Discord, inkl. „Passwort vergessen“
 - **Freischaltung:** Neue Konten landen im Wartebereich, bis die Leitung sie freischaltet. Die allererste Person, die sich anmeldet, wird automatisch Portal-Inhaber.
@@ -20,9 +22,9 @@ Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates komme
 
 ### Ränge, Rollen & Rechte
 
-- **Ränge** (Verwaltung → Ränge): Jeder Benutzer hat genau einen Rang mit Name, **Nummer** und Farbe. Sortierbar mit ▲ ▼ oder Ziehen am ⠿ (die Nummern werden dabei neu vergeben). Die Nummer bestimmt die Rangordnung – höhere Nummer steht darüber, gleiche Nummer = gleiche Stufe. Jeder Rang hat Grundrechte. Der **Standardrang** gilt für neue Mitglieder.
-- **Rollen** (Verwaltung → Rollen): werden einzeln angelegt (z. B. „Ausbilder“, „Personalabteilung“) und geben **zusätzliche** Rechte. Ein Benutzer kann beliebig viele Rollen haben. Ebenfalls sortierbar mit ▲ ▼ oder Ziehen am ⠿ (bestimmt die Anzeige-Reihenfolge).
-- **Rechte eines Benutzers** = Rechte seines Rangs + Rechte aller seiner Rollen. Der 👑 Owner hat immer alle Rechte.
+- **Ränge** (Verwaltung → Ränge): Jeder Benutzer hat genau einen Rang mit Name, **Nummer** und Farbe – nur Titel und Rangordnung, **keine Rechte**. Sortierbar mit ▲ ▼ oder Ziehen am ⠿ (die Nummern werden dabei neu vergeben). Die Nummer bestimmt die Rangordnung – höhere Nummer steht darüber, gleiche Nummer = gleiche Stufe. Der **Standardrang** gilt für neue Mitglieder.
+- **Rollen** (Verwaltung → Rollen): werden einzeln angelegt (z. B. „Ausbilder“, „Personalabteilung“) und geben die Rechte. Ein Benutzer kann beliebig viele Rollen haben. Ebenfalls sortierbar mit ▲ ▼ oder Ziehen am ⠿ (bestimmt die Anzeige-Reihenfolge).
+- **Rechte eines Benutzers** = Rechte aller seiner Rollen (nur über Rollen). Die **Standardrolle** bekommt jeder automatisch beim Freischalten. Der 👑 Owner hat immer alle Rechte.
 - Man kann nur Leute mit niedrigerem Rang verwalten, nur Ränge unterhalb des eigenen vergeben und nur Rollen/Rechte vergeben, die man selbst hat.
 
 35 einzelne Rechte in 5 Gruppen:

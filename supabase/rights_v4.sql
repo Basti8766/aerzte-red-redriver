@@ -148,7 +148,7 @@ begin
   if tgt.status <> 'active' and p_status = 'active' then
     perform public.arr_log_add(case when tgt.status = 'blocked' then 'hat wieder aufgenommen:' else 'hat freigeschaltet:' end, p_user, '→ ' || rank_name);
     perform public.arr_notify_users(array[p_user], 'member', 'Zugang freigeschaltet',
-      'Willkommen bei den Ärzten Red Redriver! Dein Rang: ' || rank_name || '.', 'overview');
+      'Willkommen bei den Ärzten Red River! Dein Rang: ' || rank_name || '.', 'overview');
   elsif p_status = 'active' and new_rank is distinct from tgt.rank_id then
     perform public.arr_log_add('hat einen Rang zugewiesen:', p_user, '→ ' || rank_name);
     perform public.arr_notify_users(array[p_user], 'member', 'Neuer Rang', 'Dein Rang ist jetzt ' || rank_name || '.', 'profile');
@@ -298,7 +298,7 @@ begin
   select * into u from auth.users where id = uid;
   nm := left(coalesce(nullif(trim(p_name), ''), nullif(u.raw_user_meta_data ->> 'display_name', ''),
     nullif(u.raw_user_meta_data -> 'custom_claims' ->> 'global_name', ''), nullif(u.raw_user_meta_data ->> 'full_name', ''),
-    nullif(split_part(u.email, '@', 1), ''), 'Mitglied'), 40);
+    nullif(split_part(u.email, '@', 1), ''), 'Mitglied'), 60);
   if u.raw_app_meta_data ->> 'provider' = 'discord' then
     disc := left(coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name'), 40);
   end if;
