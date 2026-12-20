@@ -51,8 +51,12 @@ Deno.serve(async (req: Request) => {
   const { data: authData, error: authError } = await callerClient.auth.getUser(token);
   if (authError || !authData.user) return reply(origin, { error: "Anmeldung abgelaufen. Bitte erneut anmelden." }, 401);
 
-  const { data: allowed, error: permissionError } = await callerClient.rpc("arr_can", { p: "members.manage" });
-  if (permissionError || allowed !== true) return reply(origin, { error: "Dir fehlt das Recht, Benutzer zu verwalten." }, 403);
+  const can = async (perm: string) => {
+    const { data, error } = await callerClient.rpc("arr_can", { p: perm });
+    return !error && data === true;
+  };
+  const [canAssign, canInvite] = await Promise.all([can("assign_roles"), can("invite")]);
+  if (!canAssign && !canInvite) return reply(origin, { error: "Dir fehlt das Recht „Rollen zuweisen“." }, 403);
   const { data: callerRank, error: rankError } = await callerClient.rpc("arr_rank_of", { p_user: authData.user.id });
   if (rankError || typeof callerRank !== "number") return reply(origin, { error: "Dein Rang konnte nicht geprüft werden." }, 403);
 
@@ -63,10 +67,11 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json();
     if (body.action === "list") {
+      if (!canAssign) return reply(origin, { error: "Dir fehlt das Recht „Rollen zuweisen“." }, 403);
       const [{ data: profiles, error: profilesError }, { data: details, error: detailsError }, { data: roles, error: rolesError }] = await Promise.all([
-        admin.from("arr_profiles").select("id,display_name,character_name,discord_name,role_id,status,is_owner,created_at"),
+        admin.from("arr_profiles").select("id,display_name,character_name,discord_name,role_id,status,is_owner,created_at,timeout_until"),
         admin.from("arr_member_admin_details").select("user_id,service_number,birthday,requested_department"),
-        admin.from("arr_roles").select("id,name,rank,color,perms"),
+        admin.from("arr_roles").select("id,name,rank,color,perms,is_default"),
       ]);
       if (profilesError || detailsError || rolesError) throw profilesError || detailsError || rolesError;
       const detailsByUser = new Map((details || []).map((x) => [x.user_id, x]));
@@ -80,12 +85,17 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body.action === "invite") {
+      if (!canInvite) return reply(origin, { error: "Dir fehlt das Recht „Einladungen erstellen“." }, 403);
       const email = cleanText(body.email, 254)?.toLowerCase();
       const displayName = cleanText(body.display_name, 40);
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(origin, { error: "Bitte eine gültige E-Mail-Adresse eingeben." }, 400);
       if (!displayName) return reply(origin, { error: "Bitte einen Anzeigenamen angeben." }, 400);
 
       let roleId: string | null = cleanText(body.role_id, 64);
+      if (!roleId) {
+        const { data: def } = await admin.from("arr_roles").select("id").eq("is_default", true).maybeSingle();
+        roleId = def?.id ?? null;
+      }
       if (roleId) {
         const { data: role, error: roleError } = await admin.from("arr_roles").select("rank").eq("id", roleId).maybeSingle();
         if (roleError || !role) return reply(origin, { error: "Die ausgewählte Rolle wurde nicht gefunden." }, 400);
@@ -127,10 +137,12 @@ Deno.serve(async (req: Request) => {
         await admin.auth.admin.deleteUser(invitation.user.id);
         throw detailsError;
       }
+      await admin.from("arr_log").insert({ actor: authData.user.id, action: "hat eingeladen:", target: invitation.user.id, detail: email.replace(/(^.).*(@.*$)/, "$1…$2") });
       return reply(origin, { user_id: invitation.user.id });
     }
 
     if (body.action === "update-details") {
+      if (!canAssign) return reply(origin, { error: "Dir fehlt das Recht „Rollen zuweisen“." }, 403);
       const userId = cleanText(body.user_id, 64);
       const displayName = cleanText(body.display_name, 40);
       if (!userId || !displayName) return reply(origin, { error: "Benutzer und Anzeigename werden benötigt." }, 400);

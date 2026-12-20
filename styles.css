@@ -66,3 +66,41 @@ body.light .admin-tabs,body.light .sheet-bio{background:#f2f6f2}body.light .post
 #role-list.busy{opacity:.6;pointer-events:none}
 .role-row{flex-wrap:nowrap}.role-row .admin-who{min-width:0;justify-items:start}.role-row .admin-who small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media(max-width:620px){.role-row .button{padding:7px 10px}.role-row .muted.small{font-size:9px;text-align:right}}
+
+/* ───── Rechte-System wie Squad Hub ───── */
+.tip{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font:600 10px 'DM Sans';color:var(--muted);cursor:help;vertical-align:2px;margin-left:4px}
+.sm-btn{padding:7px 11px!important;font-size:11px!important}
+.button.armed{background:#6b3427;color:#fbe9e2;border-color:#8a4636}
+.admin-toolbar{margin:4px 0 12px}.check-inline{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);white-space:nowrap}
+.assign-list{display:grid}.arow{display:flex;align-items:center;gap:11px;padding:12px 0;border-top:1px solid #23333b;flex-wrap:wrap}.arow .admin-who{flex:1;min-width:160px}.arow .admin-who b{font-size:12px}
+.arow-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}.arow-actions .select-box{min-width:170px}.arow.is-pending{background:linear-gradient(90deg,#d0ad6812,transparent 60%)}
+.pend{color:#d9bd73;font-weight:500;font-size:11px}.link-name{border:0;background:none;padding:0;font:inherit;color:inherit;font-weight:700;cursor:pointer}.link-name:hover{color:#9fd5bb}
+.warnb{display:inline-flex;align-items:center;gap:3px;background:#3d3420;color:#e3c682;border-radius:99px;padding:2px 7px;font-size:10px;font-weight:600;margin-left:4px}
+.to-info{margin-top:5px;font-size:10px;color:#e3a68a;background:#3c2b2744;border:1px solid #5a3a3255;border-radius:7px;padding:5px 8px;display:inline-block}
+.timeout-banner{background:#3c2b27;border:1px solid #6b4436;color:#f1c7b6;border-radius:11px;padding:12px 15px;margin:0 0 16px;font-size:12px;line-height:1.5}
+.meta{font-size:10px;color:var(--muted)}
+/* Rollenkarten */
+.roles{display:grid;gap:8px;margin-top:6px}
+.rcard{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:11px;background:#0f1920}
+.rcard>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;flex-wrap:wrap}.rcard>summary::-webkit-details-marker{display:none}
+.rcard[open]>summary{border-bottom:1px solid var(--line)}.rcard.locked{opacity:.8}.rcard.moved{animation:moved 1s ease}@keyframes moved{from{box-shadow:0 0 0 2px #62b58f}to{box-shadow:none}}
+.rcard.dragging{opacity:.4}.rcard.dropb{box-shadow:inset 0 3px 0 #62b58f}.rcard.dropa{box-shadow:inset 0 -3px 0 #62b58f}
+.rcard .mv{display:flex;align-items:center;gap:3px}.mvb{width:26px;height:26px;border-radius:7px;border:1px solid var(--line);background:var(--surface);font-size:9px;color:#c5d0ca;padding:0}.mvb:disabled{opacity:.3;cursor:not-allowed}
+.rb{display:inline-flex;align-items:center;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lockn{margin-left:auto}
+.rbody{padding:13px;display:grid;gap:11px}
+.rrow{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.rrow input[data-f=name]{flex:1;min-width:150px;background:#0d171e;border:1px solid #2a3a43;color:var(--text);border-radius:8px;padding:10px 12px}
+.rrow .color-input{width:48px;height:40px;padding:3px!important;border-radius:8px;border:1px solid #2a3a43;background:#0d171e}
+.sw{display:flex;gap:6px;flex-wrap:wrap}.sw button{width:22px;height:22px;border-radius:50%;border:2px solid #ffffff22;padding:0}.sw button:hover{transform:scale(1.15)}.sw button:disabled{opacity:.4}
+.pgroups{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.perms{border:1px solid var(--line);border-radius:9px;padding:10px 12px;display:grid;gap:5px;align-content:start}.perms h4{margin:0 0 3px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--muted-2)}
+.perms label{display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;padding:3px 0}.perms label.dis{opacity:.45;cursor:not-allowed}.perms input{accent-color:#4c927b;width:15px;height:15px}
+.role-save-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.role-save-bar .select-box{min-width:160px}.smsg{font-size:11px;color:#d9bd73}
+/* Verwarnungen & Protokoll */
+.wc-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}.num-input{width:70px;background:#0d171e;border:1px solid #2a3a43;color:var(--text);border-radius:8px;padding:9px 10px}
+.wcard{border-top:1px solid #23333b;padding-bottom:8px}.wcard .arow{border-top:0}
+.wlist{display:grid;gap:6px;margin:4px 0 6px}.wrow{display:flex;justify-content:space-between;gap:10px;align-items:center;background:#0d171e;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px}.wrow small{display:block;color:var(--muted);font-size:10px;margin-top:3px}.wrow.gone{opacity:.55}
+.log-list{display:grid}.log-row{display:grid;grid-template-columns:48px 1fr;gap:10px;padding:10px 0;border-top:1px solid #23333b;font-size:12px;line-height:1.5}.log-time{font-size:10px;color:#85c1a0}
+.perm-group{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-bottom:8px;width:100%}.perm-group small{width:100%;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--muted-2)}
+body.light .rcard,body.light .wrow{background:#f7faf7}body.light .rrow input[data-f=name],body.light .num-input{background:#f7faf7;color:var(--text)}
+@media(max-width:620px){.arow-actions{width:100%;justify-content:flex-start}.arow-actions .select-box{flex:1}.pgroups{grid-template-columns:1fr}.rcard .grip{display:none}.lockn{margin-left:0}.role-save-bar .select-box{flex:1}}

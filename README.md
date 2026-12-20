@@ -10,7 +10,7 @@ Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates komme
 
 - **Anmeldung** per E-Mail/Passwort oder Discord, inkl. „Passwort vergessen“
 - **Freischaltung:** Neue Konten landen im Wartebereich, bis die Leitung sie freischaltet. Die allererste Person, die sich anmeldet, wird automatisch Portal-Inhaber.
-- **Rollen & Rechte:** frei anlegbare Rollen mit Rang, Farbe und einzelnen Rechten. Man kann nur Rollen unter dem eigenen Rang vergeben oder bearbeiten.
+- **Rollen & Rechte wie in Squad Hub:** Rangordnung per Liste, Owner über allen, 20 Rechte in 4 Gruppen, Standardrolle, Verwarnungen mit Auto-Timeout, Timeouts, Protokoll (Details unten)
 - **Schwarzes Brett:** Beiträge in drei Bereichen, Antworten, Bearbeiten/Löschen, Anheften, Bekanntmachungen nur mit Recht
 - **Kalender:** Monats- und Listenansicht, Termine mit Ort und Ende, Zu-/Absagen
 - **Benachrichtigungen:** automatisch bei neuen Beiträgen, Antworten, Terminen, Anmeldungen und Freischaltungen, live ohne Neuladen; Rundschreiben an alle
@@ -18,26 +18,27 @@ Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates komme
 - **Benutzerverwaltung:** Benutzer einladen, Benutzerübersicht mit Dienstnummer, Eintritt, Geburtstag, Wunschabteilung, Rang/Rolle und Aktiv-/Archivstatus
 - Profil, Einstellungen (Online-Status unsichtbar, Benachrichtigungen, Hell/Dunkel, Passwort)
 
-### Rechte
+### Rechte (wie in Squad Hub)
 
-| Recht | Bedeutung |
+Rollen stehen in einer Liste – **oben die höchste Rolle**. Der 👑 Owner steht über allen. Man kann nur Leute mit niedrigerer Rolle freischalten, entfernen, verwarnen, timeouten oder ihre Beiträge bearbeiten/löschen – und nur Rollen unterhalb der eigenen vergeben oder bearbeiten.
+Rollen werden unter **Verwaltung → Rollen & Rechte** bearbeitet (aufklappbare Karten, ▲ ▼ oder Ziehen am ⠿, Farben, „Alle Rechte geben“) und gemeinsam mit **„Rollen speichern“** übernommen. Die **Standardrolle** gilt für freigeschaltete Mitglieder ohne eigene Rolle und kann nicht entfernt werden.
+
+| Gruppe | Rechte |
 |---|---|
-| `members.approve` | Neue Mitglieder freischalten |
-| `members.manage` | Rollen vergeben, Mitglieder sperren |
-| `roles.manage` | Rollen anlegen und bearbeiten |
-| `forum.post` | Beiträge und Antworten schreiben |
-| `forum.announce` | Bekanntmachungen veröffentlichen |
-| `forum.moderate` | Anheften, fremde Beiträge bearbeiten/löschen |
-| `calendar.create` | Termine erstellen (eigene bearbeiten) |
-| `calendar.manage` | Alle Termine bearbeiten und löschen |
-| `notify.broadcast` | Rundschreiben senden |
+| Forum | Forum lesen · Neue Themen erstellen · Im Forum antworten |
+| Bereiche | Kalender sehen · Termine erstellen · Mitgliederliste sehen |
+| Moderation | Beiträge anpinnen · Beiträge anderer bearbeiten · Termine anderer bearbeiten · Beiträge anderer löschen · Timeout vergeben · Verwarnungen geben · Verwarnungen löschen · Ankündigungen schreiben |
+| Verwaltung | Rollen zuweisen · Rollen & Rechte bearbeiten · Mitglieder entfernen · Einladungen erstellen · Protokoll sehen · Rundschreiben senden |
 
-Standardrollen: Leitung (100), Arzt (50), Sanitäter (30), Anwärter (10) – alles in der Verwaltung änderbar.
+**Freischalten:** Verwaltung → Mitglieder, bei der Person eine Rolle statt „Nicht freigeschaltet“ wählen.
+**Verwarnungen:** Ab einer einstellbaren Zahl aktiver Verwarnungen (Standard 3) gibt es automatisch einen Timeout; Verwarnungen verfallen nach einstellbaren Tagen. Im Timeout kann man lesen, aber nichts schreiben.
+**Protokoll:** Alle Verwaltungsaktionen (Freischaltungen, Rollenänderungen, Verwarnungen, Timeouts, gelöschte fremde Beiträge …).
 
 ## Technik
 
 - Supabase-Projekt: das gleiche wie Squad Hub (`wlnimmedzesyddaunahm`), aber mit eigenen Tabellen und Funktionen mit Präfix `arr_`. Die Konten (Logins) sind gemeinsam, der Portal-Zugang wird aber getrennt freigeschaltet.
-- `supabase/schema.sql` enthält das komplette Schema inklusive Sicherheitsregeln (RLS). Es ist bereits eingespielt und kann gefahrlos erneut ausgeführt werden.
+- `supabase/schema.sql` (Grundschema) und danach `supabase/rights_v2.sql` (Rechte-System wie Squad Hub) – beides ist bereits eingespielt und kann gefahrlos erneut ausgeführt werden.
+- `supabase/functions/arr-admin-members` – Server-Funktion für Benutzerliste, Einladungen und private Zusatzdaten (Dienstnummer, Geburtstag, Wunschabteilung). Bereits bereitgestellt.
 - Alle Rechte werden in der Datenbank geprüft – die Oberfläche blendet nur aus, was man nicht darf.
 - `config.js` enthält nur den öffentlichen *publishable key*. Niemals einen `service_role`- oder Secret-Key eintragen.
 

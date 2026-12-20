@@ -11,17 +11,22 @@
   const redirectUrl = cfg.redirectUrl || (location.origin + location.pathname);
 
   // ───────────── Konstanten ─────────────
+  // Rechte wie in Squad Hub (gleiche Namen), passend für das Ärzteportal
   const PERMS = {
-    'members.approve': 'Neue Mitglieder freischalten',
-    'members.manage': 'Mitglieder verwalten (Rollen vergeben, sperren)',
-    'roles.manage': 'Rollen und Rechte bearbeiten',
-    'forum.post': 'Beiträge und Antworten schreiben',
-    'forum.announce': 'Bekanntmachungen veröffentlichen',
-    'forum.moderate': 'Forum moderieren (anheften, fremde Beiträge bearbeiten und löschen)',
-    'calendar.create': 'Termine erstellen',
-    'calendar.manage': 'Alle Termine bearbeiten und löschen',
-    'notify.broadcast': 'Rundschreiben an alle senden'
+    forum_read: 'Forum lesen', forum_new: 'Neue Themen erstellen', forum_reply: 'Im Forum antworten',
+    events_view: 'Kalender sehen', events_create: 'Termine erstellen', members_view: 'Mitgliederliste sehen',
+    pin: 'Beiträge anpinnen', edit_others: 'Beiträge anderer bearbeiten', events_edit: 'Termine anderer bearbeiten', moderate: 'Beiträge anderer löschen',
+    timeout: 'Timeout vergeben', warn: 'Verwarnungen geben', warns_delete: 'Verwarnungen löschen', announce: 'Ankündigungen schreiben',
+    assign_roles: 'Rollen zuweisen', manage_roles: 'Rollen & Rechte bearbeiten', remove_members: 'Mitglieder entfernen', invite: 'Einladungen erstellen', view_log: 'Protokoll sehen', broadcast: 'Rundschreiben senden'
   };
+  const PGROUPS = [
+    ['Forum', ['forum_read', 'forum_new', 'forum_reply']],
+    ['Bereiche', ['events_view', 'events_create', 'members_view']],
+    ['Moderation', ['pin', 'edit_others', 'events_edit', 'moderate', 'timeout', 'warn', 'warns_delete', 'announce']],
+    ['Verwaltung', ['assign_roles', 'manage_roles', 'remove_members', 'invite', 'view_log', 'broadcast']]
+  ];
+  const BASIC = ['forum_read', 'events_view', 'members_view'];
+  const WRITE_P = ['forum_new', 'forum_reply', 'events_create'];
   const CATS = {
     announcements: { tag: 'BEKANNTMACHUNG', cls: 'tag-gold', label: 'Bekanntmachungen' },
     general: { tag: 'ALLGEMEINES', cls: 'tag-green', label: 'Allgemeines' },
@@ -32,7 +37,7 @@
 
   // ───────────── Zustand ─────────────
   const S = {
-    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [],
+    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null,
     online: new Set(), page: 'overview', arg: null, forumCat: 'all', calDate: firstOfMonth(new Date()), calView: 'month', adminTab: null,
     lastVisit: 0, entered: false
   };
@@ -79,35 +84,43 @@
   const roleById = id => S.roles.find(r => r.id === id) || null;
   const profileById = id => S.profiles.find(p => p.id === id) || null;
   const nameOf = id => profileById(id)?.display_name || 'Ehemaliges Mitglied';
-  function rankOf(p) { if (!p) return -1; if (p.is_owner) return 1000; return roleById(p.role_id)?.rank ?? 0; }
-  function roleLabel(p) { if (!p) return 'Mitglied'; const r = roleById(p.role_id); return r ? r.name : (p.is_owner ? 'Portal-Inhaber' : 'Ohne Rolle'); }
-  function roleColor(p) { return roleById(p?.role_id)?.color || '#57b99a'; }
-  function can(perm) { const me = S.me; if (!me || me.status !== 'active') return false; if (me.is_owner) return true; return (roleById(me.role_id)?.perms || []).includes(perm); }
-  const myPerms = () => S.me?.is_owner ? Object.keys(PERMS) : (roleById(S.me?.role_id)?.perms || []);
+  const defaultRole = () => S.roles.find(r => r.is_default) || null;
+  const roleOfP = p => p ? (roleById(p.role_id) || defaultRole()) : null;
+  function rankOf(p) { if (!p) return -1; if (p.is_owner) return 1000; return roleOfP(p)?.rank ?? 0; }
+  function roleLabel(p) { if (!p) return 'Mitglied'; if (p.status === 'pending') return 'Wartet auf Freischaltung'; const r = roleOfP(p); return r ? r.name : (p.is_owner ? 'Owner' : 'Ohne Rolle'); }
+  function roleColor(p) { return roleOfP(p)?.color || '#57b99a'; }
+  function can(perm) {
+    const me = S.me; if (!me || me.status !== 'active') return false; if (me.is_owner) return true;
+    if (WRITE_P.includes(perm) && me.timeout_until && new Date(me.timeout_until) > new Date()) return false;
+    return (roleOfP(me)?.perms || []).includes(perm);
+  }
+  const myPerms = () => S.me?.is_owner ? Object.keys(PERMS) : (roleOfP(S.me)?.perms || []);
   const activeMembers = () => S.profiles.filter(p => p.status === 'active');
   const isOnline = id => S.online.has(id);
   function avatar(p, cls = 'avatar avatar-sm') {
     const c = roleColor(p);
     return `<div class="${cls}" style="background:linear-gradient(145deg,${c}66,${c}22);border-color:${c}99">${esc(initials(p?.display_name))}</div>`;
   }
-  function roleTag(p) { const c = roleColor(p); return `<span class="role-tag" style="color:${c};border-color:${c}55;background:${c}18">${esc(roleLabel(p))}${p?.is_owner ? ' ✦' : ''}</span>`; }
+  function roleTag(p) { const c = roleColor(p); return `<span class="role-tag" style="color:${c};border-color:${c}55;background:${c}18">${p?.is_owner ? '👑 ' : ''}${esc(roleLabel(p))}</span>`; }
 
   // ───────────── Datenzugriff: Supabase ─────────────
   const remote = db && {
     async join(name) { return run(db.rpc('arr_join', { p_name: name || null })); },
     async loadAll() {
       const uid = S.user.id;
-      const [roles, profiles, posts, replies, events, rsvps, notifs] = await Promise.all([
+      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings] = await Promise.all([
         run(db.from('arr_roles').select('*').order('rank', { ascending: false })),
-        run(db.from('arr_profiles').select('id,display_name,discord_name,character_name,bio,role_id,status,is_owner,show_online,notify_enabled,last_seen_at,created_at')),
+        run(db.from('arr_profiles').select('id,display_name,discord_name,character_name,bio,role_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at')),
         run(db.from('arr_posts').select('*').order('created_at', { ascending: false }).limit(500)),
         run(db.from('arr_replies').select('post_id')),
         run(db.from('arr_events').select('*').order('starts_at').limit(1000)),
         run(db.from('arr_rsvps').select('*')),
-        run(db.from('arr_notifications').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(150))
+        run(db.from('arr_notifications').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(150)),
+        run(db.from('arr_warnings').select('*').order('created_at', { ascending: false }).limit(1000)),
+        run(db.from('arr_settings').select('*').eq('id', 1).maybeSingle())
       ]);
       const replyCounts = {}; replies.forEach(r => { replyCounts[r.post_id] = (replyCounts[r.post_id] || 0) + 1; });
-      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs };
+      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings };
     },
     async loadReplies(postId) { return run(db.from('arr_replies').select('*').eq('post_id', postId).order('created_at')); },
     async updateMe(patch) { return run(db.from('arr_profiles').update(patch).eq('id', S.user.id)); },
@@ -127,9 +140,13 @@
     async markRead(ids) { let q = db.from('arr_notifications').update({ read: true }).eq('user_id', S.user.id).eq('read', false); if (ids) q = q.in('id', ids); return run(q); },
     async deleteNotifications(ids) { return run(db.from('arr_notifications').delete().in('id', ids)); },
     async setMember(uid, status, roleId) { return run(db.rpc('arr_set_member', { p_user: uid, p_status: status, p_role: roleId || null })); },
-    async saveRole(r) { return run(db.rpc('arr_save_role', { p_id: r.id || null, p_name: r.name, p_color: r.color, p_rank: r.rank, p_perms: r.perms })); },
-    async deleteRole(id) { return run(db.rpc('arr_delete_role', { p_id: id })); },
-    async reorderRoles(ids) { return run(db.rpc('arr_reorder_roles', { p_ids: ids })); },
+    async saveRoles(list, defIdx) { return run(db.rpc('arr_save_roles', { p_roles: list, p_default_idx: defIdx })); },
+    async warn(uid, why) { return run(db.rpc('arr_warn', { p_user: uid, p_reason: why })); },
+    async timeout(uid, hours, why) { return run(db.rpc('arr_timeout', { p_user: uid, p_hours: hours || 0, p_reason: why || null })); },
+    async deleteWarning(id) { return run(db.rpc('arr_delete_warning', { p_id: id })); },
+    async saveSettings(limit, hours, days) { return run(db.rpc('arr_save_settings', { p_limit: limit, p_hours: hours, p_days: days })); },
+    async loadLog() { return run(db.from('arr_log').select('*').order('created_at', { ascending: false }).limit(300)); },
+    async pin(id, on) { return run(db.rpc('arr_pin', { p_post: id, p_pinned: on })); },
     async broadcast(title, body) { return run(db.rpc('arr_broadcast', { p_title: title, p_body: body })); },
     async adminMembers() { const data = await run(db.functions.invoke('arr-admin-members', { body: { action: 'list' } })); return data.members || []; },
     async inviteMember(row) { return run(db.functions.invoke('arr-admin-members', { body: { action: 'invite', ...row } })); },
@@ -137,16 +154,18 @@
   };
 
   // ───────────── Datenzugriff: Vorschau (nur im Browser) ─────────────
+  const ME = new URLSearchParams(location.search).get('as') || 'u1';
   function makeMock() {
     const now = Date.now(), H = 3600e3, D = 24 * H;
     const iso = t => new Date(t).toISOString();
     const at = (days, hour) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d.toISOString(); };
     let n = 100; const id = () => 'x' + (n++);
+    const ALLP = Object.keys(PERMS);
     const roles = [
-      { id: 'r1', name: 'Leitung', color: '#d0ad68', rank: 100, perms: Object.keys(PERMS) },
-      { id: 'r2', name: 'Arzt', color: '#57b99a', rank: 50, perms: ['forum.post', 'calendar.create'] },
-      { id: 'r3', name: 'Sanitäter', color: '#77a8bd', rank: 30, perms: ['forum.post', 'calendar.create'] },
-      { id: 'r4', name: 'Anwärter', color: '#92a19f', rank: 10, perms: ['forum.post'] }
+      { id: 'r1', name: 'Leitung', color: '#d0ad68', rank: 100, perms: ALLP, is_default: false },
+      { id: 'r2', name: 'Arzt', color: '#57b99a', rank: 50, perms: [...BASIC, 'forum_new', 'forum_reply', 'events_create', 'pin'], is_default: false },
+      { id: 'r3', name: 'Sanitäter', color: '#77a8bd', rank: 30, perms: [...BASIC, 'forum_new', 'forum_reply', 'events_create'], is_default: false },
+      { id: 'r4', name: 'Anwärter', color: '#92a19f', rank: 10, perms: [...BASIC, 'forum_reply'], is_default: true }
     ];
     const P = (i, name, role, status, extra = {}) => ({ id: i, display_name: name, discord_name: null, character_name: null, bio: null, role_id: role, status, is_owner: false, show_online: true, notify_enabled: true, last_seen_at: iso(now - 5 * H), created_at: iso(now - 30 * D), ...extra });
     const profiles = [
@@ -163,6 +182,12 @@
       { id: 'p2', title: 'Winterlicher Bereitschaftsdienst', body: 'Tragt bitte eure Verfügbarkeit für die kommenden Tage im Kalender ein, damit wir die Versorgung verlässlich planen können.', category: 'announcements', author_id: 'u1', pinned: false, created_at: iso(now - 20 * H), updated_at: iso(now - 20 * H) },
       { id: 'p3', title: 'Neue Vorräte in Valentine', body: 'Medizinische Ausrüstung wurde am Bahnhof eingelagert. Bitte gebt kurz Bescheid, wenn etwas entnommen wird.', category: 'general', author_id: 'u2', pinned: false, created_at: iso(now - 6 * H), updated_at: iso(now - 6 * H) },
       { id: 'p4', title: 'Wer kann am Sonntag die Schicht übernehmen?', body: 'Ich suche noch Unterstützung für den Bereitschaftsdienst ab 14 Uhr in Saint Denis.', category: 'questions', author_id: 'u3', pinned: false, created_at: iso(now - 2 * H), updated_at: iso(now - 2 * H) }
+    ];
+    const warnings = [{ id: 'w1', target: 'u5', by_id: 'u1', reason: 'Dienst ohne Abmeldung verlassen', created_at: iso(now - 3 * D) }];
+    const settings = { id: 1, warn_limit: 3, warn_timeout_hours: 24, warn_days: 90 };
+    const log = [
+      { id: 'l1', actor: 'u1', action: 'hat freigeschaltet:', target: 'u6', detail: '→ Sanitäter', created_at: iso(now - 2 * D) },
+      { id: 'l2', actor: ME, action: 'hat verwarnt:', target: 'u5', detail: 'Dienst ohne Abmeldung verlassen', created_at: iso(now - 3 * D) }
     ];
     const replies = [
       { id: 'a1', post_id: 'p4', body: 'Ich kann ab 15 Uhr dazukommen.', author_id: 'u4', created_at: iso(now - 90 * 60e3), updated_at: iso(now - 90 * 60e3) },
@@ -181,28 +206,41 @@
     ];
     const clone = x => JSON.parse(JSON.stringify(x));
     const counts = () => { const c = {}; replies.forEach(r => { c[r.post_id] = (c[r.post_id] || 0) + 1; }); return c; };
-    const me = () => profiles.find(p => p.id === 'u1');
+    const me = () => profiles.find(p => p.id === ME);
     return {
       async join() { return clone(me()); },
-      async loadAll() { return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications }); },
+      async loadAll() { return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings }); },
       async loadReplies(pid) { return clone(replies.filter(r => r.post_id === pid)); },
       async updateMe(patch) { Object.assign(me(), patch); },
-      async createPost(row) { const p = { id: id(), author_id: 'u1', pinned: false, created_at: iso(Date.now()), updated_at: iso(Date.now()), ...row }; posts.unshift(p); return clone(p); },
+      async createPost(row) { const p = { id: id(), author_id: ME, pinned: false, created_at: iso(Date.now()), updated_at: iso(Date.now()), ...row }; posts.unshift(p); return clone(p); },
       async updatePost(pid, patch) { Object.assign(posts.find(p => p.id === pid), patch, { updated_at: iso(Date.now()) }); },
       async deletePost(pid) { posts.splice(posts.findIndex(p => p.id === pid), 1); },
-      async createReply(post_id, body) { replies.push({ id: id(), post_id, body, author_id: 'u1', created_at: iso(Date.now()), updated_at: iso(Date.now()) }); },
+      async createReply(post_id, body) { replies.push({ id: id(), post_id, body, author_id: ME, created_at: iso(Date.now()), updated_at: iso(Date.now()) }); },
       async updateReply(rid, body) { Object.assign(replies.find(r => r.id === rid), { body, updated_at: iso(Date.now()) }); },
       async deleteReply(rid) { replies.splice(replies.findIndex(r => r.id === rid), 1); },
-      async createEvent(row) { events.push({ id: id(), created_by: 'u1', ...row }); },
+      async createEvent(row) { events.push({ id: id(), created_by: ME, ...row }); },
       async updateEvent(eid, row) { Object.assign(events.find(e => e.id === eid), row); },
       async deleteEvent(eid) { events.splice(events.findIndex(e => e.id === eid), 1); },
-      async setRsvp(event_id, status) { const i = rsvps.findIndex(r => r.event_id === event_id && r.user_id === 'u1'); if (i >= 0) rsvps.splice(i, 1); if (status) rsvps.push({ event_id, user_id: 'u1', status }); },
+      async setRsvp(event_id, status) { const i = rsvps.findIndex(r => r.event_id === event_id && r.user_id === ME); if (i >= 0) rsvps.splice(i, 1); if (status) rsvps.push({ event_id, user_id: ME, status }); },
       async markRead(ids) { notifications.forEach(x => { if (!ids || ids.includes(x.id)) x.read = true; }); },
       async deleteNotifications(ids) { ids.forEach(i => notifications.splice(notifications.findIndex(x => x.id === i), 1)); },
       async setMember(uid, status, roleId) { Object.assign(profiles.find(p => p.id === uid), { status, role_id: roleId || null }); },
-      async saveRole(r) { if (r.id) Object.assign(roles.find(x => x.id === r.id), { name: r.name, color: r.color, perms: r.perms }); else roles.push({ ...r, id: id(), rank: Math.min(...roles.map(x => x.rank)) - 1 }); roles.sort((a, b) => b.rank - a.rank); },
-      async reorderRoles(ids) { ids.forEach((rid, i) => { roles.find(x => x.id === rid).rank = 990 - i * 10; }); roles.sort((a, b) => b.rank - a.rank); },
-      async deleteRole(rid) { roles.splice(roles.findIndex(r => r.id === rid), 1); profiles.forEach(p => { if (p.role_id === rid) p.role_id = null; }); },
+      async saveRoles(list, defIdx) {
+        const next = list.map((r, i) => ({ ...(roles.find(x => x.id === r.id) || { created_at: iso(Date.now()) }), ...r, id: r.id || id(), rank: 990 - i * 10, is_default: i === defIdx }));
+        profiles.forEach(p => { if (p.role_id && !next.some(r => r.id === p.role_id)) p.role_id = null; });
+        roles.splice(0, roles.length, ...next); log.unshift({ id: id(), actor: ME, action: 'hat Rollen & Rechte geändert', created_at: iso(Date.now()) });
+      },
+      async warn(uid, why) {
+        warnings.unshift({ id: id(), target: uid, by_id: ME, reason: why, created_at: iso(Date.now()) });
+        const n = warnings.filter(w => w.target === uid).length;
+        if (settings.warn_limit && n % settings.warn_limit === 0) Object.assign(profiles.find(p => p.id === uid), { timeout_until: iso(Date.now() + settings.warn_timeout_hours * H), timeout_reason: `Automatisch nach ${n} Verwarnungen` });
+        log.unshift({ id: id(), actor: ME, action: 'hat verwarnt:', target: uid, detail: why, created_at: iso(Date.now()) }); return n;
+      },
+      async timeout(uid, hours, why) { Object.assign(profiles.find(p => p.id === uid), hours ? { timeout_until: iso(Date.now() + hours * H), timeout_reason: why || null } : { timeout_until: null, timeout_reason: null }); },
+      async deleteWarning(wid) { warnings.splice(warnings.findIndex(w => w.id === wid), 1); },
+      async saveSettings(limit, hours, days) { Object.assign(settings, { warn_limit: limit, warn_timeout_hours: hours, warn_days: days }); },
+      async loadLog() { return clone(log); },
+      async pin(pid, on) { posts.find(p => p.id === pid).pinned = on; },
       async broadcast() { return profiles.filter(p => p.status === 'active').length; },
       async adminMembers() { return clone(profiles.map(p => ({ ...p, service_number: p.service_number || null, birthday: p.birthday || null, requested_department: p.requested_department || null, role: roleById(p.role_id) }))); },
       async inviteMember(row) { const p = P(id(), row.display_name, row.role_id || null, 'active', { service_number: row.service_number || null, birthday: row.birthday || null, requested_department: row.requested_department || null }); profiles.push(p); return clone(p); },
@@ -228,6 +266,7 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_replies' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_events' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_rsvps' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_warnings' }, scheduleReload)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'arr_notifications', filter: `user_id=eq.${S.user.id}` }, payload => {
         if (payload.new?.title) toast(`♧ ${payload.new.title}`);
         scheduleReload();
@@ -262,6 +301,8 @@
   async function show(page, arg) {
     if (!S.entered) return;
     if (page === 'admin' && !adminTabs().length) page = 'overview';
+    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view' };
+    if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
     S.page = page; S.arg = arg;
     $$('.page-view').forEach(p => p.classList.toggle('active', p.id === `page-${page}`));
@@ -286,8 +327,10 @@
   function renderAll() { renderIdentity(); renderBadges(); renderPresence(); renderPage(S.page); }
   function renderPage(page) {
     ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
-    $$('.needs-post').forEach(el => el.classList.toggle('hidden', !can('forum.post')));
-    $$('.needs-calendar').forEach(el => el.classList.toggle('hidden', !can('calendar.create')));
+    $$('.needs-post').forEach(el => el.classList.toggle('hidden', !can('forum_new')));
+    $$('.needs-reply').forEach(el => el.classList.toggle('hidden', !can('forum_reply')));
+    $$('.needs-calendar').forEach(el => el.classList.toggle('hidden', !can('events_create')));
+    $$('[data-need]').forEach(el => el.classList.toggle('hidden', !can(el.dataset.need)));
   }
 
   function renderIdentity() {
@@ -298,6 +341,9 @@
     $('#side-role').textContent = roleLabel(me);
     $('#settings-email').textContent = S.user?.email || 'Vorschau';
     $('#admin-nav').classList.toggle('hidden', !adminTabs().length);
+    const tb = $('#timeout-banner'), to = timedOut(me);
+    tb.classList.toggle('hidden', !to);
+    tb.innerHTML = to ? `⏳ <b>Du hast einen Timeout bis ${fmtUntil(me.timeout_until)}.</b> Bis dahin kannst du lesen, aber keine Beiträge, Antworten oder Termine erstellen.${me.timeout_reason ? ' Grund: ' + esc(me.timeout_reason) : ''}` : '';
     const h = new Date().getHours();
     $('#greeting').textContent = h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend';
   }
@@ -309,7 +355,7 @@
     document.title = (unread ? `(${unread}) ` : '') + 'Ärzte Red Redriver';
     $('#nav-members').textContent = String(activeMembers().length);
     const fresh = newPosts().length; $('#nav-forum').textContent = String(fresh); $('#nav-forum').classList.toggle('hidden', !fresh);
-    const pend = (can('members.approve') || can('members.manage')) ? S.profiles.filter(p => p.status === 'pending').length : 0;
+    const pend = can('assign_roles') ? S.profiles.filter(p => p.status === 'pending').length : 0;
     $('#nav-pending').textContent = String(pend); $('#nav-pending').classList.toggle('hidden', !pend);
   }
 
@@ -348,7 +394,7 @@
     }
     const news = sortedPosts(S.posts).slice(0, 3);
     $('#news-list').innerHTML = news.map((p, i) => `<button class="news-item" data-post="${p.id}"><div class="news-date ${i ? 'muted-date' : ''}"><b>${fmt(p.created_at, { day: '2-digit' })}</b><span>${fmt(p.created_at, { month: 'short' }).replace('.', '').toUpperCase()}</span></div><div><span class="tag ${CATS[p.category].cls}">${p.pinned ? '⚑ ' : ''}${CATS[p.category].tag}</span><h4>${esc(p.title)}</h4><p>${esc(p.body.length > 160 ? p.body.slice(0, 160) + ' …' : p.body)}</p><small>Von ${esc(nameOf(p.author_id))} · ${rel(p.created_at)} · ${S.replyCounts[p.id] || 0} Antworten</small></div></button>`).join('')
-      || `<p class="muted empty-line">Noch keine Beiträge. ${can('forum.post') ? 'Schreib den ersten!' : ''}</p>`;
+      || `<p class="muted empty-line">Noch keine Beiträge. ${can('forum_new') ? 'Schreib den ersten!' : ''}</p>`;
     const up = upcoming().slice(0, 3);
     $('#upcoming-list').innerHTML = up.map((e, i) => `<button class="event-row" data-event="${e.id}"><div class="event-day"><b>${fmt(e.starts_at, { day: '2-digit' })}</b><span>${fmt(e.starts_at, { month: 'short' }).replace('.', '').toUpperCase()}</span></div><div class="event-info"><b>${esc(e.title)}</b><span>${dayLabel(e.starts_at)} · ${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} Uhr</span><small>${esc(e.location || 'Ort folgt')}</small></div><span class="event-dot ${i ? 'gold-dot' : ''}"></span></button>`).join('')
       || '<p class="muted empty-line">Keine anstehenden Termine.</p>';
@@ -371,13 +417,15 @@
   function openMember(uid) {
     const p = profileById(uid); if (!p) return;
     const on = isOnline(p.id);
-    const manage = canManage(p);
+    const manage = canManage(p) && adminTabs().includes('members');
     modal({
       eyebrow: 'MITGLIED', title: p.display_name, submit: manage ? 'Verwalten' : null,
       body: `<div class="member-sheet">${avatar(p, 'profile-avatar')}<div>${roleTag(p)}<p class="muted">${on ? '● Gerade online' : (p.last_seen_at ? 'Zuletzt gesehen ' + rel(p.last_seen_at) : 'Offline')}</p></div></div>
         <dl class="detail-list">${p.character_name ? `<dt>Charakter</dt><dd>${esc(p.character_name)}</dd>` : ''}${p.discord_name ? `<dt>Discord</dt><dd>${esc(p.discord_name)}</dd>` : ''}<dt>Dabei seit</dt><dd>${fmt(p.created_at, { day: '2-digit', month: 'long', year: 'numeric' })}</dd></dl>
-        ${p.bio ? `<p class="sheet-bio">${esc(p.bio)}</p>` : ''}`,
-      onSubmit: () => { S.adminTab = 'members'; setTimeout(() => go('admin'), 0); return true; }
+        ${p.bio ? `<p class="sheet-bio">${esc(p.bio)}</p>` : ''}${toInfo(p)}
+        ${can('warn') && activeWarns(p.id).length ? `<div class="wlist"><small class="muted">Verwarnungen (${activeWarns(p.id).length}${warnLimit() ? ' von ' + warnLimit() + ' bis Timeout' : ''})</small>${activeWarns(p.id).map(w => `<div class="wrow"><span>⚠️ ${esc(w.reason)}<small>${fmt(w.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })} · von ${esc(nameOf(w.by_id))}</small></span></div>`).join('')}</div>` : ''}
+        ${modButtons(p) ? `<div class="item-actions modal-extra">${modButtons(p)}</div>` : ''}`,
+      onSubmit: () => { S.adminTab = 'members'; S.memQ = p.display_name; setTimeout(() => go('admin'), 0); return true; }
     });
   }
 
@@ -396,14 +444,16 @@
     const p = S.posts.find(x => x.id === S.arg);
     if (!p) { $('#post-detail').innerHTML = '<p class="muted pad">Dieser Beitrag existiert nicht mehr.</p>'; $('#reply-list').innerHTML = ''; $('#reply-form').classList.add('hidden'); return; }
     const author = profileById(p.author_id);
-    const mine = p.author_id === S.me.id; const mod = can('forum.moderate');
+    const mine = p.author_id === S.me.id, above = outranks(author);
+    const canEditP = mine || (can('edit_others') && above), canDelP = mine || (can('moderate') && above);
     const edited = new Date(p.updated_at) - new Date(p.created_at) > 60000;
     $('#post-detail').innerHTML = `<div class="post-head">${avatar(author, 'member-avatar')}<div><b>${esc(nameOf(p.author_id))}</b><small>${esc(roleLabel(author))} · ${fmt(p.created_at, { day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit' })}${edited ? ' · bearbeitet' : ''}</small></div><span class="tag ${CATS[p.category].cls}">${p.pinned ? '⚑ ' : ''}${CATS[p.category].tag}</span></div>
       <h1 class="post-title">${esc(p.title)}</h1><div class="post-body">${esc(p.body)}</div>
-      <div class="item-actions">${mod ? `<button class="text-action" data-post-pin="${p.id}">${p.pinned ? 'Lösen' : 'Anheften'}</button>` : ''}${mine || mod ? `<button class="text-action" data-post-edit="${p.id}">Bearbeiten</button><button class="text-action danger-text" data-post-delete="${p.id}">Löschen</button>` : ''}</div>`;
+      <div class="item-actions">${can('pin') ? `<button class="text-action" data-post-pin="${p.id}">${p.pinned ? 'Lösen' : 'Anpinnen'}</button>` : ''}${canEditP ? `<button class="text-action" data-post-edit="${p.id}">Bearbeiten</button>` : ''}${canDelP ? `<button class="text-action danger-text" data-post-delete="${p.id}">Löschen</button>` : ''}${!mine && author ? modButtons(author).replace(/button ghost sm-btn/g, 'text-action') : ''}</div>`;
     $('#reply-list').innerHTML = `<p class="eyebrow reply-caption">${S.replies.length} ${S.replies.length === 1 ? 'ANTWORT' : 'ANTWORTEN'}</p>` + S.replies.map(r => {
-      const a = profileById(r.author_id); const own = r.author_id === S.me.id;
-      return `<article class="panel reply-item">${avatar(a)}<div class="reply-copy"><div class="reply-meta"><b>${esc(nameOf(r.author_id))}</b> · ${rel(r.created_at)}${new Date(r.updated_at) - new Date(r.created_at) > 60000 ? ' · bearbeitet' : ''}</div><p>${esc(r.body)}</p>${own || mod ? `<div class="item-actions">${own ? `<button class="text-action" data-reply-edit="${r.id}">Bearbeiten</button>` : ''}<button class="text-action danger-text" data-reply-delete="${r.id}">Löschen</button></div>` : ''}</div></article>`;
+      const a = profileById(r.author_id); const own = r.author_id === S.me.id, ab = outranks(a);
+      const ed = own || (can('edit_others') && ab), del = own || (can('moderate') && ab);
+      return `<article class="panel reply-item">${avatar(a)}<div class="reply-copy"><div class="reply-meta"><b>${esc(nameOf(r.author_id))}</b> · ${rel(r.created_at)}${new Date(r.updated_at) - new Date(r.created_at) > 60000 ? ' · bearbeitet' : ''}</div><p>${esc(r.body)}</p>${ed || del ? `<div class="item-actions">${ed ? `<button class="text-action" data-reply-edit="${r.id}">Bearbeiten</button>` : ''}${del ? `<button class="text-action danger-text" data-reply-delete="${r.id}">Löschen</button>` : ''}</div>` : ''}</div></article>`;
     }).join('');
   }
 
@@ -423,7 +473,7 @@
       html += `<div class="cal-day ${outside ? 'outside' : ''} ${sameDay(dt, new Date()) ? 'today' : ''}" data-day="${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}"><span>${dt.getDate()}</span>${same.slice(0, 3).map((e, j) => `<button class="cal-event ${j % 2 ? 'gold-event' : ''}" data-event="${e.id}" title="${esc(e.title)}">${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} ${esc(e.title)}</button>`).join('')}${same.length > 3 ? `<span class="cal-more">+${same.length - 3}</span>` : ''}</div>`;
     }
     $('#calendar-grid').innerHTML = html;
-    $('#calendar-grid').classList.toggle('can-create', can('calendar.create'));
+    $('#calendar-grid').classList.toggle('can-create', can('events_create'));
     const thisMonth = S.events.filter(e => { const x = new Date(e.starts_at); return x.getMonth() === month && x.getFullYear() === year; }).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
     $('#agenda-list').innerHTML = thisMonth.map(e => `<button class="agenda-entry" data-event="${e.id}"><span class="agenda-time">${fmt(e.starts_at, { day: '2-digit', month: '2-digit' })}<br>${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })}</span><div><b>${esc(e.title)}</b><small>${esc(e.location || e.description || 'ÄRR Termin')}</small></div></button>`).join('') || '<p class="muted empty-line">Keine Termine eingetragen.</p>';
     // Listenansicht: alle kommenden Termine
@@ -438,7 +488,7 @@
     }).join('') || '<p class="muted empty-line">Keine anstehenden Termine.</p>';
   }
 
-  function canEditEvent(e) { return can('calendar.manage') || (e.created_by === S.me.id && can('calendar.create')); }
+  function canEditEvent(e) { return e.created_by === S.me.id || (can('events_edit') && outranks(profileById(e.created_by))); }
   function openEvent(eid) {
     const e = S.events.find(x => x.id === eid); if (!e) { toast('Dieser Termin existiert nicht mehr.'); return; }
     const rs = S.rsvps.filter(r => r.event_id === e.id);
@@ -469,9 +519,12 @@
     $('#profile-character').value = me.character_name || '';
     $('#profile-bio').value = me.bio || '';
     $('#member-since').textContent = fmt(me.created_at, { day: '2-digit', month: 'long', year: 'numeric' });
-    $('#profile-role').textContent = me.is_owner ? `${roleLabel(me)} · Portal-Inhaber` : roleLabel(me);
+    $('#profile-role').textContent = me.is_owner ? `👑 Owner · ${roleLabel(me)}` : roleLabel(me);
     const perms = myPerms();
-    $('#my-perms').innerHTML = perms.length ? perms.map(p => `<span class="perm-tag">✓ ${esc(PERMS[p])}</span>`).join('') : '<span class="muted">Lesen – weitere Rechte vergibt die Leitung.</span>';
+    $('#my-perms').innerHTML = perms.length ? PGROUPS.map(([g, keys]) => { const k = keys.filter(x => perms.includes(x)); return k.length ? `<div class="perm-group"><small>${g}</small>${k.map(p => `<span class="perm-tag">✓ ${esc(PERMS[p])}</span>`).join('')}</div>` : ''; }).join('') : '<span class="muted">Noch keine Rechte – die Leitung vergibt sie über deine Rolle.</span>';
+    const mw = activeWarns(me.id), lim = warnLimit(), box = $('#my-warns');
+    box.classList.toggle('hidden', !mw.length);
+    box.innerHTML = mw.length ? `<p class="eyebrow">DEINE VERWARNUNGEN</p>${lim ? `<p class="muted admin-hint">Ab ${lim} Verwarnungen gibt es automatisch einen Timeout. Verwarnungen verfallen nach ${warnDays() || '∞'} Tagen.</p>` : ''}<div class="wlist">${mw.map(w => `<div class="wrow"><span>⚠️ ${esc(w.reason)}<small>${fmt(w.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })}</small></span></div>`).join('')}</div>` : '';
   }
 
   function renderSettings() {
@@ -480,60 +533,195 @@
     setModeLabel();
   }
 
-  // ───────────── Verwaltung ─────────────
+  // ───────────── Verwaltung (aufgebaut wie Squad Hub) ─────────────
   function adminTabs() {
     const t = [];
-    if (can('members.approve') || can('members.manage')) t.push('requests');
-    if (can('members.manage')) { t.push('users'); t.push('members'); }
-    if (can('roles.manage')) t.push('roles');
-    if (can('notify.broadcast')) t.push('broadcast');
+    if (can('assign_roles') || can('remove_members') || can('timeout') || can('warn')) t.push('members');
+    if (can('assign_roles') || can('invite')) t.push('users');
+    if (can('warn')) t.push('warns');
+    if (can('manage_roles')) t.push('roles');
+    if (can('view_log')) t.push('log');
+    if (can('broadcast')) t.push('broadcast');
     return t;
   }
-  function canManage(p) { return p && p.id !== S.me.id && !p.is_owner && rankOf(p) < rankOf(S.me) && (p.status === 'pending' ? (can('members.approve') || can('members.manage')) : can('members.manage')); }
-  function assignableRoles() { const mine = rankOf(S.me); return S.roles.filter(r => r.rank < mine).sort((a, b) => b.rank - a.rank); }
+  const outranks = p => !!p && p.id !== S.me.id && rankOf(p) < rankOf(S.me);
+  function canManage(p) { return !!p && p.id !== S.me.id && !p.is_owner && outranks(p) && (p.status === 'blocked' ? can('remove_members') : can('assign_roles')); }
   function sortedRoles() { return [...S.roles].sort((a, b) => (b.rank - a.rank) || String(a.created_at || '').localeCompare(String(b.created_at || ''))); }
   function lockedCount(list) { const mine = rankOf(S.me); return list.filter(r => r.rank >= mine).length; }
+  function assignableRoles() { const mine = rankOf(S.me); return sortedRoles().filter(r => r.rank < mine); }
   function inkOn(hex) { const n = parseInt(String(hex).slice(1), 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l > 0.6 ? '#13201a' : '#f4f7f2'; }
-  async function applyRoleOrder(ids, movedName) {
-    $('#role-list')?.classList.add('busy');
-    if (await guarded(() => api.reorderRoles(ids), movedName ? `„${movedName}“ verschoben.` : null)) await reload();
-    else renderAdmin();
+  function armed(btn, ask) {
+    if (btn.dataset.armed) return true;
+    const label = btn.textContent; btn.dataset.armed = '1'; btn.textContent = ask; btn.classList.add('armed');
+    setTimeout(() => { if (btn.isConnected) { btn.dataset.armed = ''; btn.textContent = label; btn.classList.remove('armed'); } }, 3000);
+    return false;
   }
-  function roleSelect(current, attr) { return `<select class="select-box" ${attr}><option value="">Ohne Rolle</option>${assignableRoles().map(r => `<option value="${r.id}" ${r.id === current ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>`; }
+
+  // Verwarnungen & Timeouts
+  const warnLimit = () => S.settings?.warn_limit ?? 3;
+  const warnDays = () => S.settings?.warn_days ?? 90;
+  function activeWarns(uid) { const days = warnDays(), min = days ? Date.now() - days * 864e5 : 0; return S.warnings.filter(w => w.target === uid && new Date(w.created_at).getTime() >= min).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)); }
+  const timedOut = p => !!p && !p.is_owner && !!p.timeout_until && new Date(p.timeout_until) > new Date();
+  function fmtUntil(d) { const t = new Date(d), tm = new Date(); tm.setDate(tm.getDate() + 1); return (sameDay(t, new Date()) ? 'heute ' : sameDay(t, tm) ? 'morgen ' : fmt(t, { day: '2-digit', month: '2-digit' }) + ', ') + fmt(t, { hour: '2-digit', minute: '2-digit' }) + ' Uhr'; }
+  const warnBadge = p => { if (!can('warn') || !p) return ''; const n = activeWarns(p.id).length; return n ? ` <span class="warnb" title="Aktive Verwarnungen">⚠️ ${n}</span>` : ''; };
+  const toInfo = p => timedOut(p) ? `<div class="to-info">⏳ Timeout bis ${fmtUntil(p.timeout_until)}${p.timeout_reason ? ' – ' + esc(p.timeout_reason) : ''}</div>` : '';
+  function modButtons(p) {
+    if (!p || p.status !== 'active' || p.is_owner || !outranks(p)) return '';
+    let h = '';
+    if (can('warn')) h += `<button type="button" class="button ghost sm-btn" data-warn="${p.id}">⚠️ Verwarnen</button>`;
+    if (can('timeout')) h += timedOut(p) ? `<button type="button" class="button ghost sm-btn" data-tooff="${p.id}">Timeout aufheben</button>` : `<button type="button" class="button ghost sm-btn" data-to="${p.id}">⏳ Timeout</button>`;
+    return h;
+  }
+  function openWarn(uid) {
+    const p = profileById(uid); if (!p) return;
+    const n = activeWarns(uid).length, lim = warnLimit();
+    modal({
+      eyebrow: 'VERWARNUNG', title: 'Verwarnen: ' + p.display_name, submit: 'Verwarnen', danger: true,
+      body: `<p class="muted admin-hint">Bisher ${n} aktive Verwarnung${n === 1 ? '' : 'en'}.${lim && (n + 1) % lim === 0 ? ' <b>Mit dieser gibt es automatisch einen Timeout.</b>' : ''}</p><label class="field">Grund<textarea name="why" rows="3" maxlength="300" required placeholder="Was ist passiert?"></textarea></label>`,
+      onSubmit: async fd => { const why = String(fd.get('why') || '').trim(); if (!why) { toast('Bitte einen Grund angeben.'); return false; } const ok = await guarded(() => api.warn(uid, why), 'Verwarnung vergeben ✓'); if (ok !== false) await reload(); return ok !== false; }
+    });
+  }
+  function openTimeout(uid) {
+    const p = profileById(uid); if (!p) return;
+    modal({
+      eyebrow: 'TIMEOUT', title: 'Timeout: ' + p.display_name, submit: 'Timeout vergeben', danger: true,
+      body: `<p class="muted admin-hint">Während des Timeouts kann ${esc(p.display_name)} keine Beiträge, Antworten oder Termine erstellen – lesen geht weiter.</p><label class="field">Dauer<select class="select-box" name="hours"><option value="1">1 Stunde</option><option value="6">6 Stunden</option><option value="24" selected>1 Tag</option><option value="72">3 Tage</option><option value="168">1 Woche</option></select></label><label class="field">Grund (optional)<input name="why" maxlength="300" placeholder="Wird der Person angezeigt"></label>`,
+      onSubmit: async fd => { const ok = await guarded(() => api.timeout(uid, Number(fd.get('hours')), String(fd.get('why') || '').trim()), 'Timeout vergeben ✓'); if (ok) await reload(); return ok; }
+    });
+  }
 
   function renderAdmin() {
     const tabs = adminTabs();
     if (!tabs.includes(S.adminTab)) S.adminTab = tabs[0];
     $$('#admin-tabs button').forEach(b => { b.classList.toggle('hidden', !tabs.includes(b.dataset.tab)); b.classList.toggle('active', b.dataset.tab === S.adminTab); });
-    const pending = S.profiles.filter(p => p.status === 'pending');
-    $('#tab-pending-count').textContent = String(pending.length); $('#tab-pending-count').classList.toggle('hidden', !pending.length);
+    const pending = S.profiles.filter(p => p.status === 'pending').length;
+    $('#tab-pending-count').textContent = String(pending); $('#tab-pending-count').classList.toggle('hidden', !pending || !can('assign_roles'));
     const body = $('#admin-body');
-    if (S.adminTab === 'requests') {
-      const blocked = S.profiles.filter(p => p.status === 'blocked');
-      const def = assignableRoles().slice(-1)[0]?.id;
-      body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">WARTEN AUF FREISCHALTUNG</p><h3>Neue Anmeldungen</h3></div></div>${pending.map(p => `<div class="admin-row" data-row="${p.id}">${avatar(p)}<div class="admin-who"><b>${esc(p.display_name)}</b><small>${[p.character_name, p.discord_name && 'Discord: ' + p.discord_name, 'angemeldet ' + rel(p.created_at)].filter(Boolean).map(esc).join(' · ')}</small></div>${roleSelect(def, 'data-role-for="' + p.id + '"')}<button class="button primary" data-approve="${p.id}">Freischalten</button><button class="button ghost" data-reject="${p.id}">Ablehnen</button></div>`).join('') || '<p class="muted empty-line">Keine offenen Anfragen.</p>'}</div>
-        ${blocked.length ? `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">GESPERRT ODER ABGELEHNT</p><h3>Gesperrte Konten</h3></div></div>${blocked.map(p => `<div class="admin-row">${avatar(p)}<div class="admin-who"><b>${esc(p.display_name)}</b><small>${esc(p.discord_name || p.character_name || '')}</small></div>${canManage(p) ? `<button class="button ghost" data-unblock="${p.id}">Wieder zulassen</button>` : ''}</div>`).join('')}</div>` : ''}`;
-    } else if (S.adminTab === 'members') {
-      const list = activeMembers().sort((a, b) => (rankOf(b) - rankOf(a)) || a.display_name.localeCompare(b.display_name, 'de'));
-      body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">AKTIVE MITGLIEDER</p><h3>Rollen vergeben</h3></div><span class="pill muted-pill">${list.length}</span></div><p class="muted admin-hint">Du kannst nur Mitgliedern unter deinem Rang Rollen geben, und nur Rollen unter deinem eigenen Rang.</p>${list.map(p => {
-        const ok = canManage(p);
-        return `<div class="admin-row">${avatar(p)}<div class="admin-who"><b>${esc(p.display_name)}${p.id === S.me.id ? ' (du)' : ''}</b><small>${esc(p.character_name || '')}${p.last_seen_at ? ' · zuletzt ' + rel(p.last_seen_at) : ''}</small></div>${ok ? `${roleSelect(p.role_id, 'data-change-role="' + p.id + '"')}<button class="button ghost danger" data-block="${p.id}">Sperren</button>` : roleTag(p)}</div>`;
-      }).join('')}</div>`;
-    } else if (S.adminTab === 'users') {
-      body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Benutzer werden geladen …</p></div>';
-      loadAdminUsers(body);
-    } else if (S.adminTab === 'roles') {
-      const list = sortedRoles(); const locked = lockedCount(list);
-      body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">ROLLEN &amp; RECHTE</p><h3>Rollen im Team</h3></div><button class="button primary" data-role-new>＋ Neue Rolle</button></div><p class="muted admin-hint">Oben steht die höchste Rolle. Mit ▲ ▼ oder durch Ziehen am ⠿ verschiebst du Rollen. Rollen auf oder über deiner eigenen Stufe kannst du nicht verschieben oder bearbeiten.</p><div id="role-list">${list.map((r, i) => {
-        const count = activeMembers().filter(p => p.role_id === r.id).length;
-        const lock = i < locked;
-        return `<div class="admin-row role-row ${lock ? 'locked' : ''}" data-rrow="${r.id}"><span class="mv"><span class="grip" ${lock ? '' : 'draggable="true"'} title="${lock ? 'Gesperrt' : 'Ziehen zum Verschieben'}" aria-hidden="true">⠿</span><button type="button" class="icon-button small-icon" data-role-move="-1" data-role-id="${r.id}" aria-label="Nach oben" ${lock || i <= locked ? 'disabled' : ''}>▲</button><button type="button" class="icon-button small-icon" data-role-move="1" data-role-id="${r.id}" aria-label="Nach unten" ${lock || i === list.length - 1 ? 'disabled' : ''}>▼</button></span><div class="admin-who"><span class="role-badge" style="background:${r.color};color:${inkOn(r.color)}">${esc(r.name)}</span><small>${r.perms.length} von ${Object.keys(PERMS).length} Rechten · ${count} ${count === 1 ? 'Mitglied' : 'Mitglieder'}</small></div>${lock ? '<span class="muted small">🔒 deine Stufe oder höher</span>' : `<button class="button ghost" data-role-edit="${r.id}">Bearbeiten</button>`}</div>`;
-      }).join('')}</div></div>`;
-    } else if (S.adminTab === 'broadcast') {
+    if (S.adminTab === 'roles' && roleDirty && $('#role-list')?.contains(document.activeElement)) return;
+    if (S.adminTab === 'members' && document.activeElement?.matches?.('[data-a]')) return;
+    if (S.adminTab === 'members') renderAdminMembers(body);
+    else if (S.adminTab === 'users') { if (!S.adminMembers.length) body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Benutzer werden geladen …</p></div>'; loadAdminUsers(body); }
+    else if (S.adminTab === 'warns') renderAdminWarns(body);
+    else if (S.adminTab === 'roles') renderAdminRoles(body);
+    else if (S.adminTab === 'log') { if (!S.log) body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Protokoll wird geladen …</p></div>'; loadLog(body); }
+    else if (S.adminTab === 'broadcast') {
       body.innerHTML = `<form class="panel admin-panel" id="broadcast-form"><div class="panel-head"><div><p class="eyebrow">RUNDSCHREIBEN</p><h3>Nachricht an alle Mitglieder</h3></div></div><p class="muted admin-hint">Erscheint bei allen aktiven Mitgliedern unter Benachrichtigungen – auch bei denen, die allgemeine Hinweise ausgeschaltet haben.</p><label class="field">Titel<input name="title" maxlength="120" required placeholder="Zum Beispiel: Dienstplan geändert"></label><label class="field">Nachricht<textarea name="body" rows="4" maxlength="1000" placeholder="Was sollen alle wissen?"></textarea></label><button class="button primary" type="submit">An alle senden</button></form>`;
     }
   }
+  function keepFocus(id, fn) {
+    const had = document.activeElement?.id === id; const pos = had ? document.activeElement.selectionStart : null;
+    fn();
+    if (had) { const el = document.getElementById(id); el?.focus(); if (pos !== null) try { el.setSelectionRange(pos, pos); } catch {} }
+  }
 
+  // Mitglieder & Freischaltung (Squad Hub: Liste mit Rollen-Auswahl)
+  function renderAdminMembers(body) {
+    keepFocus('mem-search', () => {
+      const q = (S.memQ || '').toLowerCase().trim(), f = S.memF || 'all';
+      const pendingN = S.profiles.filter(p => p.status === 'pending').length, blockedN = S.profiles.filter(p => p.status === 'blocked').length;
+      const list = S.profiles
+        .filter(p => f === 'all' ? p.status !== 'blocked' : f === 'pending' ? p.status === 'pending' : p.status === 'blocked')
+        .filter(p => !q || [p.display_name, p.character_name, p.discord_name, roleLabel(p)].join(' ').toLowerCase().includes(q))
+        .sort((a, b) => ((a.status === 'pending') ? 0 : 1) - ((b.status === 'pending') ? 0 : 1) || (rankOf(b) - rankOf(a)) || a.display_name.localeCompare(b.display_name, 'de'));
+      const roles = sortedRoles(), mine = rankOf(S.me), def = defaultRole();
+      const canAssign = can('assign_roles');
+      body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">FREISCHALTUNG &amp; ROLLEN</p><h3>Mitglieder <span class="tip" tabindex="0" title="Man kann nur Leute mit niedrigerer Rolle freischalten, entfernen, verwarnen oder timeouten – und nur Rollen unterhalb der eigenen vergeben. Der Owner steht über allen.">?</span></h3></div></div>
+        <div class="toolbar admin-toolbar"><label class="search-box">⌕<input id="mem-search" value="${esc(S.memQ || '')}" placeholder="Mitglied suchen …"></label><select class="select-box" id="mem-filter"><option value="all" ${f === 'all' ? 'selected' : ''}>Alle Mitglieder</option><option value="pending" ${f === 'pending' ? 'selected' : ''}>Wartend (${pendingN})</option><option value="blocked" ${f === 'blocked' ? 'selected' : ''}>Entfernt (${blockedN})</option></select></div>
+        <div class="assign-list">${list.map(p => {
+          const self = p.id === S.me.id, pend = p.status === 'pending', out = outranks(p);
+          let control;
+          if (p.is_owner) control = '<span class="meta">👑 Owner – Rolle nicht änderbar</span>';
+          else if (p.status === 'blocked') control = canManage(p) ? `<button type="button" class="button ghost sm-btn" data-unblock="${p.id}">Wieder aufnehmen</button>` : '<span class="meta">Entfernt</span>';
+          else {
+            const cur = pend ? '' : (p.role_id || def?.id || '');
+            const dis = self ? ' disabled title="Die eigene Rolle kann nur der Owner ändern"' : (!canAssign || !out) ? ' disabled title="Gleiche oder höhere Rolle – nicht änderbar"' : '';
+            control = `<select class="select-box" data-a="${p.id}"${dis} aria-label="Rolle von ${esc(p.display_name)}"><option value="">Nicht freigeschaltet</option>${roles.map(r => `<option value="${r.id}" ${r.id === cur ? 'selected' : ''} ${!S.me.is_owner && r.rank >= mine ? 'disabled' : ''}>${esc(r.name)}</option>`).join('')}</select>`;
+          }
+          const rm = can('remove_members') && out && !p.is_owner && p.status !== 'blocked' ? `<button type="button" class="button ghost danger sm-btn" data-rm="${p.id}">${pend ? 'Ablehnen' : 'Entfernen'}</button>` : '';
+          const sub = [p.character_name, p.discord_name && 'Discord: ' + p.discord_name, pend ? 'angemeldet ' + rel(p.created_at) : (p.last_seen_at && 'zuletzt ' + rel(p.last_seen_at))].filter(Boolean).map(esc).join(' · ');
+          return `<div class="arow ${pend ? 'is-pending' : ''}">${avatar(p)}<div class="admin-who"><b><button type="button" class="link-name" data-member="${p.id}">${esc(p.display_name)}</button>${self ? ' (du)' : ''}${pend ? ' <span class="pend">· wartet auf Freischaltung</span>' : ''}${warnBadge(p)}</b><small>${sub}</small>${toInfo(p)}</div><div class="arow-actions">${control}${modButtons(p)}${rm}</div></div>`;
+        }).join('') || `<p class="muted empty-line">${q ? 'Niemand gefunden.' : f === 'pending' ? 'Keine offenen Anfragen. 🎉' : f === 'blocked' ? 'Niemand entfernt.' : 'Noch keine Mitglieder.'}</p>`}</div></div>`;
+    });
+  }
+
+  // Verwarnungen
+  function renderAdminWarns(body) {
+    keepFocus('w-search', () => {
+      const q = (S.wQ || '').toLowerCase().trim(), old = !!S.wOld, days = warnDays(), min = days ? Date.now() - days * 864e5 : 0, lim = warnLimit();
+      const by = {};
+      for (const w of S.warnings) {
+        const t = new Date(w.created_at).getTime();
+        if (!old && t < min) continue;
+        if (q && !(nameOf(w.target).toLowerCase().includes(q) || (w.reason || '').toLowerCase().includes(q))) continue;
+        (by[w.target] = by[w.target] || []).push(w);
+      }
+      const ppl = Object.entries(by).sort((a, b) => Math.max(...b[1].map(w => +new Date(w.created_at))) - Math.max(...a[1].map(w => +new Date(w.created_at))));
+      const cfg = can('manage_roles') ? `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">REGELN</p><h3>Automatischer Timeout <span class="tip" tabindex="0" title="Ab der eingestellten Zahl aktiver Verwarnungen gibt es automatisch einen Timeout. Ältere Verwarnungen verfallen.">?</span></h3></div></div>
+        <form class="wc-bar" id="warncfg-form"><span>Ab</span><input type="number" name="limit" min="0" max="20" value="${lim}" class="num-input" aria-label="Anzahl"><span>Verwarnungen →</span><select class="select-box" name="hours" aria-label="Timeout-Dauer">${[[1, '1 Std.'], [24, '1 Tag'], [72, '3 Tage'], [168, '1 Woche']].map(([h, l]) => `<option value="${h}" ${h === (S.settings?.warn_timeout_hours ?? 24) ? 'selected' : ''}>${l}</option>`).join('')}</select><span>Timeout · verfallen nach</span><input type="number" name="days" min="0" max="3650" value="${days}" class="num-input" aria-label="Tage"><span>Tagen</span><button class="button primary sm-btn" type="submit">Speichern</button></form>
+        <p class="muted admin-hint">0 bei der Anzahl = kein automatischer Timeout. 0 Tage = Verwarnungen verfallen nie.</p></div>` : '';
+      body.innerHTML = `${cfg}<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">MODERATION</p><h3>Verwarnungen</h3></div></div>
+        <div class="toolbar admin-toolbar"><label class="search-box">⌕<input id="w-search" value="${esc(S.wQ || '')}" placeholder="Name oder Grund suchen …"></label><label class="check-inline"><input type="checkbox" id="w-old" ${old ? 'checked' : ''}> Verfallene anzeigen</label></div>
+        ${ppl.length ? ppl.map(([id, l]) => {
+          const p = profileById(id); const act = activeWarns(id).length;
+          l.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+          return `<div class="wcard"><div class="arow">${avatar(p)}<div class="admin-who"><b><button type="button" class="link-name" data-member="${id}">${esc(nameOf(id))}</button> <span class="warnb">⚠️ ${act} aktiv${lim ? ' / ' + lim : ''}</span></b>${toInfo(p)}</div><div class="arow-actions">${modButtons(p)}</div></div>
+            <div class="wlist">${l.map(w => { const gone = new Date(w.created_at).getTime() < min; return `<div class="wrow ${gone ? 'gone' : ''}"><span>${esc(w.reason)}<small>${fmt(w.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })} · von ${esc(nameOf(w.by_id))}${gone ? ' · verfallen' : ''}</small></span>${can('warns_delete') && outranks(p) ? `<button type="button" class="icon-button small-icon" data-wdel="${w.id}" aria-label="Verwarnung löschen" title="Löschen">✕</button>` : ''}</div>`; }).join('')}</div></div>`;
+        }).join('') : `<p class="muted empty-line">${q ? 'Nichts gefunden.' : 'Keine Verwarnungen. 🎉'}</p>`}</div>`;
+    });
+  }
+
+  // Protokoll
+  async function loadLog(body) {
+    try { S.log = await api.loadLog(); if (S.page === 'admin' && S.adminTab === 'log') renderLog(body); }
+    catch (e) { body.innerHTML = `<div class="panel admin-panel"><p class="muted">Protokoll konnte nicht geladen werden: ${esc(errMsg(e))}</p></div>`; }
+  }
+  function renderLog(body = $('#admin-body')) {
+    keepFocus('log-search', () => {
+      const q = (S.logQ || '').toLowerCase().trim();
+      const list = (S.log || []).filter(l => !q || [nameOf(l.actor), l.action, l.target ? nameOf(l.target) : '', l.detail].join(' ').toLowerCase().includes(q));
+      body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">VERWALTUNG</p><h3>Protokoll</h3></div><span class="pill muted-pill">${(S.log || []).length}</span></div>
+        <div class="toolbar admin-toolbar"><label class="search-box">⌕<input id="log-search" value="${esc(S.logQ || '')}" placeholder="Protokoll durchsuchen …"></label></div>
+        <div class="log-list">${list.map(l => `<div class="log-row"><span class="log-time">${fmt(l.created_at, { day: '2-digit', month: '2-digit' })}<br>${fmt(l.created_at, { hour: '2-digit', minute: '2-digit' })}</span><span><b>${esc(l.actor ? nameOf(l.actor) : 'System')}</b> ${esc(l.action)}${l.target ? ` <b>${esc(nameOf(l.target))}</b>` : ''}${l.detail ? ` <span class="muted">${esc(l.detail)}</span>` : ''}</span></div>`).join('') || '<p class="muted empty-line">Noch keine Einträge.</p>'}</div></div>`;
+    });
+  }
+
+  // Rollen & Rechte (Squad Hub: aufklappbare Karten, Entwurf, „Rollen speichern“)
+  const COLORS = ['#a3172d', '#2e6bd6', '#19b36b', '#f28c00', '#8a5cf6', '#e5484d', '#163a7a', '#c99a00', '#ff2bd6', '#00b8d9', '#f5c518', '#5b6478'];
+  let roleDraft = null, roleDirty = false, newRoleN = 0; const openRoles = new Set();
+  function draftFromState() { const list = sortedRoles(); return { roles: list.map(r => ({ id: r.id, name: r.name, color: r.color, perms: [...r.perms] })), def: (list.find(r => r.is_default) || list[list.length - 1])?.id }; }
+  function roleMeta(r) { const n = r.perms.length; return `${n} von ${Object.keys(PERMS).length} Rechten${r.id === roleDraft.def ? ' · Standard' : ''}`; }
+  function setRoleMsg(t) { const el = $('#role-msg'); if (el) el.textContent = t; }
+  function roleDirtyNow() { roleDirty = true; setRoleMsg('Ungespeicherte Änderungen'); }
+  function renderAdminRoles(body = $('#admin-body')) {
+    if (!roleDirty || !roleDraft) roleDraft = draftFromState();
+    const locked = lockedCount(sortedRoles()), owner = S.me.is_owner, mineP = myPerms(), last = roleDraft.roles.length - 1;
+    body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">ROLLEN &amp; RECHTE</p><h3>Rollen &amp; Rechte <span class="tip" tabindex="0" title="Oben steht die höchste Rolle. Man kann nur Leute mit niedrigerer Rolle entfernen, verwarnen, timeouten, ihre Beiträge bearbeiten oder löschen – und nur Rollen unterhalb der eigenen vergeben oder bearbeiten. Der Owner steht über allen.">?</span></h3></div><button type="button" class="button secondary" data-role-add>＋ Neue Rolle</button></div>
+      <p class="muted admin-hint">Reihenfolge = Rangordnung: oben die höchste Rolle.</p>
+      <div class="roles" id="role-list">${roleDraft.roles.map((r, i) => {
+        const lock = i < locked, dis = lock ? ' disabled' : '';
+        return `<details class="rcard ${lock ? 'locked' : ''}" data-r="${esc(r.id)}" style="--c:${esc(r.color)}" ${openRoles.has(r.id) ? 'open' : ''}>
+          <summary><span class="mv"><span class="grip" ${lock ? '' : 'draggable="true"'} title="Ziehen zum Verschieben" aria-hidden="true">⠿</span><button type="button" class="mvb" data-rmv="-1" aria-label="Nach oben" ${lock || i <= locked ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rmv="1" aria-label="Nach unten" ${lock || i === last ? 'disabled' : ''}>▼</button></span><span class="rb" style="background:${esc(r.color)};color:${inkOn(r.color)}">${esc(r.name || 'Ohne Namen')}</span><span class="meta">${roleMeta(r)}</span>${lock ? '<span class="meta lockn">🔒 nur ansehen</span>' : ''}</summary>
+          <div class="rbody">
+            <div class="rrow"><input data-f="name" maxlength="40" value="${esc(r.name)}" aria-label="Rollenname"${dis}><input type="color" data-f="color" value="${esc(r.color)}" aria-label="Rollenfarbe" class="color-input"${dis}><button type="button" class="button ghost danger sm-btn" data-rdel${dis}>Entfernen</button></div>
+            <div class="rrow"><span class="meta">Farbe</span><div class="sw">${COLORS.map(x => `<button type="button" data-sw="${x}" style="background:${x}" aria-label="Farbe ${x}"${dis}></button>`).join('')}</div></div>
+            <div class="rrow"><button type="button" class="button ghost sm-btn" data-allp="1"${dis}>Alle Rechte geben</button><button type="button" class="button ghost sm-btn" data-allp="0"${dis}>Alle entfernen</button></div>
+            <div class="pgroups">${PGROUPS.map(([g, keys]) => `<div class="perms"><h4>${g}</h4>${keys.map(k => { const no = !owner && !mineP.includes(k) && !r.perms.includes(k); return `<label class="${no ? 'dis' : ''}" ${no ? 'title="Dieses Recht hast du selbst nicht"' : ''}><input type="checkbox" data-p="${k}" ${r.perms.includes(k) ? 'checked' : ''}${lock || no ? ' disabled' : ''}>${esc(PERMS[k])}</label>`; }).join('')}</div>`).join('')}</div>
+          </div></details>`;
+      }).join('')}</div>
+      <div class="role-save-bar"><label for="def-role"><b>Standardrolle</b> <span class="tip" tabindex="0" title="Gilt für freigeschaltete Mitglieder ohne eigene Rolle und ist bei Einladungen vorausgewählt. Kann nicht entfernt werden.">?</span></label><select class="select-box" id="def-role">${roleDraft.roles.map((r, i) => `<option value="${esc(r.id)}" ${r.id === roleDraft.def ? 'selected' : ''} ${!owner && i < locked ? 'disabled' : ''}>${esc(r.name || 'Ohne Namen')}</option>`).join('')}</select><button type="button" class="button primary" data-roles-save>Rollen speichern</button><span class="smsg" id="role-msg">${roleDirty ? 'Ungespeicherte Änderungen' : ''}</span></div></div>`;
+  }
+  function roleCardOf(el) { const c = el.closest('[data-r]'); return c ? { c, r: roleDraft.roles.find(x => x.id === c.dataset.r) } : {}; }
+  function refreshRoleSummary(c, r) { const rb = c.querySelector('summary .rb'); rb.textContent = r.name || 'Ohne Namen'; rb.style.background = r.color; rb.style.color = inkOn(r.color); c.style.setProperty('--c', r.color); c.querySelector('summary .meta').textContent = roleMeta(r); const o = $(`#def-role option[value="${CSS.escape(r.id)}"]`); if (o) o.textContent = r.name || 'Ohne Namen'; }
+  async function saveRoles() {
+    if (roleDraft.roles.some(r => !r.name.trim())) { setRoleMsg('Jede Rolle braucht einen Namen.'); return; }
+    const defIdx = roleDraft.roles.findIndex(r => r.id === roleDraft.def);
+    const btn = $('[data-roles-save]'); if (btn) btn.disabled = true;
+    const ok = await guarded(() => api.saveRoles(roleDraft.roles.map(r => ({ id: r.id.startsWith('new-') ? null : r.id, name: r.name.trim(), color: r.color, perms: r.perms })), defIdx));
+    if (btn) btn.disabled = false;
+    if (ok) { roleDirty = false; openRoles.clear(); await reload(); setRoleMsg('Gespeichert ✓'); toast('Rollen gespeichert ✓'); }
+  }
+
+  // Benutzerverwaltung (Tabelle, Einladungen)
   async function loadAdminUsers(body = $('#admin-body')) {
     try {
       S.adminMembers = await api.adminMembers();
@@ -542,13 +730,12 @@
       body.innerHTML = `<div class="panel admin-panel"><p class="muted">Benutzer konnten nicht geladen werden: ${esc(errMsg(e))}</p></div>`;
     }
   }
-
   function renderAdminUsers(body = $('#admin-body')) {
     const searchHadFocus = document.activeElement?.id === 'admin-user-search';
     const searchCursor = searchHadFocus ? document.activeElement.selectionStart : null;
     const active = S.adminMembers.filter(p => p.status === 'active');
     const archived = S.adminMembers.filter(p => p.status === 'blocked');
-    const admins = active.filter(p => p.is_owner || (p.role?.perms || []).some(x => ['members.approve','members.manage','roles.manage'].includes(x)));
+    const admins = active.filter(p => p.is_owner || (p.role?.perms || []).some(x => ['assign_roles','manage_roles','remove_members'].includes(x)));
     const q = ($('#admin-user-search')?.value || '').trim().toLowerCase();
     const status = $('#admin-user-status')?.value || 'active';
     const list = S.adminMembers.filter(p => status === 'all' || (status === 'archived' ? p.status === 'blocked' : p.status === 'active'))
@@ -560,16 +747,16 @@
       <article class="panel admin-user-stat"><span>Archiv</span><b>${archived.length}</b></article>
       <article class="panel admin-user-stat"><span>Verwaltung</span><b>${admins.length}</b></article>
     </div>
-    <div class="admin-user-toolbar"><label class="search-box">⌕<input id="admin-user-search" value="${esc(q)}" placeholder="Name, Dienstnummer, Rang oder Rolle suchen …"></label><button class="button primary" data-user-new>＋ Neuen Benutzer erstellen</button></div>
+    <div class="admin-user-toolbar"><label class="search-box">⌕<input id="admin-user-search" value="${esc(q)}" placeholder="Name, Dienstnummer, Rang oder Rolle suchen …"></label>${can('invite') ? '<button class="button primary" data-user-new>＋ Neuen Benutzer erstellen</button>' : ''}</div>
     <div class="panel admin-user-table-panel"><div class="panel-head"><div><p class="eyebrow">PORTALZUGÄNGE</p><h3>Benutzerübersicht</h3></div><select class="select-box" id="admin-user-status"><option value="active" ${status==='active'?'selected':''}>Aktive Benutzer</option><option value="archived" ${status==='archived'?'selected':''}>Archiv</option><option value="all" ${status==='all'?'selected':''}>Alle Konten</option></select></div>
     <div class="admin-user-table-wrap"><table class="admin-user-table"><thead><tr><th>Benutzer</th><th>DN</th><th>Einstellung</th><th>Geburtstag</th><th>Wunschabteilung</th><th>Rang</th><th>Rollen</th><th>Status</th><th>Aktionen</th></tr></thead><tbody>${list.map(p => {
       const editable = canManage(p);
-      const role = p.role || roleById(p.role_id);
+      const role = p.role || roleById(p.role_id) || (p.status === 'active' ? defaultRole() : null);
       const statusLabel = p.status === 'active' ? 'Aktiv' : p.status === 'blocked' ? 'Archiviert' : 'Wartet';
       return `<tr><td><button class="admin-user-identity" data-user-view="${p.id}">${avatar(p)}<span><b>${esc(p.display_name)}</b><small>${p.character_name ? esc(p.character_name) : (p.discord_name ? 'Discord: '+esc(p.discord_name) : 'ÄRR Mitglied')}</small></span></button></td>
         <td>${esc(p.service_number || '–')}</td><td>${p.created_at ? fmt(p.created_at,{day:'2-digit',month:'2-digit',year:'numeric'}) : '–'}</td>
         <td>${p.birthday ? fmt(p.birthday,{day:'2-digit',month:'2-digit',year:'numeric'}) : '–'}</td><td>${esc(p.requested_department || '–')}</td>
-        <td>${role ? `<span class="rank-pill">${esc(role.name)} · ${role.rank}</span>` : '–'}</td><td>${role ? roleTag({ ...p, role_id: role.id }) : '<span class="muted">Ohne Rolle</span>'}</td>
+        <td>${role ? `<span class="rank-pill">Stufe ${sortedRoles().findIndex(r => r.id === role.id) + 1}</span>` : '–'}</td><td>${role ? roleTag({ ...p, role_id: role.id }) : '<span class="muted">Ohne Rolle</span>'}</td>
         <td><span class="status-pill ${p.status}">${statusLabel}</span></td><td><div class="admin-user-actions">
           <button class="icon-button small-icon" data-user-view="${p.id}" aria-label="Benutzer ansehen" title="Ansehen">◉</button>
           ${editable ? `<button class="icon-button small-icon" data-user-edit="${p.id}" aria-label="Benutzer bearbeiten" title="Bearbeiten">✎</button>${p.status==='blocked' ? `<button class="icon-button small-icon" data-user-unblock="${p.id}" aria-label="Wieder aktivieren" title="Wieder aktivieren">↻</button>` : `<button class="icon-button small-icon danger" data-user-block="${p.id}" aria-label="Archivieren" title="Archivieren">⌑</button>`}` : ''}
@@ -582,7 +769,7 @@
 
   function openAdminUserEditor(uid = null) {
     const p = uid ? S.adminMembers.find(x => x.id === uid) : null;
-    const roleOptions = assignableRoles().map(r => `<option value="${r.id}" ${p?.role_id === r.id ? 'selected' : ''}>${esc(r.name)} · Rang ${r.rank}</option>`).join('');
+    const roleOptions = assignableRoles().map(r => `<option value="${r.id}" ${p?.role_id === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
     modal({
       eyebrow: 'BENUTZERVERWALTUNG', title: uid ? 'Benutzer bearbeiten' : 'Neuen Benutzer einladen',
       submit: uid ? 'Änderungen speichern' : 'Einladung senden',
@@ -591,7 +778,7 @@
         ${uid ? '' : '<label class="field">E-Mail-Adresse<input name="email" type="email" maxlength="254" required autocomplete="email" placeholder="name@beispiel.de"></label>'}
         <div class="form-grid"><label class="field">Dienstnummer<input name="service_number" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" value="${esc(p?.service_number || '')}" placeholder="Optional"></label><label class="field">Geburtstag<input name="birthday" type="date" value="${esc(p?.birthday || '')}"></label></div>
         <label class="field">Wunschabteilung<input name="requested_department" maxlength="80" value="${esc(p?.requested_department || '')}" placeholder="Optional"></label>
-        <label class="field">Rolle<select class="select-box" name="role_id"><option value="">Ohne Rolle</option>${roleOptions}</select></label>`,
+        <label class="field">Rolle<select class="select-box" name="role_id"><option value="">Standardrolle${defaultRole() ? ' (' + esc(defaultRole().name) + ')' : ''}</option>${roleOptions}</select></label>`,
       onSubmit: async fd => {
         const row = { display_name: String(fd.get('display_name')).trim(), service_number: String(fd.get('service_number') || '').trim() || null, birthday: String(fd.get('birthday') || '') || null, requested_department: String(fd.get('requested_department') || '').trim() || null, role_id: String(fd.get('role_id') || '') || null };
         if (row.display_name.length < 1) { toast('Bitte einen Anzeigenamen angeben.'); return false; }
@@ -609,23 +796,6 @@
         }
         await reload();
         return true;
-      }
-    });
-  }
-
-  function openRoleEditor(rid) {
-    const r = rid ? S.roles.find(x => x.id === rid) : { name: '', color: '#57b99a', rank: null, perms: ['forum.post'] };
-    const mineP = myPerms();
-    modal({
-      eyebrow: 'ROLLEN & RECHTE', title: rid ? 'Rolle bearbeiten' : 'Neue Rolle', submit: 'Rolle speichern',
-      body: `<div class="form-grid"><label class="field">Name<input name="name" maxlength="40" required value="${esc(r.name)}"></label><label class="field">Farbe<input name="color" type="color" value="${esc(r.color)}" class="color-input"></label></div>${rid ? '' : '<p class="muted admin-hint">Neue Rollen kommen ganz nach unten. Danach kannst du sie in der Liste nach oben schieben.</p>'}<p class="eyebrow">RECHTE</p><div class="perm-checks">${Object.entries(PERMS).map(([k, v]) => `<label class="check-row ${mineP.includes(k) ? '' : 'disabled'}"><input type="checkbox" name="perm" value="${k}" ${r.perms.includes(k) ? 'checked' : ''} ${mineP.includes(k) ? '' : 'disabled'}><span>${esc(v)}</span></label>`).join('')}</div>${rid ? `<div class="item-actions modal-extra"><button type="button" class="text-action danger-text" data-role-delete="${rid}">Rolle löschen</button></div>` : ''}`,
-      onSubmit: async fd => {
-        const perms = fd.getAll('perm');
-        // Rechte, die man selbst nicht hat, bleiben unverändert erhalten
-        if (rid) r.perms.filter(p => !mineP.includes(p)).forEach(p => perms.push(p));
-        const ok = await guarded(() => api.saveRole({ id: rid, name: String(fd.get('name')).trim(), color: String(fd.get('color')), rank: rid ? r.rank : null, perms }), 'Rolle gespeichert.');
-        if (ok) await reload();
-        return ok;
       }
     });
   }
@@ -659,8 +829,8 @@
 
   // ───────────── Formulare: Beitrag & Termin ─────────────
   function openPostEditor(pid) {
-    const p = pid ? S.posts.find(x => x.id === pid) : { title: '', body: '', category: S.forumCat !== 'all' && (S.forumCat !== 'announcements' || can('forum.announce')) ? S.forumCat : 'general' };
-    const cats = Object.entries(CATS).filter(([k]) => k !== 'announcements' || can('forum.announce') || p.category === 'announcements');
+    const p = pid ? S.posts.find(x => x.id === pid) : { title: '', body: '', category: S.forumCat !== 'all' && (S.forumCat !== 'announcements' || can('announce')) ? S.forumCat : 'general' };
+    const cats = Object.entries(CATS).filter(([k]) => k !== 'announcements' || can('announce') || p.category === 'announcements');
     modal({
       eyebrow: 'SCHWARZES BRETT', title: pid ? 'Beitrag bearbeiten' : 'Beitrag erstellen', submit: pid ? 'Speichern' : 'Veröffentlichen',
       body: `<label class="field">Titel<input name="title" minlength="3" maxlength="120" required value="${esc(p.title)}" placeholder="Worum geht es?"></label><label class="field">Bereich<select name="category" class="select-box">${cats.map(([k, v]) => `<option value="${k}" ${p.category === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label><label class="field">Nachricht<textarea name="body" rows="7" maxlength="6000" required placeholder="Schreibe deine Nachricht …">${esc(p.body)}</textarea></label>`,
@@ -710,10 +880,10 @@
       const [y, mo, da] = d.day.split('-').map(Number); const dayDate = new Date(y, mo - 1, da);
       const evs = S.events.filter(x => sameDay(x.starts_at, dayDate)).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
       if (evs.length === 1) return openEvent(evs[0].id);
-      if (evs.length > 1) return modal({ eyebrow: 'ÄRR KALENDER', title: fmt(dayDate, { weekday: 'long', day: '2-digit', month: 'long' }), submit: can('calendar.create') ? '＋ Termin an diesem Tag' : null,
+      if (evs.length > 1) return modal({ eyebrow: 'ÄRR KALENDER', title: fmt(dayDate, { weekday: 'long', day: '2-digit', month: 'long' }), submit: can('events_create') ? '＋ Termin an diesem Tag' : null,
         body: evs.map(x => `<button type="button" class="event-row" data-event="${x.id}"><div class="event-info"><b>${esc(x.title)}</b><span>${fmt(x.starts_at, { hour: '2-digit', minute: '2-digit' })} Uhr · ${esc(x.location || 'Ort folgt')}</span></div></button>`).join(''),
         onSubmit: () => { setTimeout(() => openEventEditor(null, d.day), 0); return true; } });
-      if (can('calendar.create')) openEventEditor(null, d.day);
+      if (can('events_create')) openEventEditor(null, d.day);
       return;
     }
     if (d.category) { S.forumCat = d.category; return renderForum(); }
@@ -721,7 +891,7 @@
     if (d.tab) { S.adminTab = d.tab; return renderAdmin(); }
     // Beiträge
     if (d.postEdit) return openPostEditor(d.postEdit);
-    if (d.postPin) { const p = S.posts.find(x => x.id === d.postPin); if (await guarded(() => api.updatePost(p.id, { pinned: !p.pinned }), p.pinned ? 'Beitrag gelöst.' : 'Beitrag angeheftet.')) await reload(); return; }
+    if (d.postPin) { const p = S.posts.find(x => x.id === d.postPin); if (await guarded(() => api.pin(p.id, !p.pinned), p.pinned ? 'Beitrag gelöst.' : 'Beitrag angepinnt.')) await reload(); return; }
     if (d.postDelete) return confirmBox('Beitrag löschen?', 'Der Beitrag und alle Antworten werden endgültig gelöscht.', 'Löschen', async () => { const ok = await guarded(() => api.deletePost(d.postDelete), 'Beitrag gelöscht.'); if (ok) { await reload(); go('forum'); } return ok; });
     if (d.replyEdit) {
       const r = S.replies.find(x => x.id === d.replyEdit);
@@ -749,41 +919,78 @@
       return;
     }
     if (d.notifDelete) { if (await guarded(() => api.deleteNotifications([d.notifDelete]))) { S.notifications = S.notifications.filter(n => n.id !== d.notifDelete); renderNotifications(); renderBadges(); } return; }
-    // Verwaltung
+    // Verwaltung: Benutzer-Tabelle
     if (d.userNew !== undefined) return openAdminUserEditor();
     if (d.userView) return openMember(d.userView);
     if (d.userEdit) return openAdminUserEditor(d.userEdit);
-    if (d.userBlock) return confirmBox('Benutzer archivieren?', 'Der Login bleibt erhalten, aber der Zugang zum Portal wird gesperrt.', 'Archivieren', async () => { const ok = await guarded(() => api.setMember(d.userBlock, 'blocked', profileById(d.userBlock)?.role_id), 'Benutzer archiviert.'); if (ok) await reload(); return ok; });
-    if (d.userUnblock) { if (await guarded(() => api.setMember(d.userUnblock, 'active', profileById(d.userUnblock)?.role_id), 'Benutzer wieder aktiviert.')) await reload(); return; }
-    if (d.approve) { const role = $(`[data-role-for="${d.approve}"]`)?.value || null; if (await guarded(() => api.setMember(d.approve, 'active', role), `${nameOf(d.approve)} ist freigeschaltet.`)) await reload(); return; }
-    if (d.reject) return confirmBox('Anfrage ablehnen?', `${nameOf(d.reject)} bekommt keinen Zugang. Du kannst das später unter „Gesperrte Konten“ rückgängig machen.`, 'Ablehnen', async () => { const ok = await guarded(() => api.setMember(d.reject, 'blocked', null), 'Anfrage abgelehnt.'); if (ok) await reload(); return ok; });
-    if (d.block) return confirmBox('Mitglied sperren?', `${nameOf(d.block)} verliert sofort den Zugang zum Portal.`, 'Sperren', async () => { const ok = await guarded(() => api.setMember(d.block, 'blocked', profileById(d.block)?.role_id), 'Mitglied gesperrt.'); if (ok) await reload(); return ok; });
-    if (d.unblock) { if (await guarded(() => api.setMember(d.unblock, 'pending', null), 'Wieder in die Anfragen verschoben.')) await reload(); return; }
-    if (d.roleMove) {
-      const list = sortedRoles(); const i = list.findIndex(r => r.id === d.roleId); const j = i + Number(d.roleMove);
-      if (i < 0 || j < lockedCount(list) || j >= list.length) return;
-      const ids = list.map(r => r.id); [ids[i], ids[j]] = [ids[j], ids[i]];
-      return applyRoleOrder(ids, list[i].name);
+    if (d.userBlock) return confirmBox('Benutzer entfernen?', 'Der Login bleibt erhalten, aber der Zugang zum Portal wird gesperrt.', 'Entfernen', async () => { const ok = await guarded(() => api.setMember(d.userBlock, 'blocked', profileById(d.userBlock)?.role_id), 'Benutzer entfernt.'); if (ok) { await reload(); loadAdminUsers(); } return ok; });
+    if (d.userUnblock) { if (await guarded(() => api.setMember(d.userUnblock, 'pending', null), 'Wieder in die Anfragen gesetzt.')) { await reload(); loadAdminUsers(); } return; }
+    // Verwaltung: Mitglieder
+    if (d.rm) { if (!armed(t, 'Sicher?')) return; const p = profileById(d.rm); if (await guarded(() => api.setMember(d.rm, 'blocked', p?.role_id || null), p?.status === 'pending' ? 'Anfrage abgelehnt.' : 'Mitglied entfernt.')) await reload(); return; }
+    if (d.unblock) { if (await guarded(() => api.setMember(d.unblock, 'pending', null), 'Wieder aufgenommen – wartet auf Freischaltung.')) await reload(); return; }
+    if (d.warn) return openWarn(d.warn);
+    if (d.to) return openTimeout(d.to);
+    if (d.tooff) { if (await guarded(() => api.timeout(d.tooff, 0, null), 'Timeout aufgehoben.')) await reload(); return; }
+    if (d.wdel) { if (!armed(t, '✓?')) return; if (await guarded(() => api.deleteWarning(d.wdel), 'Verwarnung gelöscht.')) await reload(); return; }
+    // Verwaltung: Rollen & Rechte (Entwurf)
+    if (roleDraft && t.closest('#role-list, .role-save-bar, [data-role-add]')) {
+      if (d.roleAdd !== undefined) {
+        const nid = 'new-' + (++newRoleN); openRoles.add(nid);
+        roleDraft.roles.push({ id: nid, name: 'Neue Rolle', color: COLORS[roleDraft.roles.length % COLORS.length], perms: ['forum_read', 'events_view', 'members_view'] });
+        roleDirty = true; renderAdminRoles();
+        const ins = $$('#role-list [data-f=name]'); ins[ins.length - 1]?.select(); return;
+      }
+      if (d.rolesSave !== undefined) return saveRoles();
+      const { c, r } = roleCardOf(t); if (!r) return;
+      if (d.rmv) {
+        e.preventDefault();
+        const list = roleDraft.roles, i = list.indexOf(r), j = i + Number(d.rmv), locked = lockedCount(sortedRoles());
+        if (j < locked || j < 0 || j >= list.length || i < locked) return;
+        [list[i], list[j]] = [list[j], list[i]]; roleDirty = true; renderAdminRoles();
+        $(`#role-list [data-r="${CSS.escape(r.id)}"]`)?.classList.add('moved'); return;
+      }
+      if (d.sw) { r.color = d.sw; c.querySelector('[data-f=color]').value = r.color; refreshRoleSummary(c, r); roleDirtyNow(); return; }
+      if (d.allp) {
+        const on = d.allp === '1', mineP = myPerms(), owner = S.me.is_owner;
+        const keys = Object.keys(PERMS).filter(k => owner || mineP.includes(k));
+        r.perms = on ? [...new Set([...r.perms, ...keys])] : r.perms.filter(k => !keys.includes(k));
+        c.querySelectorAll('[data-p]').forEach(i => { i.checked = r.perms.includes(i.dataset.p); });
+        refreshRoleSummary(c, r); roleDirtyNow(); return;
+      }
+      if (d.rdel !== undefined) {
+        if (r.id === roleDraft.def) { setRoleMsg('Die Standardrolle kann nicht entfernt werden.'); return; }
+        if (!armed(t, 'Sicher?')) return;
+        roleDraft.roles = roleDraft.roles.filter(x => x !== r); roleDirty = true; renderAdminRoles(); return;
+      }
     }
-    if (d.roleNew !== undefined) return openRoleEditor(null);
-    if (d.roleEdit) return openRoleEditor(d.roleEdit);
-    if (d.roleDelete) { const r = S.roles.find(x => x.id === d.roleDelete); return confirmBox(`Rolle „${r.name}“ löschen?`, 'Mitglieder mit dieser Rolle stehen danach ohne Rolle da.', 'Löschen', async () => { const ok = await guarded(() => api.deleteRole(r.id), 'Rolle gelöscht.'); if (ok) await reload(); return ok; }); }
   });
 
+  // Rollen-Entwurf: Eingaben
+  $('#admin-body').addEventListener('input', e => {
+    const el = e.target; if (!roleDraft || !el.closest('#role-list')) return;
+    const { c, r } = roleCardOf(el); if (!r) return;
+    if (el.dataset.f === 'name') r.name = el.value;
+    if (el.dataset.f === 'color') r.color = el.value;
+    if (el.dataset.p) r.perms = el.checked ? [...new Set([...r.perms, el.dataset.p])] : r.perms.filter(k => k !== el.dataset.p);
+    refreshRoleSummary(c, r); roleDirtyNow();
+  });
+  $('#admin-body').addEventListener('toggle', e => { const dd = e.target.closest?.('details[data-r]'); if (dd) dd.open ? openRoles.add(dd.dataset.r) : openRoles.delete(dd.dataset.r); }, true);
+
+  // Rollen ziehen (Squad Hub: am ⠿ greifen)
   (() => {
     let from = null; const box = $('#admin-body');
     const clear = () => box.querySelectorAll('.dragging,.dropb,.dropa').forEach(x => x.classList.remove('dragging', 'dropb', 'dropa'));
-    box.addEventListener('dragstart', e => { const row = e.target.closest?.('.grip')?.closest('[data-rrow]'); if (!row || row.classList.contains('locked')) { from = null; return; } from = row.dataset.rrow; row.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', from); e.dataTransfer.setDragImage(row, 20, 20); } catch {} });
-    box.addEventListener('dragover', e => { if (!from) return; const row = e.target.closest('[data-rrow]'); if (!row) return; e.preventDefault(); box.querySelectorAll('.dropb,.dropa').forEach(x => x.classList.remove('dropb', 'dropa')); if (row.dataset.rrow === from) return; const rc = row.getBoundingClientRect(); row.classList.add(e.clientY < rc.top + rc.height / 2 ? 'dropb' : 'dropa'); });
+    box.addEventListener('dragstart', e => { const it = e.target.closest?.('.grip')?.closest('[data-r]'); if (!it || it.classList.contains('locked')) { from = null; return; } from = it.dataset.r; it.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', from); e.dataTransfer.setDragImage(it, 20, 20); } catch {} });
+    box.addEventListener('dragover', e => { if (!from) return; const it = e.target.closest('[data-r]'); if (!it) return; e.preventDefault(); box.querySelectorAll('.dropb,.dropa').forEach(x => x.classList.remove('dropb', 'dropa')); if (it.dataset.r === from) return; const rc = it.getBoundingClientRect(); it.classList.add(e.clientY < rc.top + rc.height / 2 ? 'dropb' : 'dropa'); });
     box.addEventListener('drop', e => {
       if (!from) return; e.preventDefault();
-      const row = e.target.closest('[data-rrow]'); const list = sortedRoles(); const ids = list.map(r => r.id); const i = ids.indexOf(from);
-      if (row && i >= 0 && row.dataset.rrow !== from) {
-        const rc = row.getBoundingClientRect(), before = e.clientY < rc.top + rc.height / 2;
-        ids.splice(i, 1); let j = ids.indexOf(row.dataset.rrow); if (!before) j++;
-        const locked = lockedCount(list);
-        if (j < locked) toast('Rollen auf oder über deiner Stufe kannst du nicht verschieben.');
-        else { ids.splice(j, 0, from); applyRoleOrder(ids, list[i].name); }
+      const it = e.target.closest('[data-r]'); const list = roleDraft.roles; const i = list.findIndex(x => x.id === from);
+      if (it && i >= 0 && it.dataset.r !== from) {
+        const rc = it.getBoundingClientRect(), before = e.clientY < rc.top + rc.height / 2;
+        const [m] = list.splice(i, 1); let j = list.findIndex(x => x.id === it.dataset.r); if (!before) j++;
+        const locked = lockedCount(sortedRoles());
+        if (j < locked) { list.splice(i, 0, m); toast('Rollen auf oder über deiner Stufe kannst du nicht verschieben.'); }
+        else { list.splice(j, 0, m); roleDirty = true; renderAdminRoles(); }
       }
       from = null; clear();
     });
@@ -792,12 +999,31 @@
 
   document.addEventListener('change', async e => {
     const t = e.target;
-    if (t.dataset.changeRole) {
-      const uid = t.dataset.changeRole;
-      if (await guarded(() => api.setMember(uid, 'active', t.value || null), `Rolle von ${nameOf(uid)} geändert.`)) await reload(); else renderAdmin();
+    if (t.dataset.a) {
+      const uid = t.dataset.a, p = profileById(uid), was = p?.status;
+      const ok = t.value
+        ? await guarded(() => api.setMember(uid, 'active', t.value), was === 'pending' ? `${nameOf(uid)} ist freigeschaltet ✓` : `Rolle von ${nameOf(uid)} geändert ✓`)
+        : await guarded(() => api.setMember(uid, 'pending', null), `Freischaltung von ${nameOf(uid)} entzogen.`);
+      if (ok) await reload(); else renderAdmin();
+      return;
     }
+    if (t.id === 'mem-filter') { S.memF = t.value; return renderAdmin(); }
+    if (t.id === 'w-old') { S.wOld = t.checked; return renderAdmin(); }
+    if (t.id === 'def-role' && roleDraft) { roleDraft.def = t.value; $$('#role-list [data-r]').forEach(c => { const r = roleDraft.roles.find(x => x.id === c.dataset.r); if (r) c.querySelector('summary .meta').textContent = roleMeta(r); }); roleDirtyNow(); }
+  });
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.id === 'mem-search') { S.memQ = t.value; renderAdmin(); }
+    if (t.id === 'w-search') { S.wQ = t.value; renderAdmin(); }
+    if (t.id === 'log-search') { S.logQ = t.value; renderLog(); }
   });
   document.addEventListener('submit', async e => {
+    if (e.target.id === 'warncfg-form') {
+      e.preventDefault(); const fd = new FormData(e.target);
+      const v = [Math.max(0, Math.min(20, Number(fd.get('limit')) || 0)), Number(fd.get('hours')) || 24, Math.max(0, Math.min(3650, Number(fd.get('days')) || 0))];
+      if (await guarded(() => api.saveSettings(...v), 'Gespeichert ✓')) await reload();
+      return;
+    }
     if (e.target.id !== 'broadcast-form') return;
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -967,7 +1193,7 @@
 
   setAuthMode('login');
   if (preview) {
-    boot({ id: 'u1', email: 'vorschau@aerr.local', user_metadata: {} });
+    boot({ id: ME, email: 'vorschau@aerr.local', user_metadata: {} });
   } else if (db) {
     let started = false;
     const startOnce = session => { if (started || !session) return; started = true; boot(session.user); };
