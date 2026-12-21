@@ -2211,6 +2211,8 @@ create index if not exists arr_access_links_user_idx on public.arr_access_links(
 alter table public.arr_access_links enable row level security;
 revoke all on public.arr_access_links from anon, authenticated;
 grant select, insert, update, delete on public.arr_access_links to service_role;
+grant select, insert, update, delete on public.arr_member_roles, public.arr_log to service_role;
+grant select on public.arr_ranks to service_role;
 
 create or replace function public.arr_all_perms()
 returns text[] language sql immutable set search_path = '' as $$
