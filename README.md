@@ -83,3 +83,5 @@ Die Zusatzdaten (Dienstnummer, Geburtstag und Wunschabteilung) liegen in `arr_me
 ## Neue Version veröffentlichen
 
 Nach Änderungen an `app.js`, `styles.css` oder `config.js` die Versionsnummer `?v=…` in `index.html` erhöhen – sonst zeigen Browser bis zu 10 Minuten die alte Version.
+
+- **Feine Rechte (v18):** Ein-/Ausstempeln, „Wer im Dienst ist“ sehen und automatische Abmeldung einstellen sind eigene Rechte; Pharmazie (Bestand, Verkäufe, Kassenbuch, Sammelliste), Ausrüstung (Pferde, Kutschen, Waffen), Adressbuch (Kontakte, Kooperationen) und Kündigungen sind einzeln steuerbar.

@@ -17,7 +17,7 @@
     forum_edit_own: 'Eigene Beiträge bearbeiten', forum_delete_own: 'Eigene Beiträge löschen', announce: 'Bekanntmachungen schreiben',
     events_view: 'Kalender sehen', events_create: 'Termine erstellen', events_edit_own: 'Eigene Termine bearbeiten & löschen',
     events_rsvp: 'Zu Terminen zu- und absagen', events_rsvp_view: 'Zusagen anderer sehen',
-    members_view: 'Mitgliederliste sehen', members_lastseen: '„Zuletzt online“ sehen', profile_edit: 'Eigenes Profil bearbeiten',
+    members_view: 'Mitgliederliste sehen', members_lastseen: '„Zuletzt online“ sehen', profile_edit: 'Eigenes Profil bearbeiten', absence_self: 'Sich selbst abmelden (Abwesenheit)',
     pin: 'Beiträge anpinnen', edit_others: 'Beiträge anderer bearbeiten', moderate: 'Beiträge anderer löschen',
     events_edit: 'Termine anderer bearbeiten', events_delete: 'Termine anderer löschen', timeout: 'Timeout vergeben',
     warns_view: 'Verwarnungen sehen', warn: 'Verwarnungen geben', warns_delete: 'Verwarnungen löschen',
@@ -25,31 +25,34 @@
     remove_members: 'Mitglieder entfernen', manage_ranks: 'Ränge bearbeiten', manage_roles: 'Rollen bearbeiten',
     users_view: 'Benutzerübersicht sehen', users_edit: 'Benutzerdaten bearbeiten', invite: 'Benutzer anlegen & einladen',
     warn_settings: 'Verwarnungs-Regeln ändern', view_log: 'Protokoll sehen', broadcast: 'Rundschreiben senden',
-    manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
+    duty_clock: 'Ein- und ausstempeln', duty_board: 'Sehen, wer im Dienst ist', duty_settings: 'Automatische Abmeldung einstellen', manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
     meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
     book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
     absence_others: 'Abwesenheiten anderer setzen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
-    contacts_view: 'Adressbuch ansehen', contacts_edit: 'Adressbuch bearbeiten', applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_manage: 'Kündigungen verwalten',
-    pharma_view: 'Pharmazie ansehen', pharma_edit: 'Pharmazie bearbeiten', pharma_cash: 'Kassenbuch sehen & führen', equip_view: 'Ausrüstung ansehen', equip_edit: 'Ausrüstung verwalten'
+    contacts_view: 'Kontakte ansehen', contacts_edit: 'Kontakte bearbeiten', partners_view: 'Kooperationen ansehen', partners_edit: 'Kooperationen bearbeiten',
+    applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_view: 'Kündigungen ansehen', resign_edit: 'Kündigungen bearbeiten',
+    pstock_view: 'Bestand ansehen', pstock_edit: 'Bestand bearbeiten', psale_view: 'Verkäufe ansehen', psale_edit: 'Verkäufe eintragen & bearbeiten',
+    pcash_view: 'Kassenbuch ansehen', pcash_edit: 'Kassenbuch führen', pcollect_view: 'Sammelliste ansehen', pcollect_edit: 'Sammelliste bearbeiten',
+    horses_view: 'Pferde ansehen', horses_edit: 'Pferde verwalten', carriages_view: 'Kutschen ansehen', carriages_edit: 'Kutschen verwalten', weapons_view: 'Waffen ansehen', weapons_edit: 'Waffen verwalten'
   };
   const PGROUPS = [
     ['Forum', ['forum_read', 'forum_new', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'announce']],
     ['Kalender', ['events_view', 'events_create', 'events_edit_own', 'events_rsvp', 'events_rsvp_view']],
-    ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit', 'absence_others']],
+    ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit', 'absence_self', 'absence_others']],
+    ['Dienst', ['duty_clock', 'duty_board', 'duty_settings', 'manage_cities', 'duty_log', 'duty_edit', 'duty_delete_log']],
     ['Fachbereiche', ['quals_view', 'quals_edit']],
     ['Preisliste', ['prices_view', 'prices_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
     ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'users_delete', 'warn_settings', 'view_log', 'broadcast']],
     ['Medikamente', ['meds_view', 'meds_edit']],
     ['Lehrbuch', ['book_view', 'book_edit']],
-    ['Adressbuch', ['contacts_view', 'contacts_edit']],
-    ['Pharmazie', ['pharma_view', 'pharma_edit', 'pharma_cash']],
-    ['Ausrüstung', ['equip_view', 'equip_edit']],
-    ['Personal', ['applicants_view', 'applicants_edit', 'resign_manage']],
-    ['Übersicht', ['resp_view', 'resp_edit']],
-    ['Dienst', ['manage_cities', 'duty_log', 'duty_edit', 'duty_delete_log']]
+    ['Adressbuch', ['contacts_view', 'contacts_edit', 'partners_view', 'partners_edit']],
+    ['Pharmazie', ['pstock_view', 'pstock_edit', 'psale_view', 'psale_edit', 'pcash_view', 'pcash_edit', 'pcollect_view', 'pcollect_edit']],
+    ['Ausrüstung', ['horses_view', 'horses_edit', 'carriages_view', 'carriages_edit', 'weapons_view', 'weapons_edit']],
+    ['Personal', ['applicants_view', 'applicants_edit', 'resign_view', 'resign_edit']],
+    ['Übersicht', ['resp_view', 'resp_edit']]
   ];
-  const BASIC = ['forum_read', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'events_view', 'events_rsvp', 'events_rsvp_view', 'members_view', 'members_lastseen', 'profile_edit'];
+  const BASIC = ['forum_read', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'events_view', 'events_rsvp', 'events_rsvp_view', 'members_view', 'members_lastseen', 'profile_edit', 'absence_self', 'duty_clock', 'duty_board'];
   const WRITE_P = ['forum_new', 'forum_reply', 'events_create'];
   const CATS = {
     announcements: { tag: 'BEKANNTMACHUNG', cls: 'tag-gold', label: 'Bekanntmachungen' },
@@ -123,6 +126,7 @@
   function roleLabel(p) { if (!p) return 'Mitglied'; if (p.status === 'pending') return 'Wartet auf Freischaltung'; return rankOfP(p)?.name || (p.is_owner ? 'Owner' : 'Ohne Rang'); }
   function roleColor(p) { return rankOfP(p)?.color || '#57b99a'; }
   function can(perm) {
+    if (perm.includes('|')) return perm.split('|').some(can);
     const me = S.me; if (!me || me.status !== 'active') return false; if (me.is_owner) return true;
     if (WRITE_P.includes(perm) && me.timeout_until && new Date(me.timeout_until) > new Date()) return false;
     return permsOfP(me).includes(perm);
@@ -496,7 +500,7 @@
   async function show(page, arg) {
     if (!S.entered) return;
     if (page === 'admin' && !adminTabs().length) page = 'overview';
-    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view', quals: 'quals_view', prices: 'prices_view', pharma: 'pharma_view', equip: 'equip_view' };
+    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view|partners_view', quals: 'quals_view', prices: 'prices_view', pharma: 'pstock_view|psale_view|pcash_view|pcollect_view', equip: 'horses_view|carriages_view|weapons_view' };
     if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
     if (S.page !== page) clearSearches(S.page);
@@ -740,6 +744,7 @@
     $('#profile-discord').value = me.discord_name || '';
     $('#profile-tg').value = me.tg || '';
     $('#profile-bio').value = me.bio || '';
+    $$('.absence-field').forEach(x => x.classList.toggle('hidden', !can('absence_self')));
     $('#profile-absent').value = me.absent_until || ''; $('#profile-absent').min = todayStr(); $('#profile-absent-reason').value = me.absent_reason || '';
     $('#profile-quals').innerHTML = qualBadges(me) ? QUALS.filter(([k]) => me[k]).map(([k, s, l]) => `<span class="q-badge q-${k}">${s}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine – Fachbereiche und Eid trägt die Leitung im Reiter „Fachbereiche“ ein.</span>';
     $('#member-since').textContent = fmt(me.created_at, { day: '2-digit', month: 'long', year: 'numeric' });
@@ -768,9 +773,9 @@
     if (can('warns_view')) t.push('warns');
     if (can('view_log')) t.push('log');
     if (can('broadcast')) t.push('broadcast');
-    if (can('manage_cities') || can('duty_log')) t.push('duty');
+    if (can('manage_cities') || can('duty_log') || can('duty_settings')) t.push('duty');
     if (can('applicants_view')) t.push('applicants');
-    if (can('resign_manage')) t.push('resign');
+    if (can('resign_view')) t.push('resign');
     return t;
   }
   const outranks = p => !!p && p.id !== S.me.id && rankOf(p) < rankOf(S.me);
@@ -1123,6 +1128,7 @@
   function renderDutyButton() {
     const b = $('#duty-btn'); if (!b) return;
     const d = myDuty();
+    b.classList.toggle('hidden', !d && !can('duty_clock'));
     b.classList.toggle('on', !!d); b.classList.toggle('off', !d);
     b.innerHTML = d
       ? `<span class="duty-dot"></span><span class="duty-copy"><b>Im Dienst</b><small>${esc(d.city_name)} · seit ${fmt(d.started_at, { hour: '2-digit', minute: '2-digit' })} Uhr</small></span><span class="duty-act">Beenden</span>`
@@ -1181,7 +1187,7 @@
       <div class="table-wrap"><table class="data-table" id="city-table"><thead><tr><th class="mv-col">Reihenfolge</th><th>Stadt</th><th>Jetzt im Dienst</th><th class="right">Aktionen</th></tr></thead><tbody>${list.map((c, i) => `<tr><td class="mv-col"><span class="mv"><button type="button" class="mvb" data-ct-move="-1" data-ct-id="${c.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-ct-move="1" data-ct-id="${c.id}" aria-label="Nach unten" ${i === last ? 'disabled' : ''}>▼</button></span></td><td><b>${esc(c.name)}</b></td><td>${S.onDuty.filter(x => x.city_id === c.id).length}</td><td class="right"><div class="row-actions"><button type="button" class="icon-button small-icon" data-city-edit="${c.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-city-del="${c.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td></tr>`).join('') || '<tr><td colspan="4" class="empty-cell">Noch keine Städte – lege z. B. „Saint Denis“ oder „Valentine“ an.</td></tr>'}</tbody></table></div></div>` : '';
     const nowPanel = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">LIVE</p><h3>Jetzt im Dienst</h3></div><span class="pill muted-pill">${now.length}</span></div>${now.length ? `<div class="duty-now">${now.map(x => { const p = profileById(x.user_id); return `<div class="arow">${avatar(p)}<div class="admin-who"><b><button type="button" class="link-name" data-member="${x.user_id}">${esc(nameOf(x.user_id))}</button></b><small>${esc(x.city_name)} · seit ${fmt(x.started_at, { hour: '2-digit', minute: '2-digit' })} Uhr (${durTxt(Date.now() - new Date(x.started_at))})</small></div><span class="duty-chip on">Im Dienst</span></div>`; }).join('')}</div>` : '<p class="muted empty-line">Gerade ist niemand im Dienst.</p>'}</div>`;
     const logPanel = can('duty_log') ? `<div class="panel admin-panel" id="duty-log-panel"><p class="muted empty-line">Dienstprotokoll wird geladen …</p></div>` : '';
-    const autoPanel = can('manage_cities') ? `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">EINSTELLUNG</p><h3>Automatische Abmeldung <span class="tip" tabindex="0" title="Offene Seiten melden sich jede Minute beim Server. Kommt in der eingestellten Zeit kein Lebenszeichen (Seite geschlossen, Browser beendet, PC aus), wird man automatisch außer Dienst gesetzt. Als Dienstende gilt das letzte Lebenszeichen. Achtung: Am Handy pausiert der Browser im Hintergrund.">?</span></h3></div></div>
+    const autoPanel = can('duty_settings') ? `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">EINSTELLUNG</p><h3>Automatische Abmeldung <span class="tip" tabindex="0" title="Offene Seiten melden sich jede Minute beim Server. Kommt in der eingestellten Zeit kein Lebenszeichen (Seite geschlossen, Browser beendet, PC aus), wird man automatisch außer Dienst gesetzt. Als Dienstende gilt das letzte Lebenszeichen. Achtung: Am Handy pausiert der Browser im Hintergrund.">?</span></h3></div></div>
       <div class="auto-row"><label class="switch" title="Ein/Aus"><input type="checkbox" id="duty-auto" ${dutyAuto() ? 'checked' : ''}><span></span></label><span>${dutyAuto() ? 'Eingeschaltet – abmelden nach' : 'Ausgeschaltet'}</span><select class="select-box" id="duty-min" aria-label="Wartezeit" ${dutyAuto() ? '' : 'disabled'}>${[5, 10, 15, 20].map(m => `<option value="${m}" ${m === dutyMin() ? 'selected' : ''}>${m} Minuten</option>`).join('')}</select><span class="muted">ohne geöffnete Seite</span></div></div>` : '';
     body.innerHTML = cityPanel + autoPanel + nowPanel + logPanel;
     if (can('duty_log')) { if (S.dutyLog) renderDutyLog(); else loadDutyLog(); }
@@ -1312,6 +1318,7 @@
 
   function renderDutyBoard() {
     const el = $('#duty-board'); if (!el) return;
+    el.classList.toggle('hidden', !can('duty_board')); if (!can('duty_board')) { el.innerHTML = ''; return; }
     const rows = S.onDuty.filter(x => profileById(x.user_id));
     const order = new Map(S.cities.map((c, i) => [c.id, i]));
     const groups = {};
@@ -1552,19 +1559,19 @@
   const F = (k, l, type = 'text', extra = {}) => ({ k, l, type, ...extra });
   const REC = {
     contact: { name: 'Kontakt', view: 'contacts_view', edit: 'contacts_edit', title: r => r.name, fields: [F('group', 'Bereich', 'select', { opts: CONTACT_GROUPS, req: true }), F('sub', 'Einheit / Ort', 'text', { list: true, ph: 'z. B. Fort Wallace, Sheriff Valentine' }), F('rank', 'Rang / Funktion'), F('name', 'Name', 'text', { req: true }), F('tg', 'TG', 'tg'), F('prio', 'Wichtiger Ansprechpartner ★', 'bool')], cols: ['prio', 'sub', 'rank', 'name', 'tg'] },
-    partner: { name: 'Kooperation', view: 'contacts_view', edit: 'contacts_edit', title: r => r.company, fields: [F('company', 'Firma / Partner', 'text', { req: true }), F('contact', 'Ansprechpartner'), F('tg', 'TG', 'tg'), F('benefits', 'Vorteile / Absprachen', 'area')], cols: ['company', 'contact', 'tg', 'benefits'] },
+    partner: { name: 'Kooperation', view: 'partners_view', edit: 'partners_edit', title: r => r.company, fields: [F('company', 'Firma / Partner', 'text', { req: true }), F('contact', 'Ansprechpartner'), F('tg', 'TG', 'tg'), F('benefits', 'Vorteile / Absprachen', 'area')], cols: ['company', 'contact', 'tg', 'benefits'] },
     applicant: { name: 'Bewerbung', view: 'applicants_view', edit: 'applicants_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('by', 'Angenommen von (Kürzel)', 'text', { ph: 'z. B. K.B.' }), F('tg', 'TG', 'tg'), F('info', 'Infos', 'area'), F('reminded', 'Erinnerung geschickt', 'bool'), F('record', 'Führungszeugnis da', 'bool'), F('interview_date', 'Gesprächstermin', 'text', { ph: 'z. B. 22.12. 20:00' }), F('interview', 'Gespräch geführt', 'bool'), F('hired', 'Eingestellt', 'bool')], cols: ['name', 'date', 'by', 'tg', 'info', 'reminded', 'record', 'interview', 'hired'] },
-    resignation: { name: 'Kündigung', view: 'resign_manage', edit: 'resign_manage', title: r => r.name, fields: [F('date', 'Wann', 'text', { ph: 'z. B. 21.12.' }), F('name', 'Wer', 'text', { req: true }), F('rank', 'Rang'), F('reason', 'Grund', 'area')], cols: ['date', 'name', 'rank', 'reason'] },
-    pharma_stock: { name: 'Lagerartikel', view: 'pharma_view', edit: 'pharma_edit', title: r => r.name, fields: [F('name', 'Artikel', 'text', { req: true }), F('amount', 'Bestand', 'text', { ph: 'z. B. 120' }), F('target', 'Soll-Bestand', 'text', { ph: 'Optional' }), F('note', 'Notiz', 'area')], cols: ['name', 'amount', 'target', 'note'] },
-    pharma_sale: { name: 'Verkauf', view: 'pharma_view', edit: 'pharma_edit', title: r => r.product, fields: [F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('product', 'Produkt', 'text', { req: true }), F('qty', 'Stückzahl'), F('buyer', 'Käufer'), F('doctor', 'Arzt / Verkäufer')], cols: ['date', 'product', 'qty', 'buyer', 'doctor'] },
-    pharma_cash: { name: 'Kassenbuch-Eintrag', view: 'pharma_cash', edit: 'pharma_cash', title: r => r.item || r.party, fields: [F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('staff', 'Mitarbeiter'), F('party', 'Geschäftspartner'), F('accepted', 'Angenommen von'), F('item', 'Ware / Leistung', 'area'), F('income', 'Einnahme ($)', 'money'), F('expense', 'Ausgabe ($)', 'money'), F('ordered', 'Bestellt', 'bool'), F('order_date', 'Bestelldatum'), F('delivered', 'Geliefert', 'bool'), F('delivery_date', 'Lieferdatum'), F('stored', 'Eingelagert', 'bool'), F('paid', 'Bezahlt', 'bool')], cols: ['date', 'staff', 'party', 'item', 'ordered', 'delivered', 'stored', 'paid', 'income', 'expense'] },
-    pharma_collect: { name: 'Sammelauftrag', view: 'pharma_view', edit: 'pharma_edit', title: r => r.item, fields: [F('item', 'Was', 'text', { req: true }), F('amount', 'Menge'), F('who', 'Wer sammelt'), F('done', 'Erledigt', 'bool')], cols: ['item', 'amount', 'who', 'done'] },
-    horse: { name: 'Pferd', view: 'equip_view', edit: 'equip_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('sex', 'Geschlecht', 'select', { opts: ['Stute', 'Hengst', 'Wallach'] }), F('stall', 'Stall-ID'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von'), F('info', 'Infos', 'area')], cols: ['name', 'sex', 'stall', 'status', 'recipient', 'issued_at', 'issued_by', 'info'] },
-    carriage: { name: 'Kutsche', view: 'equip_view', edit: 'equip_edit', title: r => r.name, fields: [F('name', 'Kutsche', 'text', { req: true }), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von')], cols: ['name', 'status', 'recipient', 'issued_at', 'issued_by'] },
+    resignation: { name: 'Kündigung', view: 'resign_view', edit: 'resign_edit', title: r => r.name, fields: [F('date', 'Wann', 'text', { ph: 'z. B. 21.12.' }), F('name', 'Wer', 'text', { req: true }), F('rank', 'Rang'), F('reason', 'Grund', 'area')], cols: ['date', 'name', 'rank', 'reason'] },
+    pharma_stock: { name: 'Lagerartikel', view: 'pstock_view', edit: 'pstock_edit', title: r => r.name, fields: [F('name', 'Artikel', 'text', { req: true }), F('amount', 'Bestand', 'text', { ph: 'z. B. 120' }), F('target', 'Soll-Bestand', 'text', { ph: 'Optional' }), F('note', 'Notiz', 'area')], cols: ['name', 'amount', 'target', 'note'] },
+    pharma_sale: { name: 'Verkauf', view: 'psale_view', edit: 'psale_edit', title: r => r.product, fields: [F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('product', 'Produkt', 'text', { req: true }), F('qty', 'Stückzahl'), F('buyer', 'Käufer'), F('doctor', 'Arzt / Verkäufer')], cols: ['date', 'product', 'qty', 'buyer', 'doctor'] },
+    pharma_cash: { name: 'Kassenbuch-Eintrag', view: 'pcash_view', edit: 'pcash_edit', title: r => r.item || r.party, fields: [F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('staff', 'Mitarbeiter'), F('party', 'Geschäftspartner'), F('accepted', 'Angenommen von'), F('item', 'Ware / Leistung', 'area'), F('income', 'Einnahme ($)', 'money'), F('expense', 'Ausgabe ($)', 'money'), F('ordered', 'Bestellt', 'bool'), F('order_date', 'Bestelldatum'), F('delivered', 'Geliefert', 'bool'), F('delivery_date', 'Lieferdatum'), F('stored', 'Eingelagert', 'bool'), F('paid', 'Bezahlt', 'bool')], cols: ['date', 'staff', 'party', 'item', 'ordered', 'delivered', 'stored', 'paid', 'income', 'expense'] },
+    pharma_collect: { name: 'Sammelauftrag', view: 'pcollect_view', edit: 'pcollect_edit', title: r => r.item, fields: [F('item', 'Was', 'text', { req: true }), F('amount', 'Menge'), F('who', 'Wer sammelt'), F('done', 'Erledigt', 'bool')], cols: ['item', 'amount', 'who', 'done'] },
+    horse: { name: 'Pferd', view: 'horses_view', edit: 'horses_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('sex', 'Geschlecht', 'select', { opts: ['Stute', 'Hengst', 'Wallach'] }), F('stall', 'Stall-ID'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von'), F('info', 'Infos', 'area')], cols: ['name', 'sex', 'stall', 'status', 'recipient', 'issued_at', 'issued_by', 'info'] },
+    carriage: { name: 'Kutsche', view: 'carriages_view', edit: 'carriages_edit', title: r => r.name, fields: [F('name', 'Kutsche', 'text', { req: true }), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von')], cols: ['name', 'status', 'recipient', 'issued_at', 'issued_by'] },
     price: { name: 'Preis', view: 'prices_view', edit: 'prices_edit', title: r => r.name, fields: [F('section', 'Bereich', 'select', { opts: ['Verkauf', 'Behandlung', 'Einkauf'], req: true }), F('name', 'Artikel / Leistung', 'text', { req: true }), F('price', 'Preis ($)', 'money', { req: true }), F('note', 'Hinweis', 'text', { ph: 'z. B. Nur von Tierärzten' })], cols: ['name', 'price', 'note'] },
-    weapon: { name: 'Waffe', view: 'equip_view', edit: 'equip_edit', title: r => [r.model, r.serial].filter(Boolean).join(' · ') || 'Waffe', fields: [F('model', 'Modell', 'select', { opts: ['Navy', 'LeMat', 'Cattleman', 'Schofield', 'Volcanic', 'Mauser'], free: true }), F('serial', 'Seriennummer'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('approved_by', 'Genehmigt von')], cols: ['model', 'serial', 'status', 'recipient', 'issued_at', 'approved_by'] }
+    weapon: { name: 'Waffe', view: 'weapons_view', edit: 'weapons_edit', title: r => [r.model, r.serial].filter(Boolean).join(' · ') || 'Waffe', fields: [F('model', 'Modell', 'select', { opts: ['Navy', 'LeMat', 'Cattleman', 'Schofield', 'Volcanic', 'Mauser'], free: true }), F('serial', 'Seriennummer'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('approved_by', 'Genehmigt von')], cols: ['model', 'serial', 'status', 'recipient', 'issued_at', 'approved_by'] }
   };
-  const recCan = (kind, write) => { const s = REC[kind]; if (!s) return false; if (kind === 'pharma_cash') return can('pharma_cash') && (!write || can('pharma_edit')); return can(write ? s.edit : s.view); };
+  const recCan = (kind, write) => { const s = REC[kind]; return !!s && can(write ? s.edit : s.view); };
   const recsOf = kind => S.records.filter(r => r.kind === kind).sort((a, b) => (a.sort - b.sort) || String(a.created_at).localeCompare(String(b.created_at)));
   const recField = (kind, k) => REC[kind].fields.find(f => f.k === k);
   const money = n => (Number(n) || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
@@ -1662,7 +1669,7 @@
   // Adressbuch
   function renderContacts() {
     const el = $('#contacts-body'); if (!el) return;
-    const tabs = subTabs('contacts', [['contact', 'Kontakte', 1], ['partner', 'Kooperationen', 1]]), tab = S.sub.contacts;
+    const tabs = subTabs('contacts', [['contact', 'Kontakte', can('contacts_view')], ['partner', 'Kooperationen', can('partners_view')]]), tab = S.sub.contacts;
     let html = '';
     if (tab === 'contact') {
       const gf = S.recG || '', onlyPrio = !!S.recPrio;
@@ -1682,7 +1689,7 @@
   // Pharmazie
   function renderPharma() {
     const el = $('#pharma-body'); if (!el) return;
-    const tabs = subTabs('pharma', [['pharma_stock', 'Bestand', 1], ['pharma_sale', 'Verkäufe', 1], ['pharma_cash', 'Kassenbuch', can('pharma_cash')], ['pharma_collect', 'Sammelliste', 1]]);
+    const tabs = subTabs('pharma', [['pharma_stock', 'Bestand', can('pstock_view')], ['pharma_sale', 'Verkäufe', can('psale_view')], ['pharma_cash', 'Kassenbuch', can('pcash_view')], ['pharma_collect', 'Sammelliste', can('pcollect_view')]]);
     const tab = S.sub.pharma, q = !!(S.recQ[tab] || '').trim();
     let html = '';
     if (tab === 'pharma_stock') {
@@ -1707,7 +1714,7 @@
   // Ausrüstung
   function renderEquip() {
     const el = $('#equip-body'); if (!el) return;
-    const tabs = subTabs('equip', [['horse', 'Pferde', 1], ['carriage', 'Kutschen', 1], ['weapon', 'Waffen', 1]]);
+    const tabs = subTabs('equip', [['horse', 'Pferde', can('horses_view')], ['carriage', 'Kutschen', can('carriages_view')], ['weapon', 'Waffen', can('weapons_view')]]);
     const tab = S.sub.equip, all = recsOf(tab), sf = S.eqStatus?.[tab] || '';
     const stats = [...new Set(all.map(r => r.data.status).filter(Boolean))];
     const list = recSearch(tab, all).filter(r => !sf || r.data.status === sf);
@@ -2128,7 +2135,7 @@
     if (!await guarded(() => api.updateMe(patch))) return;
     if ((S.me.tg || '') !== tg && !await guarded(() => api.setTg(S.me.id, tg))) return;
     const au = $('#profile-absent').value || null, ar = au ? ($('#profile-absent-reason').value.trim() || null) : null;
-    if ((S.me.absent_until || null) !== au || (S.me.absent_reason || null) !== ar) { if (!await guarded(() => api.setAbsence(S.me.id, au, ar))) return; Object.assign(S.me, { absent_until: au, absent_reason: ar }); }
+    if (can('absence_self') && (S.me.absent_until || null) !== au || (S.me.absent_reason || null) !== ar) { if (!await guarded(() => api.setAbsence(S.me.id, au, ar))) return; Object.assign(S.me, { absent_until: au, absent_reason: ar }); }
     toast('Profil gespeichert.'); Object.assign(S.me, patch, { tg: tg || null }); renderIdentity(); await reload();
   });
   $('#presence-setting').addEventListener('change', async e => {
