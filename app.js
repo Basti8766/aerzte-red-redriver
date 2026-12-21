@@ -24,14 +24,16 @@
     approve_members: 'Mitglieder freischalten', assign_ranks: 'Ränge zuweisen', assign_roles: 'Rollen zuweisen',
     remove_members: 'Mitglieder entfernen', manage_ranks: 'Ränge bearbeiten', manage_roles: 'Rollen bearbeiten',
     users_view: 'Benutzerübersicht sehen', users_edit: 'Benutzerdaten bearbeiten', invite: 'Einladungen erstellen',
-    warn_settings: 'Verwarnungs-Regeln ändern', view_log: 'Protokoll sehen', broadcast: 'Rundschreiben senden'
+    warn_settings: 'Verwarnungs-Regeln ändern', view_log: 'Protokoll sehen', broadcast: 'Rundschreiben senden',
+    manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen'
   };
   const PGROUPS = [
     ['Forum', ['forum_read', 'forum_new', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'announce']],
     ['Kalender', ['events_view', 'events_create', 'events_edit_own', 'events_rsvp', 'events_rsvp_view']],
     ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
-    ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'warn_settings', 'view_log', 'broadcast']]
+    ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'warn_settings', 'view_log', 'broadcast']],
+    ['Dienst', ['manage_cities', 'duty_log']]
   ];
   const BASIC = ['forum_read', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'events_view', 'events_rsvp', 'events_rsvp_view', 'members_view', 'members_lastseen', 'profile_edit'];
   const WRITE_P = ['forum_new', 'forum_reply', 'events_create'];
@@ -45,7 +47,7 @@
 
   // ───────────── Zustand ─────────────
   const S = {
-    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {},
+    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {}, cities: [], onDuty: [], dutyLog: null,
     online: new Set(), page: 'overview', arg: null, forumCat: 'all', calDate: firstOfMonth(new Date()), calView: 'month', adminTab: null,
     lastVisit: 0, entered: false
   };
@@ -127,7 +129,7 @@
     async join(name) { return run(db.rpc('arr_join', { p_name: name || null })); },
     async loadAll() {
       const uid = S.user.id;
-      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows] = await Promise.all([
+      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty] = await Promise.all([
         run(db.from('arr_roles').select('id,name,color,perms,rank,is_default,created_at').order('rank', { ascending: false })),
         run(db.from('arr_profiles').select('id,display_name,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at')),
         run(db.from('arr_posts').select('*').order('created_at', { ascending: false }).limit(500)),
@@ -139,11 +141,13 @@
         run(db.from('arr_settings').select('*').eq('id', 1).maybeSingle()),
         run(db.from('arr_ranks').select('*').order('number', { ascending: false })),
         run(db.from('arr_member_roles').select('user_id,role_id')),
-        run(db.rpc('arr_service_numbers'))
+        run(db.rpc('arr_service_numbers')),
+        run(db.from('arr_cities').select('id,name,sort').order('sort')),
+        run(db.from('arr_duty').select('id,user_id,city_id,city_name,started_at').is('ended_at', null))
       ]);
       const replyCounts = {}; replies.forEach(r => { replyCounts[r.post_id] = (replyCounts[r.post_id] || 0) + 1; });
       const dns = {}; (dnRows || []).forEach(x => { dns[x.user_id] = x.service_number; });
-      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns };
+      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns, cities, onDuty };
     },
     async loadReplies(postId) { return run(db.from('arr_replies').select('*').eq('post_id', postId).order('created_at')); },
     async updateMe(patch) { return run(db.from('arr_profiles').update(patch).eq('id', S.user.id)); },
@@ -176,6 +180,12 @@
     async saveSettings(limit, hours, days) { return run(db.rpc('arr_save_settings', { p_limit: limit, p_hours: hours, p_days: days })); },
     async loadLog() { return run(db.from('arr_log').select('*').order('created_at', { ascending: false }).limit(300)); },
     async pin(id, on) { return run(db.rpc('arr_pin', { p_post: id, p_pinned: on })); },
+    async dutyStart(cityId) { return run(db.rpc('arr_duty_start', { p_city: cityId })); },
+    async dutyEnd() { return run(db.rpc('arr_duty_end')); },
+    async saveCity(c) { return run(db.rpc('arr_save_city', { p_id: c.id || null, p_name: c.name })); },
+    async deleteCity(id) { return run(db.rpc('arr_delete_city', { p_id: id })); },
+    async reorderCities(ids) { return run(db.rpc('arr_reorder_cities', { p_ids: ids })); },
+    async loadDutyLog() { return run(db.from('arr_duty').select('*').order('started_at', { ascending: false }).limit(2000)); },
     async broadcast(title, body) { return run(db.rpc('arr_broadcast', { p_title: title, p_body: body })); },
     async adminMembers() { const data = await run(db.functions.invoke('arr-admin-members', { body: { action: 'list' } })); return data.members || []; },
     async inviteMember(row) { return run(db.functions.invoke('arr-admin-members', { body: { action: 'invite', ...row } })); },
@@ -244,9 +254,22 @@
     const clone = x => JSON.parse(JSON.stringify(x));
     const counts = () => { const c = {}; replies.forEach(r => { c[r.post_id] = (c[r.post_id] || 0) + 1; }); return c; };
     const me = () => profiles.find(p => p.id === ME);
+    const cities = [{ id: 'c1', name: 'Saint Denis', sort: 1 }, { id: 'c2', name: 'Valentine', sort: 2 }, { id: 'c3', name: 'Rhodes', sort: 3 }, { id: 'c4', name: 'Strawberry', sort: 4 }, { id: 'c5', name: 'Blackwater', sort: 5 }];
+    const duty = [
+      { id: 'd1', user_id: 'u2', city_id: 'c2', city_name: 'Valentine', started_at: iso(now - 1.5 * H), ended_at: null },
+      { id: 'd2', user_id: 'u3', city_id: 'c1', city_name: 'Saint Denis', started_at: iso(now - 26 * H), ended_at: iso(now - 22.5 * H) },
+      { id: 'd3', user_id: 'u1', city_id: 'c3', city_name: 'Rhodes', started_at: iso(now - 50 * H), ended_at: iso(now - 47 * H) },
+      { id: 'd4', user_id: 'u2', city_id: 'c1', city_name: 'Saint Denis', started_at: iso(now - 74 * H), ended_at: iso(now - 69.75 * H) }
+    ];
     return {
       async join() { return clone(me()); },
-      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns }); },
+      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at) }); },
+      async dutyStart(cid) { const c = cities.find(x => x.id === cid); if (!c) throw new Error('Diese Stadt gibt es nicht mehr – bitte neu laden.'); duty.forEach(x => { if (x.user_id === ME && !x.ended_at) x.ended_at = iso(Date.now()); }); duty.unshift({ id: id(), user_id: ME, city_id: c.id, city_name: c.name, started_at: iso(Date.now()), ended_at: null }); },
+      async dutyEnd() { duty.forEach(x => { if (x.user_id === ME && !x.ended_at) x.ended_at = iso(Date.now()); }); },
+      async saveCity(c) { const v = c.name.trim(); if (cities.some(x => x.name.toLowerCase() === v.toLowerCase() && x.id !== c.id)) throw new Error('Diese Stadt gibt es schon.'); if (c.id) { cities.find(x => x.id === c.id).name = v; duty.forEach(x => { if (x.city_id === c.id && !x.ended_at) x.city_name = v; }); } else cities.push({ id: id(), name: v, sort: Math.max(0, ...cities.map(x => x.sort)) + 1 }); },
+      async deleteCity(cid) { cities.splice(cities.findIndex(x => x.id === cid), 1); duty.forEach(x => { if (x.city_id === cid) x.city_id = null; }); },
+      async reorderCities(ids) { ids.forEach((cid, i) => { cities.find(x => x.id === cid).sort = i + 1; }); },
+      async loadDutyLog() { return clone(duty); },
       async loadReplies(pid) { return clone(replies.filter(r => r.post_id === pid)); },
       async updateMe(patch) { Object.assign(me(), patch); },
       async createPost(row) { const p = { id: id(), author_id: ME, pinned: false, created_at: iso(Date.now()), updated_at: iso(Date.now()), ...row }; posts.unshift(p); return clone(p); },
@@ -308,6 +331,8 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_warnings' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_ranks' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_member_roles' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_cities' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_duty' }, () => { S.dutyLog = null; scheduleReload(); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'arr_notifications', filter: `user_id=eq.${S.user.id}` }, payload => {
         if (payload.new?.title) toast(`♧ ${payload.new.title}`);
         scheduleReload();
@@ -380,6 +405,7 @@
     $('#side-avatar').outerHTML = avatar(me, 'avatar" id="side-avatar');
     $('#top-avatar').textContent = initials(n); $('#profile-avatar').textContent = initials(n);
     $('#side-role').textContent = roleLabel(me);
+    renderDutyButton();
     $('#settings-email').textContent = S.user?.email || 'Vorschau';
     $('#admin-nav').classList.toggle('hidden', !adminTabs().length);
     const tb = $('#timeout-banner'), to = timedOut(me);
@@ -598,6 +624,7 @@
     if (can('warns_view')) t.push('warns');
     if (can('view_log')) t.push('log');
     if (can('broadcast')) t.push('broadcast');
+    if (can('manage_cities') || can('duty_log')) t.push('duty');
     return t;
   }
   const outranks = p => !!p && p.id !== S.me.id && rankOf(p) < rankOf(S.me);
@@ -664,6 +691,7 @@
     else if (S.adminTab === 'warns') renderAdminWarns(body);
     else if (S.adminTab === 'ranks') renderAdminRanks(body);
     else if (S.adminTab === 'roles') renderAdminRoleList(body);
+    else if (S.adminTab === 'duty') renderAdminDuty(body);
     else if (S.adminTab === 'log') { if (!S.log) body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Protokoll wird geladen …</p></div>'; loadLog(body); }
     else if (S.adminTab === 'broadcast') {
       body.innerHTML = `<form class="panel admin-panel" id="broadcast-form"><div class="panel-head"><div><p class="eyebrow">RUNDSCHREIBEN</p><h3>Nachricht an alle Mitglieder</h3></div></div><p class="muted admin-hint">Erscheint bei allen aktiven Mitgliedern unter Benachrichtigungen – auch bei denen, die allgemeine Hinweise ausgeschaltet haben.</p><label class="field">Titel<input name="title" maxlength="120" required placeholder="Zum Beispiel: Dienstplan geändert"></label><label class="field">Nachricht<textarea name="body" rows="4" maxlength="1000" placeholder="Was sollen alle wissen?"></textarea></label><button class="button primary" type="submit">An alle senden</button></form>`;
@@ -747,6 +775,83 @@
             <div class="wlist">${l.map(w => { const gone = new Date(w.created_at).getTime() < min; return `<div class="wrow ${gone ? 'gone' : ''}"><span>${esc(w.reason)}<small>${fmt(w.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })} · von ${esc(nameOf(w.by_id))}${gone ? ' · verfallen' : ''}</small></span>${can('warns_delete') && outranks(p) ? `<button type="button" class="icon-button small-icon" data-wdel="${w.id}" aria-label="Verwarnung löschen" title="Löschen">✕</button>` : ''}</div>`; }).join('')}</div></div>`;
         }).join('') : `<p class="muted empty-line">${q ? 'Nichts gefunden.' : 'Keine Verwarnungen. 🎉'}</p>`}</div>`;
     });
+  }
+
+  // ───────────── Dienst ─────────────
+  const myDuty = () => S.onDuty.find(x => x.user_id === S.me?.id);
+  function durTxt(ms) { const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60); return h ? `${h} Std. ${pad(m % 60)} Min.` : `${m} Min.`; }
+  function renderDutyButton() {
+    const b = $('#duty-btn'); if (!b) return;
+    const d = myDuty();
+    b.classList.toggle('on', !!d); b.classList.toggle('off', !d);
+    b.innerHTML = d
+      ? `<span class="duty-dot"></span><span class="duty-copy"><b>Im Dienst</b><small>${esc(d.city_name)} · seit ${fmt(d.started_at, { hour: '2-digit', minute: '2-digit' })} Uhr</small></span><span class="duty-act">Beenden</span>`
+      : `<span class="duty-dot"></span><span class="duty-copy"><b>Außer Dienst</b><small>Stadt wählen</small></span><span class="duty-act">Anmelden</span>`;
+    b.title = d ? 'Vom Dienst abmelden' : 'Im Dienst anmelden';
+  }
+  async function toggleDuty() {
+    const d = myDuty();
+    if (d) {
+      if (await guarded(() => api.dutyEnd(), `Außer Dienst – ${durTxt(Date.now() - new Date(d.started_at))} im Dienst.`)) { S.dutyLog = null; await reload(); }
+      return;
+    }
+    if (!S.cities.length) {
+      modal({ eyebrow: 'DIENST', title: 'Im Dienst anmelden', submit: null, body: `<p class="muted">Es sind noch keine Städte angelegt.${can('manage_cities') ? ' Lege sie unter Verwaltung → Dienst an.' : ' Die Leitung muss sie erst in der Verwaltung anlegen.'}</p>` });
+      return;
+    }
+    const last = (S.lastCity && S.cities.some(c => c.id === S.lastCity)) ? S.lastCity : S.cities[0].id;
+    modal({
+      eyebrow: 'DIENST', title: 'In welcher Stadt bist du im Dienst?', submit: 'Dienst beginnen',
+      body: `<div class="city-pick">${S.cities.map(c => { const n = S.onDuty.filter(x => x.city_id === c.id).length; return `<label class="city-opt"><input type="radio" name="city" value="${c.id}" ${c.id === last ? 'checked' : ''}><span><b>${esc(c.name)}</b><small>${n ? n + ' im Dienst' : 'niemand im Dienst'}</small></span></label>`; }).join('')}</div>`,
+      onSubmit: async fd => {
+        const cid = String(fd.get('city') || ''); if (!cid) { toast('Bitte eine Stadt auswählen.'); return false; }
+        S.lastCity = cid;
+        const c = S.cities.find(x => x.id === cid);
+        const ok = await guarded(() => api.dutyStart(cid), `Im Dienst in ${c?.name} ✓`);
+        if (ok) { S.dutyLog = null; await reload(); }
+        return ok;
+      }
+    });
+  }
+  function openCityEditor(cid) {
+    const c = cid ? S.cities.find(x => x.id === cid) : null;
+    modal({
+      eyebrow: 'DIENST', title: c ? 'Stadt bearbeiten' : 'Neue Stadt', submit: c ? 'Speichern' : 'Anlegen',
+      body: `<label class="field">Name<input name="name" maxlength="40" required value="${esc(c?.name || '')}" placeholder="Zum Beispiel: Saint Denis"></label>`,
+      onSubmit: async fd => {
+        const name = String(fd.get('name') || '').trim(); if (!name) { toast('Bitte einen Namen angeben.'); return false; }
+        const ok = await guarded(() => api.saveCity({ id: c?.id, name }), c ? 'Stadt gespeichert ✓' : `Stadt „${name}“ angelegt ✓`);
+        if (ok) await reload();
+        return ok;
+      }
+    });
+  }
+  function renderAdminDuty(body) {
+    const list = S.cities, last = list.length - 1;
+    const now = S.onDuty.slice().sort((a, b) => new Date(a.started_at) - new Date(b.started_at));
+    const cityPanel = can('manage_cities') ? `<div class="panel admin-panel table-panel"><div class="panel-head"><div><p class="eyebrow">DIENST</p><h3>Städte <span class="tip" tabindex="0" title="Diese Städte stehen beim Anmelden im Dienst zur Auswahl – in der Reihenfolge, die du hier mit ▲ ▼ festlegst.">?</span></h3></div><button type="button" class="button primary" data-city-new>＋ Neue Stadt</button></div>
+      <div class="table-wrap"><table class="data-table" id="city-table"><thead><tr><th class="mv-col">Reihenfolge</th><th>Stadt</th><th>Jetzt im Dienst</th><th class="right">Aktionen</th></tr></thead><tbody>${list.map((c, i) => `<tr><td class="mv-col"><span class="mv"><button type="button" class="mvb" data-ct-move="-1" data-ct-id="${c.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-ct-move="1" data-ct-id="${c.id}" aria-label="Nach unten" ${i === last ? 'disabled' : ''}>▼</button></span></td><td><b>${esc(c.name)}</b></td><td>${S.onDuty.filter(x => x.city_id === c.id).length}</td><td class="right"><div class="row-actions"><button type="button" class="icon-button small-icon" data-city-edit="${c.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-city-del="${c.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td></tr>`).join('') || '<tr><td colspan="4" class="empty-cell">Noch keine Städte – lege z. B. „Saint Denis“ oder „Valentine“ an.</td></tr>'}</tbody></table></div></div>` : '';
+    const nowPanel = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">LIVE</p><h3>Jetzt im Dienst</h3></div><span class="pill muted-pill">${now.length}</span></div>${now.length ? `<div class="duty-now">${now.map(x => { const p = profileById(x.user_id); return `<div class="arow">${avatar(p)}<div class="admin-who"><b><button type="button" class="link-name" data-member="${x.user_id}">${esc(nameOf(x.user_id))}</button></b><small>${esc(x.city_name)} · seit ${fmt(x.started_at, { hour: '2-digit', minute: '2-digit' })} Uhr (${durTxt(Date.now() - new Date(x.started_at))})</small></div><span class="duty-chip on">Im Dienst</span></div>`; }).join('')}</div>` : '<p class="muted empty-line">Gerade ist niemand im Dienst.</p>'}</div>`;
+    const logPanel = can('duty_log') ? `<div class="panel admin-panel" id="duty-log-panel"><p class="muted empty-line">Dienstprotokoll wird geladen …</p></div>` : '';
+    body.innerHTML = cityPanel + nowPanel + logPanel;
+    if (can('duty_log')) { if (S.dutyLog) renderDutyLog(); else loadDutyLog(); }
+  }
+  async function loadDutyLog() {
+    try { S.dutyLog = await api.loadDutyLog(); renderDutyLog(); }
+    catch (e) { const el = $('#duty-log-panel'); if (el) el.innerHTML = `<p class="muted">Dienstprotokoll konnte nicht geladen werden: ${esc(errMsg(e))}</p>`; }
+  }
+  function renderDutyLog() {
+    const el = $('#duty-log-panel'); if (!el || !S.dutyLog) return;
+    const fu = S['duty-user'] || '', fc = S['duty-city'] || '', fr = S['duty-range'] || '30';
+    const min = fr === 'all' ? 0 : Date.now() - Number(fr) * 864e5;
+    const rows = S.dutyLog.filter(x => (!fu || x.user_id === fu) && (!fc || x.city_name === fc) && new Date(x.started_at).getTime() >= min);
+    const total = rows.reduce((a, x) => a + ((x.ended_at ? new Date(x.ended_at) : new Date()) - new Date(x.started_at)), 0);
+    const users = [...new Set(S.dutyLog.map(x => x.user_id))].map(id => [id, nameOf(id)]).sort((a, b) => a[1].localeCompare(b[1], 'de'));
+    const cityNames = [...new Set([...S.cities.map(c => c.name), ...S.dutyLog.map(x => x.city_name)])];
+    const dt = d => `${fmt(d, { day: '2-digit', month: '2-digit', year: '2-digit' })}, ${fmt(d, { hour: '2-digit', minute: '2-digit' })}`;
+    el.innerHTML = `<div class="panel-head"><div><p class="eyebrow">PROTOKOLL</p><h3>Dienstprotokoll</h3></div><span class="pill muted-pill">${rows.length} · ${durTxt(total)}</span></div>
+      <div class="toolbar admin-toolbar wrap-tools"><select class="select-box" id="duty-user" aria-label="Mitglied"><option value="">Alle Mitglieder</option>${users.map(([id, n]) => `<option value="${id}" ${id === fu ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><select class="select-box" id="duty-city" aria-label="Stadt"><option value="">Alle Städte</option>${cityNames.map(n => `<option ${n === fc ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><select class="select-box" id="duty-range" aria-label="Zeitraum">${[['1', 'Letzte 24 Stunden'], ['7', 'Letzte 7 Tage'], ['30', 'Letzte 30 Tage'], ['all', 'Alles']].map(([v, l]) => `<option value="${v}" ${v === fr ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="table-wrap"><table class="data-table duty-table"><thead><tr><th>Mitglied</th><th>Stadt</th><th>Im Dienst</th><th>Außer Dienst</th><th>Dauer</th></tr></thead><tbody>${rows.map(x => `<tr><td data-l="Mitglied"><button type="button" class="link-name" data-member="${x.user_id}">${esc(nameOf(x.user_id))}</button></td><td data-l="Stadt">${esc(x.city_name)}</td><td data-l="Im Dienst">${dt(x.started_at)}</td><td data-l="Außer Dienst">${x.ended_at ? dt(x.ended_at) : '<span class="duty-chip on">läuft</span>'}</td><td data-l="Dauer">${durTxt((x.ended_at ? new Date(x.ended_at) : new Date()) - new Date(x.started_at))}</td></tr>`).join('') || '<tr><td colspan="5" class="empty-cell">Keine Einträge in diesem Zeitraum.</td></tr>'}</tbody></table></div>`;
   }
 
   // Protokoll
@@ -1054,6 +1159,18 @@
       const ids = list.map(r => r.id); [ids[i], ids[j]] = [ids[j], ids[i]];
       return applyRankOrder(ids, list[i].name);
     }
+    if (t.id === 'duty-btn') return toggleDuty();
+    if (d.cityNew !== undefined) return openCityEditor(null);
+    if (d.cityEdit) return openCityEditor(d.cityEdit);
+    if (d.cityDel) { if (!armed(t, '✓?')) return; const c = S.cities.find(x => x.id === d.cityDel); if (await guarded(() => api.deleteCity(d.cityDel), `Stadt „${c?.name}“ gelöscht.`)) await reload(); return; }
+    if (d.ctMove) {
+      const list = S.cities, i = list.findIndex(c => c.id === d.ctId), j = i + Number(d.ctMove);
+      if (i < 0 || j < 0 || j >= list.length) return;
+      const ids = list.map(c => c.id); [ids[i], ids[j]] = [ids[j], ids[i]];
+      $('#city-table')?.classList.add('busy');
+      if (await guarded(() => api.reorderCities(ids))) await reload(); else renderAdmin();
+      return;
+    }
     if (d.rankNew !== undefined) return openRankEditor(null);
     if (d.rankEdit) return openRankEditor(d.rankEdit);
     if (d.rankDel) { if (!armed(t, '✓?')) return; const r = rankById(d.rankDel); if (await guarded(() => api.deleteRank(d.rankDel), `Rang „${r?.name}“ gelöscht.`)) await reload(); return; }
@@ -1122,6 +1239,7 @@
     }
     if (t.id === 'mem-filter') { S.memF = t.value; return renderAdmin(); }
     if (t.id === 'w-old') { S.wOld = t.checked; return renderAdmin(); }
+    if (t.id === 'duty-user' || t.id === 'duty-city' || t.id === 'duty-range') { S[t.id] = t.value; return renderDutyLog(); }
   });
   document.addEventListener('input', e => {
     const t = e.target;
