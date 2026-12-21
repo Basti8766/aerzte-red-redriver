@@ -85,3 +85,5 @@ Die Zusatzdaten (Dienstnummer, Geburtstag und Wunschabteilung) liegen in `arr_me
 Nach Änderungen an `app.js`, `styles.css` oder `config.js` die Versionsnummer `?v=…` in `index.html` erhöhen – sonst zeigen Browser bis zu 10 Minuten die alte Version.
 
 - **Feine Rechte (v18):** Ein-/Ausstempeln, „Wer im Dienst ist“ sehen und automatische Abmeldung einstellen sind eigene Rechte; Pharmazie (Bestand, Verkäufe, Kassenbuch, Sammelliste), Ausrüstung (Pferde, Kutschen, Waffen), Adressbuch (Kontakte, Kooperationen) und Kündigungen sind einzeln steuerbar.
+- **Abmeldungen:** eigener Reiter (aktuell, geplant, vergangen; von–bis, Grund). Rechte „Abmeldungen ansehen“, „Eigene Abmeldungen erstellen & bearbeiten“, „Abmeldungen anderer bearbeiten & für andere erstellen“.
+- **Menü sortieren:** Verwaltung → Menü, Reihenfolge von „Zusammenarbeit“ per Maus (Ziehen) oder ▲▼. Recht „Menü „Zusammenarbeit“ sortieren“.

@@ -17,18 +17,18 @@
     forum_edit_own: 'Eigene Beiträge bearbeiten', forum_delete_own: 'Eigene Beiträge löschen', announce: 'Bekanntmachungen schreiben',
     events_view: 'Kalender sehen', events_create: 'Termine erstellen', events_edit_own: 'Eigene Termine bearbeiten & löschen',
     events_rsvp: 'Zu Terminen zu- und absagen', events_rsvp_view: 'Zusagen anderer sehen',
-    members_view: 'Mitgliederliste sehen', members_lastseen: '„Zuletzt online“ sehen', profile_edit: 'Eigenes Profil bearbeiten', absence_self: 'Sich selbst abmelden (Abwesenheit)',
+    members_view: 'Mitgliederliste sehen', members_lastseen: '„Zuletzt online“ sehen', profile_edit: 'Eigenes Profil bearbeiten', absence_view: 'Abmeldungen ansehen', absence_self: 'Eigene Abmeldungen erstellen & bearbeiten',
     pin: 'Beiträge anpinnen', edit_others: 'Beiträge anderer bearbeiten', moderate: 'Beiträge anderer löschen',
     events_edit: 'Termine anderer bearbeiten', events_delete: 'Termine anderer löschen', timeout: 'Timeout vergeben',
     warns_view: 'Verwarnungen sehen', warn: 'Verwarnungen geben', warns_delete: 'Verwarnungen löschen',
     approve_members: 'Mitglieder freischalten', assign_ranks: 'Ränge zuweisen', assign_roles: 'Rollen zuweisen',
     remove_members: 'Mitglieder entfernen', manage_ranks: 'Ränge bearbeiten', manage_roles: 'Rollen bearbeiten',
     users_view: 'Benutzerübersicht sehen', users_edit: 'Benutzerdaten bearbeiten', invite: 'Benutzer anlegen & einladen',
-    warn_settings: 'Verwarnungs-Regeln ändern', view_log: 'Protokoll sehen', broadcast: 'Rundschreiben senden',
+    warn_settings: 'Verwarnungs-Regeln ändern', view_log: 'Protokoll sehen', broadcast: 'Rundschreiben senden', manage_nav: 'Menü „Zusammenarbeit“ sortieren',
     duty_clock: 'Ein- und ausstempeln', duty_board: 'Sehen, wer im Dienst ist', duty_settings: 'Automatische Abmeldung einstellen', manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
     meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
     book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
-    absence_others: 'Abwesenheiten anderer setzen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
+    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
     contacts_view: 'Kontakte ansehen', contacts_edit: 'Kontakte bearbeiten', partners_view: 'Kooperationen ansehen', partners_edit: 'Kooperationen bearbeiten',
     applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_view: 'Kündigungen ansehen', resign_edit: 'Kündigungen bearbeiten',
     pstock_view: 'Bestand ansehen', pstock_edit: 'Bestand bearbeiten', psale_view: 'Verkäufe ansehen', psale_edit: 'Verkäufe eintragen & bearbeiten',
@@ -38,12 +38,13 @@
   const PGROUPS = [
     ['Forum', ['forum_read', 'forum_new', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'announce']],
     ['Kalender', ['events_view', 'events_create', 'events_edit_own', 'events_rsvp', 'events_rsvp_view']],
-    ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit', 'absence_self', 'absence_others']],
+    ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit']],
+    ['Abmeldungen', ['absence_view', 'absence_self', 'absence_others']],
     ['Dienst', ['duty_clock', 'duty_board', 'duty_settings', 'manage_cities', 'duty_log', 'duty_edit', 'duty_delete_log']],
     ['Fachbereiche', ['quals_view', 'quals_edit']],
     ['Preisliste', ['prices_view', 'prices_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
-    ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'users_delete', 'warn_settings', 'view_log', 'broadcast']],
+    ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'users_delete', 'warn_settings', 'view_log', 'broadcast', 'manage_nav']],
     ['Medikamente', ['meds_view', 'meds_edit']],
     ['Lehrbuch', ['book_view', 'book_edit']],
     ['Adressbuch', ['contacts_view', 'contacts_edit', 'partners_view', 'partners_edit']],
@@ -52,19 +53,19 @@
     ['Personal', ['applicants_view', 'applicants_edit', 'resign_view', 'resign_edit']],
     ['Übersicht', ['resp_view', 'resp_edit']]
   ];
-  const BASIC = ['forum_read', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'events_view', 'events_rsvp', 'events_rsvp_view', 'members_view', 'members_lastseen', 'profile_edit', 'absence_self', 'duty_clock', 'duty_board'];
+  const BASIC = ['forum_read', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'events_view', 'events_rsvp', 'events_rsvp_view', 'members_view', 'members_lastseen', 'profile_edit', 'absence_view', 'absence_self', 'duty_clock', 'duty_board'];
   const WRITE_P = ['forum_new', 'forum_reply', 'events_create'];
   const CATS = {
     announcements: { tag: 'BEKANNTMACHUNG', cls: 'tag-gold', label: 'Bekanntmachungen' },
     general: { tag: 'ALLGEMEINES', cls: 'tag-green', label: 'Allgemeines' },
     questions: { tag: 'FRAGE', cls: 'tag-blue', label: 'Fragen & Hilfe' }
   };
-  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', contacts: 'Adressbuch', quals: 'Fachbereiche', prices: 'Preisliste', pharma: 'Pharmazie', equip: 'Ausrüstung', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
+  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', contacts: 'Adressbuch', quals: 'Fachbereiche', absences: 'Abmeldungen', prices: 'Preisliste', pharma: 'Pharmazie', equip: 'Ausrüstung', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
   const RSVP = { yes: 'Zusage', maybe: 'Vielleicht', no: 'Absage' };
 
   // ───────────── Zustand ─────────────
   const S = {
-    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {}, cities: [], onDuty: [], dutyLog: null, meds: [], bookCh: [], bookEn: [], resp: [], respReady: false, records: [], recQ: {}, sub: {},
+    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {}, cities: [], onDuty: [], dutyLog: null, meds: [], bookCh: [], bookEn: [], resp: [], respReady: false, records: [], recQ: {}, sub: {}, absences: [],
     online: new Set(), page: 'overview', arg: null, forumCat: 'all', calDate: firstOfMonth(new Date()), calView: 'month', adminTab: null,
     lastVisit: 0, entered: false
   };
@@ -156,7 +157,7 @@
     async join(name) { return run(db.rpc('arr_join', { p_name: name || null })); },
     async loadAll() {
       const uid = S.user.id;
-      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty, meds, bookCh, bookEn, resp, records] = await Promise.all([
+      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty, meds, bookCh, bookEn, resp, records, absences] = await Promise.all([
         run(db.from('arr_roles').select('id,name,color,perms,rank,is_default,created_at').order('rank', { ascending: false })),
         run(db.from('arr_profiles').select('id,display_name,username,tg,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at,absent_until,absent_reason,qual_vet,qual_aus,qual_pha,oath')),
         run(db.from('arr_posts').select('*').order('created_at', { ascending: false }).limit(500)),
@@ -175,11 +176,12 @@
         run(db.from('arr_book_chapters').select('*').order('sort')).catch(() => []),
         run(db.from('arr_book_entries').select('*').order('sort')).catch(() => []),
         run(db.from('arr_responsibilities').select('*').order('sort')).catch(() => null),
-        run(db.from('arr_records').select('id,kind,data,sort,created_at').order('sort')).catch(() => [])
+        run(db.from('arr_records').select('id,kind,data,sort,created_at').order('sort')).catch(() => []),
+        run(db.from('arr_absences').select('*').order('date_from')).catch(() => [])
       ]);
       const replyCounts = {}; replies.forEach(r => { replyCounts[r.post_id] = (replyCounts[r.post_id] || 0) + 1; });
       const dns = {}; (dnRows || []).forEach(x => { dns[x.user_id] = x.service_number; });
-      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns, cities, onDuty, meds, bookCh, bookEn, resp: resp || [], respReady: resp !== null, records };
+      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns, cities, onDuty, meds, bookCh, bookEn, resp: resp || [], respReady: resp !== null, records, absences };
     },
     async loadReplies(postId) { return run(db.from('arr_replies').select('*').eq('post_id', postId).order('created_at')); },
     async updateMe(patch) { return run(db.from('arr_profiles').update(patch).eq('id', S.user.id)); },
@@ -219,6 +221,7 @@
     async dutyDelete(id) { return run(db.rpc('arr_duty_delete', { p_id: id })); },
     async dutyClear(from, user, city) { return run(db.rpc('arr_duty_clear', { p_from: from || null, p_user: user || null, p_city: city || null })); },
     async dutyPing() { return run(db.rpc('arr_duty_ping')); },
+    async saveNavOrder(order) { return run(db.rpc('arr_save_nav_order', { p_order: order })); },
     async saveDutySettings(on, min) { return run(db.rpc('arr_save_duty_settings', { p_on: on, p_minutes: min })); },
     async saveMed(m) { const { id, ...p } = m; return run(db.rpc('arr_save_med', { p_id: id || null, p })); },
     async saveBookChapter(c) { return run(db.rpc('arr_save_book_chapter', { p_id: c.id || null, p_name: c.name, p_intro: c.intro || null })); },
@@ -229,6 +232,8 @@
     async reorderBookEntries(cid, ids) { return run(db.rpc('arr_reorder_book_entries', { p_chapter: cid, p_ids: ids })); },
     async saveResp(r) { const { id, ...p } = r; return run(db.rpc('arr_save_resp', { p_id: id || null, p })); },
     async deleteResp(id) { return run(db.rpc('arr_delete_resp', { p_id: id })); },
+    async saveAbsence(id, uid, from, until, reason) { return run(db.rpc('arr_save_absence', { p_id: id || null, p_user: uid, p_from: from, p_until: until, p_reason: reason || null })); },
+    async deleteAbsence(id) { return run(db.rpc('arr_delete_absence', { p_id: id })); },
     async saveRecord(kind, id, data) { return run(db.rpc('arr_save_record', { p_kind: kind, p_id: id || null, p_data: data })); },
     async deleteRecord(id) { return run(db.rpc('arr_delete_record', { p_id: id })); },
     async reorderRecords(kind, ids) { return run(db.rpc('arr_reorder_records', { p_kind: kind, p_ids: ids })); },
@@ -333,6 +338,7 @@
       { id: 'r2', grp: 'Fachbereiche', title: 'Pharmazie', people: 'Rosie Bolt\nJax Carter', sort: 2 },
       { id: 'r3', grp: 'Praxisleitung', title: 'Saint Denis', people: 'Percival Harrington – Oberarzt', sort: 3 }
     ];
+    const absences = [{ id: 'ab1', user_id: 'u2', date_from: iso(now - D).slice(0, 10), date_until: iso(now + 5 * D).slice(0, 10), reason: 'Urlaub', created_at: iso(now) }, { id: 'ab2', user_id: 'u4', date_from: iso(now + 10 * D).slice(0, 10), date_until: iso(now + 14 * D).slice(0, 10), reason: 'Familie', created_at: iso(now) }];
     const records = [
       ['contact', { group: 'Army of the United States', sub: 'Fort Wallace', rank: 'Colonel', name: 'Josie Roberts', tg: '13038', prio: true }],
       ['contact', { group: 'Army of the United States', sub: 'Ärzteschutz', rank: 'Corporal', name: 'Jack Blackwood', tg: '29798' }],
@@ -361,7 +367,7 @@
     ];
     return {
       async join() { return clone(me()); },
-      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at), meds: [...meds].sort((a, b) => a.sort - b.sort), bookCh, bookEn, resp, respReady: true, records }); },
+      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at), meds: [...meds].sort((a, b) => a.sort - b.sort), bookCh, bookEn, resp, respReady: true, records, absences }); },
       async saveBookChapter(c) { if (c.id) { Object.assign(bookCh.find(x => x.id === c.id), { name: c.name, intro: c.intro || null }); return c.id; } const n = { id: id(), name: c.name, intro: c.intro || null, sort: Math.max(0, ...bookCh.map(x => x.sort)) + 1 }; bookCh.push(n); return n.id; },
       async deleteBookChapter(cid) { bookCh.splice(bookCh.findIndex(x => x.id === cid), 1); for (let i = bookEn.length - 1; i >= 0; i--) if (bookEn[i].chapter_id === cid) bookEn.splice(i, 1); },
       async reorderBookChapters(ids) { ids.forEach((x, i) => { bookCh.find(c => c.id === x).sort = i + 1; }); },
@@ -370,6 +376,8 @@
       async reorderBookEntries(cid, ids) { ids.forEach((x, i) => { bookEn.find(e => e.id === x).sort = i + 1; }); },
       async saveResp(r) { if (r.id) Object.assign(resp.find(x => x.id === r.id), r); else resp.push({ ...r, id: id(), sort: Math.max(0, ...resp.map(x => x.sort)) + 1 }); return true; },
       async deleteResp(rid) { resp.splice(resp.findIndex(x => x.id === rid), 1); },
+      async saveAbsence(aid, uid, from, until, reason) { if (until < from) throw new Error('„Bis“ darf nicht vor „Von“ liegen.'); if (aid) { Object.assign(absences.find(a => a.id === aid), { user_id: uid, date_from: from, date_until: until, reason: reason || null }); return aid; } const a = { id: id(), user_id: uid, date_from: from, date_until: until, reason: reason || null, created_at: iso(Date.now()) }; absences.push(a); return a.id; },
+      async deleteAbsence(aid) { absences.splice(absences.findIndex(a => a.id === aid), 1); },
       async saveRecord(kind, rid, data) { if (rid) { records.find(x => x.id === rid).data = data; return rid; } const r = { id: id(), kind, data, sort: Math.max(0, ...records.filter(x => x.kind === kind).map(x => x.sort)) + 1, created_at: iso(Date.now()) }; records.push(r); return r.id; },
       async deleteRecord(rid) { records.splice(records.findIndex(x => x.id === rid), 1); },
       async reorderRecords(kind, ids) { ids.forEach((x, i) => { records.find(r => r.id === x).sort = i + 1; }); },
@@ -385,6 +393,7 @@
       async dutyDelete(did) { duty.splice(duty.findIndex(d => d.id === did), 1); },
       async dutyClear(from, user, city) { const keep = duty.filter(d => !d.ended_at || (from && d.started_at < from) || (user && d.user_id !== user) || (city && d.city_name !== city)); const n = duty.length - keep.length; duty.splice(0, duty.length, ...keep); return n; },
       async dutyPing() { return duty.some(x => x.user_id === ME && !x.ended_at); },
+      async saveNavOrder(order) { settings.nav_order = order; },
       async saveDutySettings(on, min) { Object.assign(settings, { duty_auto_off: on, duty_timeout_min: min }); },
       async dutyEnd() { duty.forEach(x => { if (x.user_id === ME && !x.ended_at) x.ended_at = iso(Date.now()); }); },
       async saveCity(c) { const v = c.name.trim(); if (cities.some(x => x.name.toLowerCase() === v.toLowerCase() && x.id !== c.id)) throw new Error('Diese Stadt gibt es schon.'); if (c.id) { cities.find(x => x.id === c.id).name = v; duty.forEach(x => { if (x.city_id === c.id && !x.ended_at) x.city_name = v; }); } else cities.push({ id: id(), name: v, sort: Math.max(0, ...cities.map(x => x.sort)) + 1 }); },
@@ -460,6 +469,7 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_book_entries' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_responsibilities' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_records' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_absences' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_profiles' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_settings' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_duty' }, () => { S.dutyLog = null; scheduleReload(); })
@@ -500,7 +510,7 @@
   async function show(page, arg) {
     if (!S.entered) return;
     if (page === 'admin' && !adminTabs().length) page = 'overview';
-    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view|partners_view', quals: 'quals_view', prices: 'prices_view', pharma: 'pstock_view|psale_view|pcash_view|pcollect_view', equip: 'horses_view|carriages_view|weapons_view' };
+    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view|partners_view', quals: 'quals_view', absences: 'absence_view|absence_self|absence_others', prices: 'prices_view', pharma: 'pstock_view|psale_view|pcash_view|pcollect_view', equip: 'horses_view|carriages_view|weapons_view' };
     if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
     if (S.page !== page) clearSearches(S.page);
@@ -525,7 +535,7 @@
   function clearSearches(prev) {
     const ms = $('#member-search'); if (ms) ms.value = '';
     const au = $('#admin-user-search'); if (au) au.value = '';
-    S.medQ = ''; S.bookQ = ''; S.qualQ = ''; S.recQ = {}; S.wQ = ''; S.logQ = '';
+    S.medQ = ''; S.bookQ = ''; S.qualQ = ''; S.absQ = ''; S.recQ = {}; S.wQ = ''; S.logQ = '';
     if (prev === 'admin') S.memQ = '';
   }
   function closeSidebar() { $('#sidebar').classList.remove('open'); $('#sidebar-backdrop').classList.remove('show'); }
@@ -533,11 +543,12 @@
   // ───────────── Rendering ─────────────
   function renderAll() { renderIdentity(); renderBadges(); renderPresence(); renderPage(S.page); }
   function renderPage(page) {
-    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, contacts: renderContacts, quals: renderQuals, prices: renderPrices, pharma: renderPharma, equip: renderEquip, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
+    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, contacts: renderContacts, quals: renderQuals, absences: renderAbsences, prices: renderPrices, pharma: renderPharma, equip: renderEquip, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
     $$('.needs-post').forEach(el => el.classList.toggle('hidden', !can('forum_new')));
     $$('.needs-reply').forEach(el => el.classList.toggle('hidden', !can('forum_reply')));
     $$('.needs-calendar').forEach(el => el.classList.toggle('hidden', !can('events_create')));
     $$('[data-need]').forEach(el => el.classList.toggle('hidden', !can(el.dataset.need)));
+    applyNavOrder();
   }
 
   function renderIdentity() {
@@ -646,7 +657,7 @@
     modal({
       eyebrow: 'MITGLIED', title: p.display_name, submit: manage ? 'Verwalten' : null,
       body: `<div class="member-sheet">${avatar(p, 'profile-avatar')}<div>${roleTag(p)}${rolesChips(p)}<p class="muted">${on ? '● Gerade online' : (can('members_lastseen') && p.last_seen_at ? 'Zuletzt gesehen ' + rel(p.last_seen_at) : 'Offline')}</p></div></div>
-        <dl class="detail-list"><dt>Fachbereiche</dt><dd class="q-line">${qualBadges(p) ? QUALS.filter(([k]) => p[k]).map(([k, s, l]) => `<span class="q-badge q-${k}">${s}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine</span>'}</dd><dt>Abmeldung</dt><dd>${isAbsent(p) ? `<span class="absent-tag">Abgemeldet bis ${fmtDay(p.absent_until)}</span>${p.absent_reason ? `<br><small class="muted">Grund: ${esc(p.absent_reason)}</small>` : ''}` : '<span class="muted">Nicht abgemeldet</span>'}</dd>${p.tg ? `<dt>TG-Nummer</dt><dd><b>${esc(p.tg)}</b></dd>` : ''}${p.discord_name ? `<dt>Discord</dt><dd>${esc(p.discord_name)}</dd>` : ''}<dt>Dabei seit</dt><dd>${fmt(p.created_at, { day: '2-digit', month: 'long', year: 'numeric' })}</dd></dl>
+        <dl class="detail-list"><dt>Fachbereiche</dt><dd class="q-line">${qualBadges(p) ? QUALS.filter(([k]) => p[k]).map(([k, s, l]) => `<span class="q-badge q-${k}">${s}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine</span>'}</dd><dt>Abmeldung</dt><dd>${(() => { const a = curAbs(p.id), n = nextAbs(p.id); return a ? `<span class="absent-tag">Abgemeldet bis ${fmtDay(a.date_until)}</span>${a.reason ? `<br><small class="muted">Grund: ${esc(a.reason)}</small>` : ''}` : n ? `<span class="muted">Geplant: ${fmtDay(n.date_from)} – ${fmtDay(n.date_until)}${n.reason ? ' · ' + esc(n.reason) : ''}</span>` : '<span class="muted">Nicht abgemeldet</span>'; })()}</dd>${p.tg ? `<dt>TG-Nummer</dt><dd><b>${esc(p.tg)}</b></dd>` : ''}${p.discord_name ? `<dt>Discord</dt><dd>${esc(p.discord_name)}</dd>` : ''}<dt>Dabei seit</dt><dd>${fmt(p.created_at, { day: '2-digit', month: 'long', year: 'numeric' })}</dd></dl>
         ${p.bio ? `<p class="sheet-bio">${esc(p.bio)}</p>` : ''}${toInfo(p)}
         ${can('warns_view') && activeWarns(p.id).length ? `<div class="wlist"><small class="muted">Verwarnungen (${activeWarns(p.id).length}${warnLimit() ? ' von ' + warnLimit() + ' bis Timeout' : ''})</small>${activeWarns(p.id).map(w => `<div class="wrow"><span>⚠️ ${esc(w.reason)}<small>${fmt(w.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })} · von ${esc(nameOf(w.by_id))}</small></span></div>`).join('')}</div>` : ''}
         ${modButtons(p) ? `<div class="item-actions modal-extra">${modButtons(p)}</div>` : ''}`,
@@ -744,8 +755,6 @@
     $('#profile-discord').value = me.discord_name || '';
     $('#profile-tg').value = me.tg || '';
     $('#profile-bio').value = me.bio || '';
-    $$('.absence-field').forEach(x => x.classList.toggle('hidden', !can('absence_self')));
-    $('#profile-absent').value = me.absent_until || ''; $('#profile-absent').min = todayStr(); $('#profile-absent-reason').value = me.absent_reason || '';
     $('#profile-quals').innerHTML = qualBadges(me) ? QUALS.filter(([k]) => me[k]).map(([k, s, l]) => `<span class="q-badge q-${k}">${s}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine – Fachbereiche und Eid trägt die Leitung im Reiter „Fachbereiche“ ein.</span>';
     $('#member-since').textContent = fmt(me.created_at, { day: '2-digit', month: 'long', year: 'numeric' });
     $('#profile-role').innerHTML = (me.is_owner ? `👑 Owner · ${esc(roleLabel(me))}` : esc(roleLabel(me))) + rolesChips(me);
@@ -776,6 +785,7 @@
     if (can('manage_cities') || can('duty_log') || can('duty_settings')) t.push('duty');
     if (can('applicants_view')) t.push('applicants');
     if (can('resign_view')) t.push('resign');
+    if (can('manage_nav')) t.push('nav');
     return t;
   }
   const outranks = p => !!p && p.id !== S.me.id && rankOf(p) < rankOf(S.me);
@@ -845,6 +855,7 @@
     else if (S.adminTab === 'duty') renderAdminDuty(body);
     else if (S.adminTab === 'applicants') renderAdminRecords(body, 'applicant');
     else if (S.adminTab === 'resign') renderAdminRecords(body, 'resignation');
+    else if (S.adminTab === 'nav') renderAdminNav(body);
     else if (S.adminTab === 'log') { if (!S.log) body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Protokoll wird geladen …</p></div>'; loadLog(body); }
     else if (S.adminTab === 'broadcast') {
       body.innerHTML = `<form class="panel admin-panel" id="broadcast-form"><div class="panel-head"><div><p class="eyebrow">RUNDSCHREIBEN</p><h3>Nachricht an alle Mitglieder</h3></div></div><p class="muted admin-hint">Erscheint bei allen aktiven Mitgliedern unter Benachrichtigungen – auch bei denen, die allgemeine Hinweise ausgeschaltet haben.</p><label class="field">Titel<input name="title" maxlength="120" required placeholder="Zum Beispiel: Dienstplan geändert"></label><label class="field">Nachricht<textarea name="body" rows="4" maxlength="1000" placeholder="Was sollen alle wissen?"></textarea></label><button class="button primary" type="submit">An alle senden</button></form>`;
@@ -1457,7 +1468,7 @@
 
   function openAdminUserEditor(uid = null, preset = null) {
     const p = uid ? S.adminMembers.find(x => x.id === uid) : null;
-    const pp = uid ? profileById(uid) : null, canA = !!pp && pp.status === 'active' && can('absence_others') && (outranks(pp) || S.me.is_owner);
+    const pp = uid ? profileById(uid) : null;
     const pending = p && p.status !== 'active';
     const invitedU = p?.status === 'invited';
     const okRanks = assignableRanks(!uid || pending), def = defaultRank();
@@ -1476,8 +1487,7 @@
         <label class="field">Wunschabteilung<input name="requested_department" maxlength="80" value="${esc(p?.requested_department || '')}" placeholder="Optional"></label>
         ${invitedU ? '<p class="muted admin-hint">Rang und Rollen kannst du ändern, sobald der Benutzer seinen Zugang über den Einladungslink aktiviert hat.</p>' : `<label class="field">Rang<select class="select-box" name="rank_id" ${okRanks.length ? '' : 'disabled'}>${uid && pending ? '<option value="">Nicht freigeschaltet</option>' : ''}${rankOpts}</select></label>`}
         ${!invitedU && roleList.length && (canRoles || !uid) ? `<p class="eyebrow">ROLLEN</p><div class="perm-checks">${roleList.map(r => { const ok = canRoles && roleGrantable(r); return `<label class="check-row ${ok ? '' : 'disabled'}"><input type="checkbox" name="role" value="${r.id}" ${have.has(r.id) ? 'checked' : ''} ${ok ? '' : 'disabled'}>${roleChip(r)}</label>`; }).join('')}</div>` : ''}
-        ${pp ? `<p class="eyebrow">FACHBEREICHE &amp; EID</p><p class="q-line">${qualBadges(pp) ? QUALS.filter(([k]) => pp[k]).map(([k, sh, l]) => `<span class="q-badge q-${k}">${sh}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine</span>'}</p><p class="muted admin-hint">Vergeben wird das im Reiter „Fachbereiche“.</p>` : ''}
-        ${canA ? `<p class="eyebrow">ABWESENHEIT</p><div class="form-grid"><label class="field">Abgemeldet bis<input type="date" name="absent_until" value="${esc(pp.absent_until || '')}"></label><label class="field">Grund<input name="absent_reason" maxlength="200" value="${esc(pp.absent_reason || '')}" placeholder="z. B. Urlaub"></label></div>` : ''}`,
+        ${pp ? `<p class="eyebrow">FACHBEREICHE &amp; EID</p><p class="q-line">${qualBadges(pp) ? QUALS.filter(([k]) => pp[k]).map(([k, sh, l]) => `<span class="q-badge q-${k}">${sh}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine</span>'}</p><p class="muted admin-hint">Vergeben wird das im Reiter „Fachbereiche“.</p>` : ''}`,
       onSubmit: async fd => {
         const row = { display_name: String(fd.get('display_name')).trim(), username: String(fd.get('username') || '').trim().toLowerCase(), email: String(fd.get('email') || '').trim(), service_number: String(fd.get('service_number') || '').trim() || null, birthday: String(fd.get('birthday') || '') || null, requested_department: String(fd.get('requested_department') || '').trim() || null };
         const rankId = String(fd.get('rank_id') ?? curRank) || null;
@@ -1493,7 +1503,6 @@
           if (!invitedU && p.status !== 'blocked' && rankId !== curRank && fd.get('rank_id') !== null) {
             if (!await guarded(() => rankId ? api.setMember(uid, 'active', rankId) : api.setMember(uid, 'pending', null), rankId ? 'Rang aktualisiert ✓' : 'Freischaltung entzogen.')) return false;
           }
-          if (canA) { const au = String(fd.get('absent_until') || '') || null, ar = au ? (String(fd.get('absent_reason') || '').trim() || null) : null; if (((pp.absent_until || null) !== au || (pp.absent_reason || null) !== ar) && !await guarded(() => api.setAbsence(uid, au, ar), au ? 'Abwesenheit eingetragen ✓' : 'Abwesenheit entfernt ✓')) return false; }
           const before = [...have].sort().join(), after = [...roleIds].sort().join();
           if (!invitedU && canRoles && before !== after && (rankId || p.status === 'active')) {
             if (!await guarded(() => api.setMemberRoles(uid, roleIds), 'Rollen aktualisiert ✓')) return false;
@@ -1551,6 +1560,88 @@
     if (!res) return;
     showLinkModal(p.display_name, res);
     loadAdminUsers();
+  }
+
+  // ───────────── Menü „Zusammenarbeit“ sortieren ─────────────
+  const collabLinks = () => { const cap = [...document.querySelectorAll('.navigation .nav-caption')]; const a = cap.find(c => /ZUSAMMENARBEIT/.test(c.textContent)), b = cap[cap.indexOf(a) + 1]; const out = []; let n = a?.nextElementSibling; while (n && n !== b) { if (n.matches('.nav-link[data-page]')) out.push(n); n = n.nextElementSibling; } return { links: out, end: b }; };
+  let NAV_DEFAULT = null;
+  const navOrder = () => { const def = NAV_DEFAULT || [], saved = (S.settings?.nav_order || []).filter(k => def.includes(k)); return [...saved, ...def.filter(k => !saved.includes(k))]; };
+  function applyNavOrder() {
+    const { links, end } = collabLinks(); if (!links.length || !end) return;
+    if (!NAV_DEFAULT) NAV_DEFAULT = links.map(l => l.dataset.page);
+    const by = Object.fromEntries(links.map(l => [l.dataset.page, l]));
+    navOrder().forEach(k => by[k] && end.parentNode.insertBefore(by[k], end));
+  }
+  const navLabel = k => { const l = document.querySelector(`.navigation .nav-link[data-page="${k}"]`); if (!l) return { icon: '', name: k }; const c = l.cloneNode(true); c.querySelectorAll('.nav-count').forEach(x => x.remove()); const icon = c.querySelector('.nav-icon')?.textContent || ''; c.querySelector('.nav-icon')?.remove(); return { icon, name: c.textContent.trim() }; };
+  function renderAdminNav(body) {
+    const order = navOrder(), last = order.length - 1;
+    body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">MENÜ</p><h3>Reihenfolge „Zusammenarbeit“</h3></div><button type="button" class="button ghost sm-btn" data-nav-reset>Standard wiederherstellen</button></div>
+      <p class="muted admin-hint">Mit der Maus am Griff ⠿ ziehen und loslassen – oder mit ▲ ▼ verschieben. Die Reihenfolge gilt sofort für alle. Wer einen Bereich nicht sehen darf, bekommt ihn trotzdem nicht angezeigt.</p>
+      <ol class="nav-sort" id="nav-sort">${order.map((k, i) => { const { icon, name } = navLabel(k); return `<li class="nav-sort-item" draggable="true" data-nav-key="${k}"><span class="drag-grip" title="Ziehen zum Sortieren">⠿</span><span class="nav-sort-pos">${i + 1}</span><span class="nav-icon">${esc(icon)}</span><b>${esc(name)}</b><span class="mv"><button type="button" class="mvb" data-nav-move="-1" data-nav-k="${k}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-nav-move="1" data-nav-k="${k}" aria-label="Nach unten" ${i === last ? 'disabled' : ''}>▼</button></span></li>`; }).join('')}</ol></div>`;
+    const ol = $('#nav-sort'); let drag = null;
+    ol.addEventListener('dragstart', e => { drag = e.target.closest('.nav-sort-item'); if (!drag) return; drag.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', drag.dataset.navKey); } catch {} });
+    ol.addEventListener('dragover', e => { if (!drag) return; e.preventDefault(); const over = e.target.closest('.nav-sort-item'); if (!over || over === drag) return; const r = over.getBoundingClientRect(); ol.insertBefore(drag, e.clientY > r.top + r.height / 2 ? over.nextSibling : over); });
+    ol.addEventListener('drop', e => e.preventDefault());
+    ol.addEventListener('dragend', () => { if (!drag) return; drag.classList.remove('dragging'); drag = null; saveNavOrder([...ol.querySelectorAll('.nav-sort-item')].map(x => x.dataset.navKey)); });
+  }
+  async function saveNavOrder(order) {
+    const before = S.settings.nav_order;
+    if (JSON.stringify(order) === JSON.stringify(navOrder())) return renderAdmin();
+    S.settings.nav_order = order; applyNavOrder(); renderAdmin();
+    if (!await guarded(() => api.saveNavOrder(order), 'Reihenfolge gespeichert ✓')) { S.settings.nav_order = before; applyNavOrder(); renderAdmin(); }
+  }
+
+  // ───────────── Abmeldungen ─────────────
+  const canAbsFor = uid => { const p = profileById(uid); if (!p) return false; if (uid === S.me.id) return can('absence_self') || can('absence_others'); return can('absence_others') && (S.me.is_owner || outranks(p)); };
+  function renderAbsences() {
+    const el = $('#absences-body'); if (!el) return;
+    const t = todayStr(), q = (S.absQ || '').trim().toLowerCase(), showPast = !!S.absPast;
+    const list = S.absences.filter(a => profileById(a.user_id)).filter(a => !q || [nameOf(a.user_id), a.reason, tgOf(a.user_id)].join(' ').toLowerCase().includes(q));
+    const cur = list.filter(a => a.date_from <= t && a.date_until >= t).sort((a, b) => a.date_until.localeCompare(b.date_until));
+    const plan = list.filter(a => a.date_from > t).sort((a, b) => a.date_from.localeCompare(b.date_from));
+    const past = list.filter(a => a.date_until < t).sort((a, b) => b.date_until.localeCompare(a.date_until));
+    const canNew = can('absence_self') || can('absence_others');
+    const days = a => Math.round((new Date(a.date_until) - new Date(a.date_from)) / 864e5) + 1;
+    const table = (rows, kind) => rows.length ? `<div class="table-wrap"><table class="data-table rec-table abs-table"><thead><tr><th>Mitglied</th><th>Von</th><th>Bis</th><th>Dauer</th><th>Grund</th><th class="right"></th></tr></thead><tbody>${rows.map(a => { const p = profileById(a.user_id), ed = canAbsFor(a.user_id); return `<tr class="${a.user_id === S.me.id ? 'row-me' : ''}"><td data-l=""><button type="button" class="member-name" data-member="${p.id}">${avatar(p)}<span><b>${esc(p.display_name)}</b>${p.tg ? ` <span class="tg-tag">TG ${esc(p.tg)}</span>` : ''}</span></button></td><td data-l="Von" class="nowrap">${fmtDay(a.date_from)}</td><td data-l="Bis" class="nowrap">${fmtDay(a.date_until)}${kind === 'cur' ? `<br><small class="muted">${a.date_until === t ? 'endet heute' : 'noch ' + (Math.round((new Date(a.date_until) - new Date(t)) / 864e5)) + ' Tag(e)'}</small>` : kind === 'plan' ? `<br><small class="muted">in ${Math.round((new Date(a.date_from) - new Date(t)) / 864e5)} Tag(en)</small>` : ''}</td><td data-l="Dauer" class="nowrap">${days(a)} Tag${days(a) === 1 ? '' : 'e'}</td><td data-l="Grund">${a.reason ? esc(a.reason) : '<span class="muted">–</span>'}</td><td class="right" data-l="">${ed ? `<div class="row-actions">${kind === 'cur' ? `<button type="button" class="button ghost sm-btn" data-abs-end="${a.id}" title="Abmeldung heute beenden">Zurück</button>` : ''}<button type="button" class="icon-button small-icon" data-abs-edit="${a.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-abs-del="${a.id}" title="Löschen" aria-label="Löschen">🗑</button></div>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : `<p class="muted empty-line">${kind === 'cur' ? 'Gerade ist niemand abgemeldet.' : kind === 'plan' ? 'Keine geplanten Abmeldungen.' : 'Keine vergangenen Abmeldungen.'}</p>`;
+    el.innerHTML = `<div class="toolbar wrap-tools rec-tools"><label class="search-box wide-search"><span>⌕</span><input id="abs-search" value="${esc(S.absQ || '')}" placeholder="Name, TG oder Grund suchen …"></label><label class="check-row inline-check"><input type="checkbox" id="abs-past" ${showPast ? 'checked' : ''}>Vergangene zeigen</label>${canNew ? '<button type="button" class="button primary" data-abs-new>＋ Abmeldung eintragen</button>' : ''}</div>
+      <div class="panel table-panel med-group"><div class="med-group-head"><h3>Aktuell abgemeldet</h3><span class="pill muted-pill">${cur.length}</span></div>${table(cur, 'cur')}</div>
+      <div class="panel table-panel med-group"><div class="med-group-head"><h3>Geplant</h3><span class="pill muted-pill">${plan.length}</span></div>${table(plan, 'plan')}</div>
+      ${showPast ? `<div class="panel table-panel med-group"><div class="med-group-head"><h3>Vergangen</h3><span class="pill muted-pill">${past.length}</span></div>${table(past, 'past')}</div>` : ''}
+      <p class="muted admin-hint">${can('absence_others') ? 'Du kannst Abmeldungen für dich und für Mitglieder unter deinem Rang eintragen und bearbeiten.' : can('absence_self') ? 'Du kannst deine eigenen Abmeldungen eintragen und bearbeiten.' : 'Abmeldungen eintragen dürfen nur berechtigte Mitglieder.'}${can('absence_view') ? '' : ' Du siehst nur deine eigenen Abmeldungen.'}</p>`;
+  }
+  function openAbsenceEditor(aid = null) {
+    const a = aid ? S.absences.find(x => x.id === aid) : null, t = todayStr();
+    const others = can('absence_others');
+    const users = S.profiles.filter(p => ['active', 'invited'].includes(p.status) && canAbsFor(p.id)).sort((x, y) => x.display_name.localeCompare(y.display_name, 'de'));
+    const uid = a?.user_id || S.me.id;
+    const max = (() => { const d = new Date(); d.setDate(d.getDate() + 365); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; })();
+    modal({
+      eyebrow: 'ABMELDUNG', title: a ? 'Abmeldung bearbeiten' : 'Abmeldung eintragen', submit: a ? 'Speichern' : 'Eintragen',
+      body: `<div class="form-grid">${others ? `<label class="field full-field">Mitglied<select class="select-box" name="user">${users.map(p => `<option value="${p.id}" ${p.id === uid ? 'selected' : ''}>${esc(p.display_name)}${p.id === S.me.id ? ' (ich)' : ''}</option>`).join('')}</select></label>` : `<input type="hidden" name="user" value="${S.me.id}">`}
+        <label class="field">Von<input type="date" name="from" required max="${max}" value="${esc(a?.date_from || t)}"></label>
+        <label class="field">Bis<input type="date" name="until" required max="${max}" value="${esc(a?.date_until || '')}"></label>
+        <label class="field full-field">Grund (optional)<input name="reason" maxlength="200" value="${esc(a?.reason || '')}" placeholder="z. B. Urlaub, Krank, Familie"></label></div>`,
+      onSubmit: async fd => {
+        const u = String(fd.get('user') || S.me.id), f = String(fd.get('from') || ''), un = String(fd.get('until') || ''), r = String(fd.get('reason') || '').trim();
+        if (!f || !un) { toast('Bitte „Von“ und „Bis“ angeben.'); return false; }
+        if (un < f) { toast('„Bis“ darf nicht vor „Von“ liegen.'); return false; }
+        const ok = await guarded(() => api.saveAbsence(a?.id || null, u, f, un, r), a ? 'Abmeldung gespeichert ✓' : 'Abmeldung eingetragen ✓');
+        if (ok) await reload(); return !!ok;
+      }
+    });
+  }
+  async function endAbsence(aid) {
+    const a = S.absences.find(x => x.id === aid); if (!a) return;
+    const t = todayStr(), y = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; })();
+    const until = a.date_from > y ? null : y;
+    const ok = until ? await guarded(() => api.saveAbsence(a.id, a.user_id, a.date_from, until, a.reason), `${nameOf(a.user_id)} ist wieder da ✓`) : await guarded(() => api.deleteAbsence(a.id), `${nameOf(a.user_id)} ist wieder da ✓`);
+    if (ok) await reload();
+  }
+  function askDeleteAbsence(aid) {
+    const a = S.absences.find(x => x.id === aid); if (!a) return;
+    confirmBox('Abmeldung löschen?', `Die Abmeldung von ${nameOf(a.user_id)} (${fmtDay(a.date_from)} – ${fmtDay(a.date_until)}) wird gelöscht.`, 'Löschen', async () => {
+      const ok = await guarded(() => api.deleteAbsence(aid), 'Gelöscht.'); if (ok) await reload(); return ok;
+    });
   }
 
   // ───────────── Datensätze: Adressbuch, Pharmazie, Ausrüstung, Bewerbungen, Kündigungen ─────────────
@@ -1779,11 +1870,13 @@
 
   // Abwesenheit & Fachbereiche
   const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-  const isAbsent = p => !!p?.absent_until && p.absent_until >= todayStr();
+  const curAbs = uid => { const t = todayStr(); return S.absences.filter(a => a.user_id === uid && a.date_from <= t && a.date_until >= t).sort((a, b) => b.date_until.localeCompare(a.date_until))[0] || null; };
+  const nextAbs = uid => { const t = todayStr(); return S.absences.filter(a => a.user_id === uid && a.date_from > t).sort((a, b) => a.date_from.localeCompare(b.date_from))[0] || null; };
+  const isAbsent = p => !!curAbs(p?.id);
   const fmtDay = s => fmt(s + 'T12:00:00', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const QUALS = [['qual_vet', 'Vet.', 'Veterinär'], ['qual_aus', 'Aus.', 'Ausbilder'], ['qual_pha', 'Pha.', 'Pharmazie'], ['oath', 'Eid', 'Eid abgelegt']];
   const qualBadges = p => QUALS.filter(([k]) => p?.[k]).map(([k, s, l]) => `<span class="q-badge q-${k}" title="${l}">${s}</span>`).join('');
-  const absentHint = p => isAbsent(p) ? `<span class="absent-tag" title="${esc(p.absent_reason || 'Abgemeldet')}">Abgemeldet bis ${fmtDay(p.absent_until)}${p.absent_reason ? ' · ' + esc(p.absent_reason) : ''}</span>` : '';
+  const absentHint = p => { const a = curAbs(p?.id); return a ? `<span class="absent-tag" title="${esc(a.reason || 'Abgemeldet')}">Abgemeldet bis ${fmtDay(a.date_until)}${a.reason ? ' · ' + esc(a.reason) : ''}</span>` : ''; };
 
   // ───────────── Modal ─────────────
   let modalSubmit = null;
@@ -1907,6 +2000,12 @@
     // Verwaltung: Benutzer-Tabelle
     if (d.userNew !== undefined) return openAdminUserEditor();
     if (d.qualUser) return toggleQual(d.qualUser, d.qualKey);
+    if (d.absNew !== undefined) return openAbsenceEditor();
+    if (d.navMove) { const o = navOrder(), i = o.indexOf(d.navK), j = i + Number(d.navMove); if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; return saveNavOrder(o); }
+    if (d.navReset !== undefined) return saveNavOrder([...NAV_DEFAULT]);
+    if (d.absEdit) return openAbsenceEditor(d.absEdit);
+    if (d.absDel) return askDeleteAbsence(d.absDel);
+    if (d.absEnd) return endAbsence(d.absEnd);
     if (d.priceReset !== undefined) { S.priceQty = {}; return renderPrices(); }
     if (d.recNew) return openRecEditor(d.recNew);
     if (d.recEdit) { const r = S.records.find(x => x.id === d.recEdit); return r && openRecEditor(r.kind, r.id); }
@@ -2050,6 +2149,7 @@
       return;
     }
     if (t.id === 'mem-filter') { S.memF = t.value; return renderAdmin(); }
+    if (t.id === 'abs-past') { S.absPast = t.checked; return renderPage(S.page); }
     if (t.id === 'qual-filter') { S.qualF = t.value; return renderPage(S.page); }
     if (t.id === 'rec-group') { S.recG = t.value; return renderPage(S.page); }
     if (t.id === 'rec-prio') { S.recPrio = t.checked; return renderPage(S.page); }
@@ -2078,6 +2178,7 @@
       const c = $(`[data-price-sum="${r.id}"]`); if (c) c.innerHTML = n ? money(n * (Number(r.data.price) || 0)) : '<span class="muted">–</span>';
       const sec = r.data.section || 'Verkauf', tot = $(`[data-price-total="${sec}"]`); if (tot) tot.textContent = money(priceTotal(sec));
     }
+    if (t.id === 'abs-search') { const pos = t.selectionStart; S.absQ = t.value; renderAbsences(); const i = $('#abs-search'); i?.focus(); try { i?.setSelectionRange(pos, pos); } catch {} }
     if (t.id === 'qual-search') { const pos = t.selectionStart; S.qualQ = t.value; renderQuals(); const i = $('#qual-search'); i?.focus(); try { i?.setSelectionRange(pos, pos); } catch {} }
     if (t.dataset.recSearch) { const k = t.dataset.recSearch, pos = t.selectionStart; S.recQ[k] = t.value; renderPage(S.page); const i = $(`[data-rec-search="${k}"]`); i?.focus(); try { i?.setSelectionRange(pos, pos); } catch {} }
     if (t.id === 'book-search') { S.bookQ = t.value; const pos = t.selectionStart; renderBook(); const i = $('#book-search'); i?.focus(); i?.setSelectionRange(pos, pos); }
@@ -2134,8 +2235,6 @@
     if (tg && !/^\d{1,8}$/.test(tg)) { toast('Die TG-Nummer darf nur aus 1 bis 8 Ziffern bestehen.'); return; }
     if (!await guarded(() => api.updateMe(patch))) return;
     if ((S.me.tg || '') !== tg && !await guarded(() => api.setTg(S.me.id, tg))) return;
-    const au = $('#profile-absent').value || null, ar = au ? ($('#profile-absent-reason').value.trim() || null) : null;
-    if (can('absence_self') && (S.me.absent_until || null) !== au || (S.me.absent_reason || null) !== ar) { if (!await guarded(() => api.setAbsence(S.me.id, au, ar))) return; Object.assign(S.me, { absent_until: au, absent_reason: ar }); }
     toast('Profil gespeichert.'); Object.assign(S.me, patch, { tg: tg || null }); renderIdentity(); await reload();
   });
   $('#presence-setting').addEventListener('change', async e => {
