@@ -14,6 +14,7 @@ Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates komme
 - **Ausrüstung:** Dienstpferde, Kutschen und Dienstwaffen mit Status und Ausgabe. Rechte „Ausrüstung ansehen“ / „verwalten“.
 - **Bewerbungen & Kündigungen** (Verwaltung): Bewerber mit Häkchen (Erinnerung, Führungszeugnis, Gespräch, Eingestellt) und „Als Benutzer anlegen“; Kündigungsliste.
 - **Fachbereiche:** eigener Reiter unter Zusammenarbeit mit allen Benutzern; Vet., Aus., Pha. und Eid per Häkchen vergeben. Rechte „Fachbereiche ansehen“ / „Fachbereiche & Eid vergeben“.
+- **Preisliste:** Verkaufspreise, Behandlungskosten und Einkaufspreise mit Rechner (Menge → Summe, wird nicht gespeichert). Rechte „Preisliste ansehen“ / „Preisliste bearbeiten“.
 - **Abwesenheit:** „Abgemeldet bis“ im eigenen Profil (Leitung kann es für andere setzen); Hinweis und Fachbereich-Filter in der Mitgliederübersicht.
 - **Zuständigkeiten:** Auf der Übersicht – Direktion, Fachbereiche und Praxisleitungen. Rechte „Zuständigkeiten ansehen“ / „Zuständigkeiten bearbeiten“.
 - **Medikamente:** Eigener Menüpunkt, nach Kategorien gruppiert (Medikament, Wirkstoff/Inhalt, Anwendungsbereich, Wirkung, Anwendungsempfehlung, Eignung für Natives, Hinweise, Verkaufspreis, Herstellung), mit Suche, Filtern und Sortierung. Übernommen aus dem Dienstblatt der Ärztekammer (Blätter Medikamente, Preisliste, Pharma Rezepte). Rechte „Medikamente ansehen“ und „Medikamente bearbeiten“.

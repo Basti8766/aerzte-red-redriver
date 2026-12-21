@@ -28,7 +28,7 @@
     manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
     meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
     book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
-    absence_others: 'Abwesenheiten anderer setzen', quals_view: 'Fachbereiche ansehen', quals_edit: 'Fachbereiche & Eid vergeben',
+    absence_others: 'Abwesenheiten anderer setzen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
     contacts_view: 'Adressbuch ansehen', contacts_edit: 'Adressbuch bearbeiten', applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_manage: 'Kündigungen verwalten',
     pharma_view: 'Pharmazie ansehen', pharma_edit: 'Pharmazie bearbeiten', pharma_cash: 'Kassenbuch sehen & führen', equip_view: 'Ausrüstung ansehen', equip_edit: 'Ausrüstung verwalten'
   };
@@ -37,6 +37,7 @@
     ['Kalender', ['events_view', 'events_create', 'events_edit_own', 'events_rsvp', 'events_rsvp_view']],
     ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit', 'absence_others']],
     ['Fachbereiche', ['quals_view', 'quals_edit']],
+    ['Preisliste', ['prices_view', 'prices_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
     ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'users_delete', 'warn_settings', 'view_log', 'broadcast']],
     ['Medikamente', ['meds_view', 'meds_edit']],
@@ -55,7 +56,7 @@
     general: { tag: 'ALLGEMEINES', cls: 'tag-green', label: 'Allgemeines' },
     questions: { tag: 'FRAGE', cls: 'tag-blue', label: 'Fragen & Hilfe' }
   };
-  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', contacts: 'Adressbuch', quals: 'Fachbereiche', pharma: 'Pharmazie', equip: 'Ausrüstung', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
+  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', contacts: 'Adressbuch', quals: 'Fachbereiche', prices: 'Preisliste', pharma: 'Pharmazie', equip: 'Ausrüstung', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
   const RSVP = { yes: 'Zusage', maybe: 'Vielleicht', no: 'Absage' };
 
   // ───────────── Zustand ─────────────
@@ -342,6 +343,7 @@
       ['pharma_cash', { date: '08.11', staff: 'James Hunter', party: 'Lucky Horse Ranch', item: '50x Tierwasser, 50x Tierfutter', delivered: true, paid: true, income: 300 }],
       ['pharma_cash', { date: '12.11', staff: 'Rose Claymore', party: 'Katelyn Slade', item: '2000x Schwefel', ordered: true, expense: 1200 }],
       ['pharma_collect', { item: 'Orangen', amount: '500', who: 'Florence' }],
+      ['price', { section: 'Verkauf', name: 'Tabletten ASS', price: 5 }], ['price', { section: 'Verkauf', name: 'Tierverband', price: 18, note: 'Nur von Tierärzten' }], ['price', { section: 'Verkauf', name: 'Seife', price: 1.75 }], ['price', { section: 'Behandlung', name: 'Spritze & Bandage', price: 40, note: 'bei Bewusstlosigkeit' }], ['price', { section: 'Einkauf', name: 'Agave', price: 0.35 }], ['price', { section: 'Einkauf', name: 'Stoff', price: 3 }],
       ['horse', { name: 'Anis', sex: 'Hengst', stall: '46545', status: 'Im Stall', info: '11 Jahre' }], ['horse', { name: 'Henry', sex: 'Hengst', stall: '106275', status: 'Im Einsatz', recipient: 'Kate Brown', issued_at: '20.04.1899', issued_by: 'Rosie' }],
       ['carriage', { name: 'Praxis-Kutsche Rhodes', status: 'Im Einsatz', recipient: 'Jonathan Starrk', issued_at: '12.04.1899', issued_by: 'Daniel' }],
       ['weapon', { model: 'Navy', serial: '1705058675-2005', status: 'Im Lager' }], ['weapon', { model: 'LeMat', serial: '1707846487-7052', status: 'Im Einsatz', recipient: 'Judith Rembrandt', approved_by: 'Cassandra' }]
@@ -494,7 +496,7 @@
   async function show(page, arg) {
     if (!S.entered) return;
     if (page === 'admin' && !adminTabs().length) page = 'overview';
-    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view', quals: 'quals_view', pharma: 'pharma_view', equip: 'equip_view' };
+    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view', quals: 'quals_view', prices: 'prices_view', pharma: 'pharma_view', equip: 'equip_view' };
     if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
     if (S.page !== page) clearSearches(S.page);
@@ -527,7 +529,7 @@
   // ───────────── Rendering ─────────────
   function renderAll() { renderIdentity(); renderBadges(); renderPresence(); renderPage(S.page); }
   function renderPage(page) {
-    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, contacts: renderContacts, quals: renderQuals, pharma: renderPharma, equip: renderEquip, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
+    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, contacts: renderContacts, quals: renderQuals, prices: renderPrices, pharma: renderPharma, equip: renderEquip, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
     $$('.needs-post').forEach(el => el.classList.toggle('hidden', !can('forum_new')));
     $$('.needs-reply').forEach(el => el.classList.toggle('hidden', !can('forum_reply')));
     $$('.needs-calendar').forEach(el => el.classList.toggle('hidden', !can('events_create')));
@@ -1559,6 +1561,7 @@
     pharma_collect: { name: 'Sammelauftrag', view: 'pharma_view', edit: 'pharma_edit', title: r => r.item, fields: [F('item', 'Was', 'text', { req: true }), F('amount', 'Menge'), F('who', 'Wer sammelt'), F('done', 'Erledigt', 'bool')], cols: ['item', 'amount', 'who', 'done'] },
     horse: { name: 'Pferd', view: 'equip_view', edit: 'equip_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('sex', 'Geschlecht', 'select', { opts: ['Stute', 'Hengst', 'Wallach'] }), F('stall', 'Stall-ID'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von'), F('info', 'Infos', 'area')], cols: ['name', 'sex', 'stall', 'status', 'recipient', 'issued_at', 'issued_by', 'info'] },
     carriage: { name: 'Kutsche', view: 'equip_view', edit: 'equip_edit', title: r => r.name, fields: [F('name', 'Kutsche', 'text', { req: true }), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von')], cols: ['name', 'status', 'recipient', 'issued_at', 'issued_by'] },
+    price: { name: 'Preis', view: 'prices_view', edit: 'prices_edit', title: r => r.name, fields: [F('section', 'Bereich', 'select', { opts: ['Verkauf', 'Behandlung', 'Einkauf'], req: true }), F('name', 'Artikel / Leistung', 'text', { req: true }), F('price', 'Preis ($)', 'money', { req: true }), F('note', 'Hinweis', 'text', { ph: 'z. B. Nur von Tierärzten' })], cols: ['name', 'price', 'note'] },
     weapon: { name: 'Waffe', view: 'equip_view', edit: 'equip_edit', title: r => [r.model, r.serial].filter(Boolean).join(' · ') || 'Waffe', fields: [F('model', 'Modell', 'select', { opts: ['Navy', 'LeMat', 'Cattleman', 'Schofield', 'Volcanic', 'Mauser'], free: true }), F('serial', 'Seriennummer'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('approved_by', 'Genehmigt von')], cols: ['model', 'serial', 'status', 'recipient', 'issued_at', 'approved_by'] }
   };
   const recCan = (kind, write) => { const s = REC[kind]; if (!s) return false; if (kind === 'pharma_cash') return can('pharma_cash') && (!write || can('pharma_edit')); return can(write ? s.edit : s.view); };
@@ -1577,6 +1580,7 @@
       return recCan(kind, true) ? `<button type="button" class="rec-check ${v ? 'on' : ''} ${k === 'prio' ? 'star' : ''}" data-rec-toggle="${r.id}" data-rec-key="${k}" title="${esc(f.l)}" aria-label="${esc(f.l)}">${lab}</button>` : (v ? `<span class="rec-check on ${k === 'prio' ? 'star' : ''}">${lab}</span>` : '<span class="muted">–</span>');
     }
     if (v === undefined || v === null || v === '') return '<span class="muted">–</span>';
+    if (f.type === 'money' && kind === 'price') return `<span class="nowrap">${money(v)}</span>`;
     if (f.type === 'money') return `<span class="nowrap ${k === 'income' ? 'pos' : 'neg'}">${k === 'income' ? '+' : '−'} ${money(v)}</span>`;
     if (f.type === 'tg') return `<span class="tg-tag">${esc(v)}</span>`;
     if (k === 'status') return statusChip(v);
@@ -1635,7 +1639,7 @@
   async function moveRec(rid, dir) {
     const r = S.records.find(x => x.id === rid); if (!r) return;
     const list = recsOf(r.kind), ids = list.map(x => x.id), i = ids.indexOf(rid);
-    const same = x => r.kind !== 'contact' || (x.data.group || '') === (r.data.group || '');
+    const same = x => r.kind === 'contact' ? (x.data.group || '') === (r.data.group || '') : r.kind === 'price' ? (x.data.section || '') === (r.data.section || '') : true;
     let j = i + dir; while (j >= 0 && j < ids.length && !same(list[j])) j += dir;
     if (j < 0 || j >= ids.length) return;
     [ids[i], ids[j]] = [ids[j], ids[i]];
@@ -1745,6 +1749,26 @@
     const lab = QUALS.find(x => x[0] === key)[2];
     if (!await guarded(() => api.setQuals(uid, q), `${lab} ${q[key] ? 'vergeben an' : 'entfernt bei'} ${p.display_name} ✓`)) { p[key] = old; renderPage(S.page); }
   }
+
+  // Preisliste mit Rechner (Mengen werden nicht gespeichert)
+  const PRICE_SECTIONS = [['Verkauf', 'Verkaufspreise der Pharmazie'], ['Behandlung', 'Behandlungskosten'], ['Einkauf', 'Einkaufspreise für Rohstoffe']];
+  function renderPrices() {
+    const el = $('#prices-body'); if (!el) return;
+    S.priceQty = S.priceQty || {};
+    const q = (S.recQ.price || '').trim().toLowerCase(), edit = recCan('price', true), all = recsOf('price');
+    const secs = [...PRICE_SECTIONS, ...[...new Set(all.map(r => r.data.section))].filter(x => x && !PRICE_SECTIONS.some(s => s[0] === x)).map(x => [x, x])];
+    el.innerHTML = recTools('price') + `<div class="panel price-hint"><b>Wichtig:</b> Alle Verkäufe werden nur von Pharmazeuten oder Tierärzten getätigt. Tierarztprodukte werden nur von Tierärzten verkauft!</div>`
+      + `<div class="price-grid">${secs.map(([sec, sub]) => {
+        const scope = all.filter(r => (r.data.section || 'Verkauf') === sec), list = scope.filter(r => !q || [r.data.name, r.data.note].join(' ').toLowerCase().includes(q));
+        if (!list.length && (q || !scope.length)) return '';
+        return `<div class="panel table-panel med-group price-group"><div class="med-group-head"><h3>${esc(sec)}</h3><span class="muted price-sub">${esc(sub)}</span></div><div class="table-wrap"><table class="data-table price-table"><thead><tr>${edit ? '<th class="mv-col"></th>' : ''}<th>Artikel / Leistung</th><th class="right">Preis</th><th class="right">Menge</th><th class="right">Summe</th>${edit ? '<th></th>' : ''}</tr></thead><tbody>${list.map(r => {
+          const i = scope.indexOf(r), qty = S.priceQty[r.id] || '';
+          return `<tr>${edit ? `<td class="mv-col"><span class="mv"><button type="button" class="mvb" data-rec-move="-1" data-rec-id="${r.id}" aria-label="Nach oben" ${i === 0 || q ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rec-move="1" data-rec-id="${r.id}" aria-label="Nach unten" ${i === scope.length - 1 || q ? 'disabled' : ''}>▼</button></span></td>` : ''}<td><b>${esc(r.data.name)}</b>${r.data.note ? `<small class="price-note">${esc(r.data.note)}</small>` : ''}</td><td class="right nowrap">${money(r.data.price)}</td><td class="right"><input class="qty-input" type="number" min="0" step="1" inputmode="numeric" data-price-qty="${r.id}" value="${esc(qty)}" placeholder="0" aria-label="Menge ${esc(r.data.name)}"></td><td class="right nowrap" data-price-sum="${r.id}">${qty ? money(qty * (Number(r.data.price) || 0)) : '<span class="muted">–</span>'}</td>${edit ? `<td class="right"><div class="row-actions"><button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`;
+        }).join('')}</tbody><tfoot><tr>${edit ? '<td></td>' : ''}<td colspan="3" class="right"><b>Gesamt ${esc(sec)}</b></td><td class="right nowrap"><b data-price-total="${esc(sec)}">${money(priceTotal(sec))}</b></td>${edit ? '<td></td>' : ''}</tr></tfoot></table></div></div>`;
+      }).join('') || `<div class="panel"><p class="muted empty-line">${all.length ? 'Nichts gefunden.' : 'Noch keine Preise eingetragen.'}</p></div>`}</div>
+      <div class="price-actions"><button type="button" class="button ghost" data-price-reset>Rechner zurücksetzen</button><span class="muted admin-hint">Die Mengen sind nur ein Rechner und werden nicht gespeichert.</span></div>`;
+  }
+  function priceTotal(sec) { return recsOf('price').filter(r => (r.data.section || 'Verkauf') === sec).reduce((t, r) => t + (Number(S.priceQty?.[r.id]) || 0) * (Number(r.data.price) || 0), 0); }
 
   // Abwesenheit & Fachbereiche
   const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -1876,6 +1900,7 @@
     // Verwaltung: Benutzer-Tabelle
     if (d.userNew !== undefined) return openAdminUserEditor();
     if (d.qualUser) return toggleQual(d.qualUser, d.qualKey);
+    if (d.priceReset !== undefined) { S.priceQty = {}; return renderPrices(); }
     if (d.recNew) return openRecEditor(d.recNew);
     if (d.recEdit) { const r = S.records.find(x => x.id === d.recEdit); return r && openRecEditor(r.kind, r.id); }
     if (d.recDel) return askDeleteRec(d.recDel);
@@ -2040,6 +2065,12 @@
     if (t.id === 'w-search') { S.wQ = t.value; renderAdmin(); }
     if (t.id === 'log-search') { S.logQ = t.value; renderLog(); }
     if (t.id === 'med-search') { S.medQ = t.value; renderMedRows(); }
+    if (t.dataset.priceQty) {
+      const r = S.records.find(x => x.id === t.dataset.priceQty); if (!r) return;
+      const n = Math.max(0, Math.floor(Number(t.value) || 0)); S.priceQty[r.id] = n || '';
+      const c = $(`[data-price-sum="${r.id}"]`); if (c) c.innerHTML = n ? money(n * (Number(r.data.price) || 0)) : '<span class="muted">–</span>';
+      const sec = r.data.section || 'Verkauf', tot = $(`[data-price-total="${sec}"]`); if (tot) tot.textContent = money(priceTotal(sec));
+    }
     if (t.id === 'qual-search') { const pos = t.selectionStart; S.qualQ = t.value; renderQuals(); const i = $('#qual-search'); i?.focus(); try { i?.setSelectionRange(pos, pos); } catch {} }
     if (t.dataset.recSearch) { const k = t.dataset.recSearch, pos = t.selectionStart; S.recQ[k] = t.value; renderPage(S.page); const i = $(`[data-rec-search="${k}"]`); i?.focus(); try { i?.setSelectionRange(pos, pos); } catch {} }
     if (t.id === 'book-search') { S.bookQ = t.value; const pos = t.selectionStart; renderBook(); const i = $('#book-search'); i?.focus(); i?.setSelectionRange(pos, pos); }
