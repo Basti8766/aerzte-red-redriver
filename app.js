@@ -197,7 +197,7 @@
     async dutyClear(from, user, city) { return run(db.rpc('arr_duty_clear', { p_from: from || null, p_user: user || null, p_city: city || null })); },
     async dutyPing() { return run(db.rpc('arr_duty_ping')); },
     async saveDutySettings(on, min) { return run(db.rpc('arr_save_duty_settings', { p_on: on, p_minutes: min })); },
-    async saveMed(m) { return run(db.rpc('arr_save_med', { p_id: m.id || null, p_name: m.name, p_ingredient: m.ingredient || null, p_usage: m.usage || null, p_dosage: m.dosage || null, p_notes: m.notes || null })); },
+    async saveMed(m) { const { id, ...p } = m; return run(db.rpc('arr_save_med', { p_id: id || null, p })); },
     async deleteMed(id) { return run(db.rpc('arr_delete_med', { p_id: id })); },
     async reorderMeds(ids) { return run(db.rpc('arr_reorder_meds', { p_ids: ids })); },
     async deleteUser(uid) { return adminFn({ action: 'delete', user_id: uid }); },
@@ -276,9 +276,10 @@
     const counts = () => { const c = {}; replies.forEach(r => { c[r.post_id] = (c[r.post_id] || 0) + 1; }); return c; };
     const me = () => profiles.find(p => p.id === ME);
     const meds = [
-      { id: 'm1', name: 'Laudanum', ingredient: 'Opiumtinktur', usage: 'Starke Schmerzen, Unruhe', dosage: '10–20 Tropfen', notes: 'Abhängigkeitsgefahr – sparsam einsetzen.', sort: 1 },
-      { id: 'm2', name: 'Karbolsäure', ingredient: 'Phenol', usage: 'Wunddesinfektion', dosage: 'Verdünnt äußerlich', notes: null, sort: 2 },
-      { id: 'm3', name: 'Chinin', ingredient: 'Chininsulfat', usage: 'Fieber, Malaria', dosage: '2× täglich 1 Pulver', notes: null, sort: 3 }
+      { id: 'm1', category: 'Erste Hilfe', name: 'Riechsalz', usage: 'Bewusstlosigkeit', effect: 'stimulierend | „belebend“', recommendation: 'Riechsalz unter die Nase halten ➔ wirkt „sofort“', natives: 'yes', notes: 'Riecht sehr unangenehm!', ingredient: 'Salz & Kräuter', price: null, recipe: null, sort: 1 },
+      { id: 'm2', category: 'Erste Hilfe', name: 'Adrenalinspritze | Epinephrinspritze', usage: 'Bewusstlosigkeit', effect: 'stimulierend', recommendation: 'Injektion in den Oberschenkel ➔ wirkt nach 30–45 Sek.', natives: 'no', notes: 'Beachten ob Nativ oder nicht!', ingredient: 'Epinephrin', price: null, recipe: null, sort: 2 },
+      { id: 'm3', category: 'Betäubungsmittel', name: 'Morphintablette', usage: 'sehr starke Schmerzen (Skala 9–?)', effect: 'Betäubend | Sedierend', recommendation: 'Patient vor der Behandlung die Tablette einnehmen lassen', natives: 'no', notes: 'Achtung, keine Einnahme mit Alkohol!', ingredient: 'Morphium', price: null, recipe: 'Ergibt 5 Stück: 2× Schlafmohn, 1× Schwefel, 1× Nitrite, 1× Salz', sort: 3 },
+      { id: 'm4', category: 'Teesorten', name: 'Kamillen Tee', usage: 'Hals & Magenbeschwerden', effect: 'Beruhigend | wohltuend', recommendation: 'Patient zum Trinken geben / mitgeben', natives: 'yes', notes: null, ingredient: 'Kamille, Honig', price: '$3,00', recipe: '1× Kamille, 1× Sauberes Trinkwasser, 1× Bienenhonig', sort: 4 }
     ];
     const cities = [{ id: 'c1', name: 'Saint Denis', sort: 1 }, { id: 'c2', name: 'Valentine', sort: 2 }, { id: 'c3', name: 'Rhodes', sort: 3 }, { id: 'c4', name: 'Strawberry', sort: 4 }, { id: 'c5', name: 'Blackwater', sort: 5 }];
     const duty = [
@@ -290,7 +291,7 @@
     return {
       async join() { return clone(me()); },
       async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at), meds: [...meds].sort((a, b) => a.sort - b.sort) }); },
-      async saveMed(m) { if (!m.name?.trim()) throw new Error('Bitte einen Namen angeben.'); const row = { name: m.name.trim(), ingredient: m.ingredient || null, usage: m.usage || null, dosage: m.dosage || null, notes: m.notes || null, updated_at: iso(Date.now()), updated_by: ME }; if (m.id) Object.assign(meds.find(x => x.id === m.id), row); else meds.push({ id: id(), sort: Math.max(0, ...meds.map(x => x.sort)) + 1, ...row }); },
+      async saveMed(m) { if (!m.name?.trim()) throw new Error('Bitte einen Namen angeben.'); const row = { name: m.name.trim(), updated_at: iso(Date.now()), updated_by: ME }; ['category', 'ingredient', 'usage', 'effect', 'recommendation', 'natives', 'notes', 'price', 'recipe'].forEach(k => { row[k] = m[k] || null; }); if (m.id) Object.assign(meds.find(x => x.id === m.id), row); else meds.push({ id: id(), sort: Math.max(0, ...meds.map(x => x.sort)) + 1, ...row }); },
       async deleteMed(mid) { meds.splice(meds.findIndex(x => x.id === mid), 1); },
       async reorderMeds(ids) { ids.forEach((mid, i) => { meds.find(x => x.id === mid).sort = i + 1; }); },
       async deleteUser(uid) { const i = profiles.findIndex(x => x.id === uid); if (profiles[i]?.status !== 'blocked') throw new Error('Nur archivierte Benutzer können endgültig gelöscht werden.'); profiles.splice(i, 1); posts.forEach(x => { if (x.author_id === uid) x.author_id = null; }); return { deleted: true, login_deleted: true }; },
@@ -821,34 +822,65 @@
 
   // ───────────── Medikamente ─────────────
   const medsSorted = () => S.meds.slice().sort((a, b) => (a.sort - b.sort) || a.name.localeCompare(b.name, 'de'));
-  const MED_COLS = [['name', 'Medikament'], ['ingredient', 'Wirkstoff'], ['usage', 'Anwendung'], ['dosage', 'Dosierung'], ['notes', 'Hinweise']];
+  const NATIVES = { yes: ['✔', 'Geeignet', 'ok'], no: ['✖', 'Nicht geeignet', 'bad'], unknown: ['?', 'Unbekannt – nicht anwenden', 'unk'] };
+  const nativesChip = v => NATIVES[v] ? `<span class="nat-chip ${NATIVES[v][2]}" title="Für Natives: ${NATIVES[v][1]}">${NATIVES[v][0]} ${NATIVES[v][1]}</span>` : '<span class="muted">–</span>';
+  const medCats = () => [...new Set(medsSorted().map(m => m.category || 'Ohne Kategorie'))];
+  const medText = v => v ? esc(v).replace(/\n/g, '<br>') : '<span class="muted">–</span>';
   function renderMeds() {
     const el = $('#meds-body'); if (!el) return;
     $('#med-new-btn')?.classList.toggle('hidden', !can('meds_edit'));
-    el.innerHTML = `<div class="toolbar members-toolbar"><label class="search-box wide-search"><span>⌕</span><input id="med-search" placeholder="Medikament, Wirkstoff oder Anwendung suchen …" value="${esc(S.medQ || '')}"></label><span class="pill muted-pill" id="med-count"></span></div>
-      <div class="panel table-panel"><div class="table-wrap"><table class="data-table meds-table" id="meds-table"><thead><tr>${can('meds_edit') ? '<th class="mv-col">Reihenfolge</th>' : ''}${MED_COLS.map(([, l]) => `<th>${l}</th>`).join('')}${can('meds_edit') ? '<th class="right">Aktionen</th>' : ''}</tr></thead><tbody id="meds-rows"></tbody></table></div></div>`;
+    const cats = medCats(), fc = S.medCat || '', fn = S.medNat || '';
+    el.innerHTML = `<div class="toolbar members-toolbar wrap-tools"><label class="search-box wide-search"><span>⌕</span><input id="med-search" placeholder="Medikament, Wirkstoff, Anwendung oder Wirkung suchen …" value="${esc(S.medQ || '')}"></label>
+        <select class="select-box" id="med-cat" aria-label="Kategorie"><option value="">Alle Kategorien</option>${cats.map(c => `<option ${c === fc ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+        <select class="select-box" id="med-nat" aria-label="Für Natives"><option value="">Natives: alle</option>${Object.entries(NATIVES).map(([k, v]) => `<option value="${k}" ${k === fn ? 'selected' : ''}>${v[0]} ${v[1]}</option>`).join('')}</select>
+        <span class="pill muted-pill" id="med-count"></span></div>
+      <div class="med-legend"><b>Für Natives:</b> ${Object.keys(NATIVES).map(nativesChip).join(' ')}<span class="muted">· Tippe auf ein Medikament für alle Details inkl. Herstellung.</span></div>
+      <div id="meds-groups"></div>`;
     renderMedRows();
   }
   function renderMedRows() {
-    const tb = $('#meds-rows'); if (!tb) return;
-    const edit = can('meds_edit'), all = medsSorted(), q = (S.medQ || '').trim().toLowerCase();
-    const rows = all.filter(m => !q || MED_COLS.some(([k]) => (m[k] || '').toLowerCase().includes(q)));
+    const box = $('#meds-groups'); if (!box) return;
+    const edit = can('meds_edit'), all = medsSorted(), q = (S.medQ || '').trim().toLowerCase(), fc = S.medCat || '', fn = S.medNat || '';
+    const keys = ['name', 'ingredient', 'usage', 'effect', 'recommendation', 'notes', 'category', 'recipe'];
+    const rows = all.filter(m => (!q || keys.some(k => (m[k] || '').toLowerCase().includes(q))) && (!fc || (m.category || 'Ohne Kategorie') === fc) && (!fn || m.natives === fn));
     $('#med-count').textContent = `${rows.length} von ${all.length}`;
-    const last = all.length - 1;
-    tb.innerHTML = rows.map(m => { const i = all.indexOf(m); return `<tr>${edit ? `<td class="mv-col" data-l=""><span class="mv"><button type="button" class="mvb" data-md-move="-1" data-md-id="${m.id}" aria-label="Nach oben" ${i === 0 || q ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-md-move="1" data-md-id="${m.id}" aria-label="Nach unten" ${i === last || q ? 'disabled' : ''}>▼</button></span></td>` : ''}${MED_COLS.map(([k, l]) => `<td data-l="${l}">${k === 'name' ? `<b>${esc(m.name)}</b>` : (m[k] ? esc(m[k]).replace(/\n/g, '<br>') : '<span class="muted">–</span>')}</td>`).join('')}${edit ? `<td class="right" data-l=""><div class="row-actions"><button type="button" class="icon-button small-icon" data-med-edit="${m.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-med-del="${m.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`; }).join('')
-      || `<tr><td colspan="${MED_COLS.length + (edit ? 2 : 0)}" class="empty-cell">${all.length ? 'Kein Medikament gefunden.' : 'Noch keine Medikamente eingetragen.'}</td></tr>`;
+    const filtered = !!(q || fc || fn);
+    const groups = medCats().map(c => [c, rows.filter(m => (m.category || 'Ohne Kategorie') === c)]).filter(g => g[1].length);
+    box.innerHTML = groups.map(([cat, list]) => {
+      const full = all.filter(m => (m.category || 'Ohne Kategorie') === cat);
+      return `<div class="panel table-panel med-group"><div class="med-group-head"><h3>${esc(cat)}</h3><span class="pill muted-pill">${list.length}</span></div>
+      <div class="table-wrap"><table class="data-table meds-table"><thead><tr>${edit ? '<th class="mv-col c-mv"></th>' : ''}<th class="c-name">Medikament</th><th class="c-usage">Anwendungsbereich</th><th class="c-eff">Wirkung</th><th class="c-rec">Anwendungsempfehlung</th><th class="c-nat">Natives</th><th class="c-notes">Wichtige Hinweise</th><th class="c-price">Preis</th>${edit ? '<th class="right c-act">Aktionen</th>' : ''}</tr></thead>
+      <tbody>${list.map(m => { const i = full.indexOf(m); return `<tr class="med-row" data-med-view="${m.id}">${edit ? `<td class="mv-col" data-l=""><span class="mv"><button type="button" class="mvb" data-md-move="-1" data-md-id="${m.id}" aria-label="Nach oben" ${i === 0 || filtered ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-md-move="1" data-md-id="${m.id}" aria-label="Nach unten" ${i === full.length - 1 || filtered ? 'disabled' : ''}>▼</button></span></td>` : ''}
+        <td data-l="Medikament" class="med-name"><b>${esc(m.name)}</b>${m.ingredient ? `<small>${esc(m.ingredient)}</small>` : ''}</td>
+        <td data-l="Anwendungsbereich">${medText(m.usage)}</td><td data-l="Wirkung">${medText(m.effect)}</td><td data-l="Anwendungsempfehlung">${medText(m.recommendation)}</td>
+        <td data-l="Natives">${nativesChip(m.natives)}</td><td data-l="Wichtige Hinweise">${medText(m.notes)}</td><td data-l="Preis" class="nowrap">${m.price ? esc(m.price) : '<span class="muted">–</span>'}</td>
+        ${edit ? `<td class="right" data-l=""><div class="row-actions"><button type="button" class="icon-button small-icon" data-med-edit="${m.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-med-del="${m.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`; }).join('')}</tbody></table></div></div>`;
+    }).join('') || `<div class="panel"><p class="muted empty-line">${all.length ? 'Kein Medikament gefunden.' : 'Noch keine Medikamente eingetragen.'}</p></div>`;
+  }
+  function openMedView(mid) {
+    const m = S.meds.find(x => x.id === mid); if (!m) return;
+    const row = (l, v) => `<div class="med-detail-row"><span>${l}</span><div>${v}</div></div>`;
+    modal({
+      eyebrow: (m.category || 'MEDIKAMENT').toUpperCase(), title: m.name, submit: can('meds_edit') ? 'Bearbeiten' : null,
+      body: `<div class="med-detail">${row('Wirkstoff / Inhalt', medText(m.ingredient))}${row('Anwendungsbereich', medText(m.usage))}${row('Wirkung', medText(m.effect))}${row('Anwendungsempfehlung', medText(m.recommendation))}${row('Für Natives', nativesChip(m.natives))}${row('Wichtige Hinweise', medText(m.notes))}${row('Verkaufspreis', m.price ? esc(m.price) : '<span class="muted">–</span>')}${row('Herstellung (Pharmazie)', medText(m.recipe))}</div>`,
+      onSubmit: async () => { setTimeout(() => openMedEditor(m.id), 30); return true; }
+    });
   }
   function openMedEditor(mid) {
     const m = mid ? S.meds.find(x => x.id === mid) : null;
+    const v = k => esc(m?.[k] || '');
     modal({
       eyebrow: 'MEDIKAMENTE', title: m ? 'Medikament bearbeiten' : 'Neues Medikament', submit: m ? 'Speichern' : 'Hinzufügen',
-      body: `<label class="field">Medikament<input name="name" maxlength="80" required value="${esc(m?.name || '')}" placeholder="z. B. Laudanum"></label>
-        <div class="form-grid"><label class="field">Wirkstoff<input name="ingredient" maxlength="120" value="${esc(m?.ingredient || '')}" placeholder="Optional"></label><label class="field">Dosierung<input name="dosage" maxlength="200" value="${esc(m?.dosage || '')}" placeholder="Optional"></label></div>
-        <label class="field">Anwendung<textarea name="usage" maxlength="300" rows="2" placeholder="Wofür wird es eingesetzt?">${esc(m?.usage || '')}</textarea></label>
-        <label class="field">Hinweise<textarea name="notes" maxlength="600" rows="3" placeholder="Nebenwirkungen, Warnungen …">${esc(m?.notes || '')}</textarea></label>`,
+      body: `<div class="form-grid"><label class="field">Medikament<input name="name" maxlength="80" required value="${v('name')}" placeholder="z. B. Riechsalz"></label><label class="field">Kategorie<input name="category" maxlength="60" list="med-cat-list" value="${v('category') || esc(S.medCat || '')}" placeholder="z. B. Erste Hilfe"><datalist id="med-cat-list">${medCats().map(c => `<option value="${esc(c)}">`).join('')}</datalist></label></div>
+        <label class="field">Wirkstoff / Inhalt<input name="ingredient" maxlength="200" value="${v('ingredient')}" placeholder="Optional"></label>
+        <div class="form-grid"><label class="field">Anwendungsbereich<textarea name="usage" maxlength="300" rows="2">${v('usage')}</textarea></label><label class="field">Wirkung<textarea name="effect" maxlength="200" rows="2">${v('effect')}</textarea></label></div>
+        <label class="field">Anwendungsempfehlung<textarea name="recommendation" maxlength="400" rows="2">${v('recommendation')}</textarea></label>
+        <div class="form-grid"><label class="field">Für Natives geeignet?<select class="select-box" name="natives"><option value="">– keine Angabe</option>${Object.entries(NATIVES).map(([k, n]) => `<option value="${k}" ${m?.natives === k ? 'selected' : ''}>${n[0]} ${n[1]}</option>`).join('')}</select></label><label class="field">Verkaufspreis<input name="price" maxlength="30" value="${v('price')}" placeholder="z. B. $5,00"></label></div>
+        <label class="field">Wichtige Hinweise<textarea name="notes" maxlength="600" rows="2">${v('notes')}</textarea></label>
+        <label class="field">Herstellung (Pharmazie)<textarea name="recipe" maxlength="300" rows="2" placeholder="z. B. 1× Kamille, 1× Sauberes Trinkwasser">${v('recipe')}</textarea></label>`,
       onSubmit: async fd => {
-        const row = { id: m?.id, name: String(fd.get('name') || '').trim() };
-        ['ingredient', 'usage', 'dosage', 'notes'].forEach(k => { row[k] = String(fd.get(k) || '').trim(); });
+        const row = { id: m?.id };
+        ['name', 'category', 'ingredient', 'usage', 'effect', 'recommendation', 'natives', 'price', 'notes', 'recipe'].forEach(k => { row[k] = String(fd.get(k) || '').trim(); });
         if (!row.name) { toast('Bitte einen Namen angeben.'); return false; }
         const ok = await guarded(() => api.saveMed(row), m ? 'Gespeichert ✓' : `„${row.name}“ hinzugefügt ✓`);
         if (ok) await reload();
@@ -1343,7 +1375,7 @@
 
   // ───────────── Klicks (zentral) ─────────────
   document.addEventListener('click', async e => {
-    const t = e.target.closest('button, [data-day]'); if (!t) return;
+    const t = e.target.closest('button, [data-day], [data-med-view]'); if (!t) return;
     const d = t.dataset;
     if (t.closest('#auth-view, #pending-view')) return;
     if (d.page) { if (d.filter) { $('#member-filter').value = d.filter; } if ($('#modal').open) $('#modal').close(); go(d.page); return; }
@@ -1401,12 +1433,15 @@
     if (d.userPurge) return askPurgeUser(d.userPurge);
     if (d.medNew !== undefined) return openMedEditor(null);
     if (d.medEdit) return openMedEditor(d.medEdit);
+    if (d.medView) return openMedView(d.medView);
     if (d.medDel) { if (!armed(t, '✓?')) return; const m = S.meds.find(x => x.id === d.medDel); if (await guarded(() => api.deleteMed(d.medDel), `„${m?.name}“ gelöscht.`)) await reload(); return; }
     if (d.mdMove) {
-      const list = medsSorted(), i = list.findIndex(m => m.id === d.mdId), j = i + Number(d.mdMove);
-      if (i < 0 || j < 0 || j >= list.length) return;
+      const list = medsSorted(), i = list.findIndex(m => m.id === d.mdId);
+      const cat = list[i]?.category || '', same = list.map((m, k) => [m, k]).filter(([m]) => (m.category || '') === cat).map(([, k]) => k);
+      const pos = same.indexOf(i), j = same[pos + Number(d.mdMove)];
+      if (i < 0 || j === undefined) return;
       const ids = list.map(m => m.id); [ids[i], ids[j]] = [ids[j], ids[i]];
-      $('#meds-table')?.classList.add('busy');
+      $('#meds-groups')?.classList.add('busy');
       if (await guarded(() => api.reorderMeds(ids))) await reload(); else renderMeds();
       return;
     }
@@ -1515,6 +1550,7 @@
     }
     if (t.id === 'mem-filter') { S.memF = t.value; return renderAdmin(); }
     if (t.id === 'w-old') { S.wOld = t.checked; return renderAdmin(); }
+    if (t.id === 'med-cat' || t.id === 'med-nat') { S[t.id === 'med-cat' ? 'medCat' : 'medNat'] = t.value; return renderMedRows(); }
     if (t.id === 'duty-user' || t.id === 'duty-city' || t.id === 'duty-range') { S[t.id] = t.value; return renderDutyLog(); }
     if (t.id === 'duty-auto' || t.id === 'duty-min') {
       const on = $('#duty-auto').checked, min = Number($('#duty-min').value) || 10;
