@@ -1440,7 +1440,7 @@
 
   function openAdminUserEditor(uid = null, preset = null) {
     const p = uid ? S.adminMembers.find(x => x.id === uid) : null;
-    const pp = uid ? profileById(uid) : null, canQ = !!pp && pp.status === 'active' && can('quals_edit') && (outranks(pp) || pp.id === S.me.id || S.me.is_owner), canA = !!pp && pp.status === 'active' && can('absence_others') && (outranks(pp) || S.me.is_owner);
+    const pp = uid ? profileById(uid) : null, canA = !!pp && pp.status === 'active' && can('absence_others') && (outranks(pp) || S.me.is_owner);
     const pending = p && p.status !== 'active';
     const invitedU = p?.status === 'invited';
     const okRanks = assignableRanks(!uid || pending), def = defaultRank();
@@ -1459,7 +1459,7 @@
         <label class="field">Wunschabteilung<input name="requested_department" maxlength="80" value="${esc(p?.requested_department || '')}" placeholder="Optional"></label>
         ${invitedU ? '<p class="muted admin-hint">Rang und Rollen kannst du ändern, sobald der Benutzer seinen Zugang über den Einladungslink aktiviert hat.</p>' : `<label class="field">Rang<select class="select-box" name="rank_id" ${okRanks.length ? '' : 'disabled'}>${uid && pending ? '<option value="">Nicht freigeschaltet</option>' : ''}${rankOpts}</select></label>`}
         ${!invitedU && roleList.length && (canRoles || !uid) ? `<p class="eyebrow">ROLLEN</p><div class="perm-checks">${roleList.map(r => { const ok = canRoles && roleGrantable(r); return `<label class="check-row ${ok ? '' : 'disabled'}"><input type="checkbox" name="role" value="${r.id}" ${have.has(r.id) ? 'checked' : ''} ${ok ? '' : 'disabled'}>${roleChip(r)}</label>`; }).join('')}</div>` : ''}
-        ${canQ ? `<p class="eyebrow">FACHBEREICHE &amp; EID</p><div class="perm-checks q-checks">${QUALS.map(([k, s, l]) => `<label class="check-row"><input type="checkbox" name="${k}" ${pp[k] ? 'checked' : ''}><span class="q-badge q-${k}">${s}</span> ${l}</label>`).join('')}</div>` : ''}
+        ${pp ? `<p class="eyebrow">FACHBEREICHE &amp; EID</p><p class="q-line">${qualBadges(pp) ? QUALS.filter(([k]) => pp[k]).map(([k, sh, l]) => `<span class="q-badge q-${k}">${sh}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine</span>'}</p><p class="muted admin-hint">Vergeben wird das im Reiter „Fachbereiche“.</p>` : ''}
         ${canA ? `<p class="eyebrow">ABWESENHEIT</p><div class="form-grid"><label class="field">Abgemeldet bis<input type="date" name="absent_until" value="${esc(pp.absent_until || '')}"></label><label class="field">Grund<input name="absent_reason" maxlength="200" value="${esc(pp.absent_reason || '')}" placeholder="z. B. Urlaub"></label></div>` : ''}`,
       onSubmit: async fd => {
         const row = { display_name: String(fd.get('display_name')).trim(), username: String(fd.get('username') || '').trim().toLowerCase(), email: String(fd.get('email') || '').trim(), service_number: String(fd.get('service_number') || '').trim() || null, birthday: String(fd.get('birthday') || '') || null, requested_department: String(fd.get('requested_department') || '').trim() || null };
@@ -1476,7 +1476,6 @@
           if (!invitedU && p.status !== 'blocked' && rankId !== curRank && fd.get('rank_id') !== null) {
             if (!await guarded(() => rankId ? api.setMember(uid, 'active', rankId) : api.setMember(uid, 'pending', null), rankId ? 'Rang aktualisiert ✓' : 'Freischaltung entzogen.')) return false;
           }
-          if (canQ) { const q = Object.fromEntries(QUALS.map(([k]) => [k, !!fd.get(k)])); if (QUALS.some(([k]) => !!pp[k] !== q[k]) && !await guarded(() => api.setQuals(uid, q), 'Fachbereiche gespeichert ✓')) return false; }
           if (canA) { const au = String(fd.get('absent_until') || '') || null, ar = au ? (String(fd.get('absent_reason') || '').trim() || null) : null; if (((pp.absent_until || null) !== au || (pp.absent_reason || null) !== ar) && !await guarded(() => api.setAbsence(uid, au, ar), au ? 'Abwesenheit eingetragen ✓' : 'Abwesenheit entfernt ✓')) return false; }
           const before = [...have].sort().join(), after = [...roleIds].sort().join();
           if (!invitedU && canRoles && before !== after && (rankId || p.status === 'active')) {
