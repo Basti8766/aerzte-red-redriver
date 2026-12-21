@@ -216,3 +216,5 @@ body.light .city-opt:has(input:checked){background:#dcf5e6}
 .duty-person b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .duty-person small{font-size:10px;color:var(--muted)}
 body.light .duty-city{background:#f7faf7}
+.auto-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px}
+.duty-chip.auto{background:#33291a;color:#e3c27e;border:1px solid #8a6d35}

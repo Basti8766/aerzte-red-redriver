@@ -9,6 +9,7 @@ Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates komme
 ## Funktionen
 
 - **Dienst:** Links unter dem Profil meldet man sich mit dem Dienst-Button an (rot = außer Dienst, grün = im Dienst) und wählt dabei die Stadt. Unter Verwaltung → Dienst werden die Städte angelegt, bearbeitet und sortiert (Recht „Städte verwalten“); dort stehen auch, wer gerade im Dienst ist, und das Dienstprotokoll mit Beginn, Ende und Dauer (Recht „Dienstprotokoll sehen“).
+- **Automatische Dienst-Abmeldung:** Offene Seiten melden sich jede Minute beim Server. Kommt in der eingestellten Zeit (5, 10, 15 oder 20 Minuten) kein Lebenszeichen, wird man automatisch außer Dienst gesetzt; als Ende gilt das letzte Lebenszeichen. Ein- und ausschaltbar unter Verwaltung → Dienst. Läuft serverseitig jede Minute per pg_cron (Job `arr-duty-sweep`).
 - **Namen:** Es gibt nur einen Namen pro Mitglied – den **Charakternamen** (Registrierung, Profil, Mitgliederliste, Beiträge).
 
 - **Anmeldung** per E-Mail/Passwort oder Discord, inkl. „Passwort vergessen“
