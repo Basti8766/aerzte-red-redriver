@@ -26,7 +26,8 @@
     users_view: 'Benutzerübersicht sehen', users_edit: 'Benutzerdaten bearbeiten', invite: 'Benutzer anlegen & einladen',
     warn_settings: 'Verwarnungs-Regeln ändern', view_log: 'Protokoll sehen', broadcast: 'Rundschreiben senden',
     manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
-    meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten'
+    meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
+    book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten'
   };
   const PGROUPS = [
     ['Forum', ['forum_read', 'forum_new', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'announce']],
@@ -35,6 +36,8 @@
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
     ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'users_delete', 'warn_settings', 'view_log', 'broadcast']],
     ['Medikamente', ['meds_view', 'meds_edit']],
+    ['Lehrbuch', ['book_view', 'book_edit']],
+    ['Übersicht', ['resp_view', 'resp_edit']],
     ['Dienst', ['manage_cities', 'duty_log', 'duty_edit', 'duty_delete_log']]
   ];
   const BASIC = ['forum_read', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'events_view', 'events_rsvp', 'events_rsvp_view', 'members_view', 'members_lastseen', 'profile_edit'];
@@ -44,12 +47,12 @@
     general: { tag: 'ALLGEMEINES', cls: 'tag-green', label: 'Allgemeines' },
     questions: { tag: 'FRAGE', cls: 'tag-blue', label: 'Fragen & Hilfe' }
   };
-  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
+  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
   const RSVP = { yes: 'Zusage', maybe: 'Vielleicht', no: 'Absage' };
 
   // ───────────── Zustand ─────────────
   const S = {
-    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {}, cities: [], onDuty: [], dutyLog: null, meds: [],
+    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {}, cities: [], onDuty: [], dutyLog: null, meds: [], bookCh: [], bookEn: [], resp: [], respReady: false,
     online: new Set(), page: 'overview', arg: null, forumCat: 'all', calDate: firstOfMonth(new Date()), calView: 'month', adminTab: null,
     lastVisit: 0, entered: false
   };
@@ -138,7 +141,7 @@
     async join(name) { return run(db.rpc('arr_join', { p_name: name || null })); },
     async loadAll() {
       const uid = S.user.id;
-      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty, meds] = await Promise.all([
+      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty, meds, bookCh, bookEn, resp] = await Promise.all([
         run(db.from('arr_roles').select('id,name,color,perms,rank,is_default,created_at').order('rank', { ascending: false })),
         run(db.from('arr_profiles').select('id,display_name,username,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at')),
         run(db.from('arr_posts').select('*').order('created_at', { ascending: false }).limit(500)),
@@ -153,11 +156,14 @@
         run(db.rpc('arr_service_numbers')),
         run(db.from('arr_cities').select('id,name,sort').order('sort')),
         run(db.from('arr_duty').select('id,user_id,city_id,city_name,started_at').is('ended_at', null)),
-        run(db.from('arr_medications').select('*').order('sort'))
+        run(db.from('arr_medications').select('*').order('sort')),
+        run(db.from('arr_book_chapters').select('*').order('sort')).catch(() => []),
+        run(db.from('arr_book_entries').select('*').order('sort')).catch(() => []),
+        run(db.from('arr_responsibilities').select('*').order('sort')).catch(() => null)
       ]);
       const replyCounts = {}; replies.forEach(r => { replyCounts[r.post_id] = (replyCounts[r.post_id] || 0) + 1; });
       const dns = {}; (dnRows || []).forEach(x => { dns[x.user_id] = x.service_number; });
-      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns, cities, onDuty, meds };
+      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns, cities, onDuty, meds, bookCh, bookEn, resp: resp || [], respReady: resp !== null };
     },
     async loadReplies(postId) { return run(db.from('arr_replies').select('*').eq('post_id', postId).order('created_at')); },
     async updateMe(patch) { return run(db.from('arr_profiles').update(patch).eq('id', S.user.id)); },
@@ -198,6 +204,15 @@
     async dutyPing() { return run(db.rpc('arr_duty_ping')); },
     async saveDutySettings(on, min) { return run(db.rpc('arr_save_duty_settings', { p_on: on, p_minutes: min })); },
     async saveMed(m) { const { id, ...p } = m; return run(db.rpc('arr_save_med', { p_id: id || null, p })); },
+    async saveBookChapter(c) { return run(db.rpc('arr_save_book_chapter', { p_id: c.id || null, p_name: c.name, p_intro: c.intro || null })); },
+    async deleteBookChapter(id) { return run(db.rpc('arr_delete_book_chapter', { p_id: id })); },
+    async reorderBookChapters(ids) { return run(db.rpc('arr_reorder_book_chapters', { p_ids: ids })); },
+    async saveBookEntry(e) { const { id, ...p } = e; return run(db.rpc('arr_save_book_entry', { p_id: id || null, p })); },
+    async deleteBookEntry(id) { return run(db.rpc('arr_delete_book_entry', { p_id: id })); },
+    async reorderBookEntries(cid, ids) { return run(db.rpc('arr_reorder_book_entries', { p_chapter: cid, p_ids: ids })); },
+    async saveResp(r) { const { id, ...p } = r; return run(db.rpc('arr_save_resp', { p_id: id || null, p })); },
+    async deleteResp(id) { return run(db.rpc('arr_delete_resp', { p_id: id })); },
+    async reorderResp(ids) { return run(db.rpc('arr_reorder_resp', { p_ids: ids })); },
     async deleteMed(id) { return run(db.rpc('arr_delete_med', { p_id: id })); },
     async reorderMeds(ids) { return run(db.rpc('arr_reorder_meds', { p_ids: ids })); },
     async deleteUser(uid) { return adminFn({ action: 'delete', user_id: uid }); },
@@ -281,6 +296,21 @@
       { id: 'm3', category: 'Betäubungsmittel', name: 'Morphintablette', usage: 'sehr starke Schmerzen (Skala 9–?)', effect: 'Betäubend | Sedierend', recommendation: 'Patient vor der Behandlung die Tablette einnehmen lassen', natives: 'no', notes: 'Achtung, keine Einnahme mit Alkohol!', ingredient: 'Morphium', price: null, recipe: 'Ergibt 5 Stück: 2× Schlafmohn, 1× Schwefel, 1× Nitrite, 1× Salz', sort: 3 },
       { id: 'm4', category: 'Teesorten', name: 'Kamillen Tee', usage: 'Hals & Magenbeschwerden', effect: 'Beruhigend | wohltuend', recommendation: 'Patient zum Trinken geben / mitgeben', natives: 'yes', notes: null, ingredient: 'Kamille, Honig', price: '$3,00', recipe: '1× Kamille, 1× Sauberes Trinkwasser, 1× Bienenhonig', sort: 4 }
     ];
+    const bookCh = [
+      { id: 'b1', name: 'Grundsätze', intro: null, sort: 1 },
+      { id: 'b2', name: 'Schussverletzungen', intro: null, sort: 2 },
+      { id: 'b3', name: 'Operationen', intro: 'Operationen sind erst ab Assistenzarzt und nach Freigabe des Ausbilders gestattet!\nStudenten dürfen nur unter Anleitung des Ausbilders operieren!', sort: 3 }
+    ];
+    const bookEn = [
+      { id: 'e1', chapter_id: 'b1', title: 'Grundsätzliches', symptoms: null, treatment: '• Lebensbedrohliche Verletzungen haben Vorrang!\n• Bei JEDER Behandlung MÜSSEN Mundschutz & Handschuhe getragen werden!', aftercare: null, sort: 1 },
+      { id: 'e2', chapter_id: 'b2', title: 'Streifschuss', symptoms: '• Blutende Wunde, meist an Arm, Bein oder Ohr\n• Schmerzen & mögliche Schwellung', treatment: '1. Blutung stillen:\n➔ Durch direkten Druck oder Abbinden stoppen.\n2. Wunde reinigen:\n➔ Säubern & desinfizieren.\n➔ Bei Natives wird Karbol anstelle von Alkohol verwendet!\n3. Wunde vernähen und Aktivkohle-Salbe auftragen', aftercare: 'Nachsorge -nach jeder Behandlung-\n1. Schmerzmittel und Aktivkohle-Salbe mitgeben\n2. Nach 3-4 Tagen Kontrolle\n\nNachbehandlung:\n1. Verband entfernen\n2. Fäden ziehen', sort: 1 },
+      { id: 'e3', chapter_id: 'b2', title: 'Durchschuss', symptoms: '• Blutende Ein- & Austrittswunde', treatment: '1. Blutung stillen\n2. Wunde reinigen\n3. Auf innere Verletzungen prüfen', aftercare: 'Nachsorge:\n1. Nach 3-4 Tagen Kontrolle', sort: 2 }
+    ];
+    const resp = [
+      { id: 'r1', grp: 'Direktion', title: 'Direktorin', people: 'Dr. Mary-Beth Gaskill', sort: 1 },
+      { id: 'r2', grp: 'Fachbereiche', title: 'Pharmazie', people: 'Rosie Bolt\nJax Carter', sort: 2 },
+      { id: 'r3', grp: 'Praxisleitung', title: 'Saint Denis', people: 'Percival Harrington – Oberarzt', sort: 3 }
+    ];
     const cities = [{ id: 'c1', name: 'Saint Denis', sort: 1 }, { id: 'c2', name: 'Valentine', sort: 2 }, { id: 'c3', name: 'Rhodes', sort: 3 }, { id: 'c4', name: 'Strawberry', sort: 4 }, { id: 'c5', name: 'Blackwater', sort: 5 }];
     const duty = [
       { id: 'd1', user_id: 'u2', city_id: 'c2', city_name: 'Valentine', started_at: iso(now - 1.5 * H), ended_at: null },
@@ -290,7 +320,16 @@
     ];
     return {
       async join() { return clone(me()); },
-      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at), meds: [...meds].sort((a, b) => a.sort - b.sort) }); },
+      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at), meds: [...meds].sort((a, b) => a.sort - b.sort), bookCh, bookEn, resp, respReady: true }); },
+      async saveBookChapter(c) { if (c.id) { Object.assign(bookCh.find(x => x.id === c.id), { name: c.name, intro: c.intro || null }); return c.id; } const n = { id: id(), name: c.name, intro: c.intro || null, sort: Math.max(0, ...bookCh.map(x => x.sort)) + 1 }; bookCh.push(n); return n.id; },
+      async deleteBookChapter(cid) { bookCh.splice(bookCh.findIndex(x => x.id === cid), 1); for (let i = bookEn.length - 1; i >= 0; i--) if (bookEn[i].chapter_id === cid) bookEn.splice(i, 1); },
+      async reorderBookChapters(ids) { ids.forEach((x, i) => { bookCh.find(c => c.id === x).sort = i + 1; }); },
+      async saveBookEntry(e) { if (e.id) { const x = bookEn.find(y => y.id === e.id); if (x.chapter_id !== e.chapter_id) x.sort = Math.max(0, ...bookEn.filter(y => y.chapter_id === e.chapter_id).map(y => y.sort)) + 1; Object.assign(x, e); return e.id; } const n = { ...e, id: id(), sort: Math.max(0, ...bookEn.filter(y => y.chapter_id === e.chapter_id).map(y => y.sort)) + 1 }; bookEn.push(n); return n.id; },
+      async deleteBookEntry(eid) { bookEn.splice(bookEn.findIndex(x => x.id === eid), 1); },
+      async reorderBookEntries(cid, ids) { ids.forEach((x, i) => { bookEn.find(e => e.id === x).sort = i + 1; }); },
+      async saveResp(r) { if (r.id) Object.assign(resp.find(x => x.id === r.id), r); else resp.push({ ...r, id: id(), sort: Math.max(0, ...resp.map(x => x.sort)) + 1 }); return true; },
+      async deleteResp(rid) { resp.splice(resp.findIndex(x => x.id === rid), 1); },
+      async reorderResp(ids) { ids.forEach((x, i) => { resp.find(r => r.id === x).sort = i + 1; }); },
       async saveMed(m) { if (!m.name?.trim()) throw new Error('Bitte einen Namen angeben.'); const row = { name: m.name.trim(), updated_at: iso(Date.now()), updated_by: ME }; ['category', 'ingredient', 'usage', 'effect', 'recommendation', 'natives', 'notes', 'price', 'recipe'].forEach(k => { row[k] = m[k] || null; }); if (m.id) Object.assign(meds.find(x => x.id === m.id), row); else meds.push({ id: id(), sort: Math.max(0, ...meds.map(x => x.sort)) + 1, ...row }); },
       async deleteMed(mid) { meds.splice(meds.findIndex(x => x.id === mid), 1); },
       async reorderMeds(ids) { ids.forEach((mid, i) => { meds.find(x => x.id === mid).sort = i + 1; }); },
@@ -370,6 +409,9 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_member_roles' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_cities' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_medications' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_book_chapters' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_book_entries' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_responsibilities' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_settings' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_duty' }, () => { S.dutyLog = null; scheduleReload(); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'arr_notifications', filter: `user_id=eq.${S.user.id}` }, payload => {
@@ -409,7 +451,7 @@
   async function show(page, arg) {
     if (!S.entered) return;
     if (page === 'admin' && !adminTabs().length) page = 'overview';
-    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view' };
+    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view' };
     if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
     S.page = page; S.arg = arg;
@@ -434,7 +476,7 @@
   // ───────────── Rendering ─────────────
   function renderAll() { renderIdentity(); renderBadges(); renderPresence(); renderPage(S.page); }
   function renderPage(page) {
-    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
+    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
     $$('.needs-post').forEach(el => el.classList.toggle('hidden', !can('forum_new')));
     $$('.needs-reply').forEach(el => el.classList.toggle('hidden', !can('forum_reply')));
     $$('.needs-calendar').forEach(el => el.classList.toggle('hidden', !can('events_create')));
@@ -485,6 +527,7 @@
 
   function renderOverview() {
     renderDutyBoard();
+    renderRespBoard();
     const members = activeMembers();
     $('#stat-members').textContent = String(members.length);
     $('#stat-members-sub').textContent = `${S.roles.length} Rollen im Team`;
@@ -817,6 +860,129 @@
           return `<div class="wcard"><div class="arow">${avatar(p)}<div class="admin-who"><b><button type="button" class="link-name" data-member="${id}">${esc(nameOf(id))}</button> <span class="warnb">⚠️ ${act} aktiv${lim ? ' / ' + lim : ''}</span></b>${toInfo(p)}</div><div class="arow-actions">${modButtons(p)}</div></div>
             <div class="wlist">${l.map(w => { const gone = new Date(w.created_at).getTime() < min; return `<div class="wrow ${gone ? 'gone' : ''}"><span>${esc(w.reason)}<small>${fmt(w.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })} · von ${esc(nameOf(w.by_id))}${gone ? ' · verfallen' : ''}</small></span>${can('warns_delete') && outranks(p) ? `<button type="button" class="icon-button small-icon" data-wdel="${w.id}" aria-label="Verwarnung löschen" title="Löschen">✕</button>` : ''}</div>`; }).join('')}</div></div>`;
         }).join('') : `<p class="muted empty-line">${q ? 'Nichts gefunden.' : 'Keine Verwarnungen. 🎉'}</p>`}</div>`;
+    });
+  }
+
+  // ───────────── Lehrbuch ─────────────
+  const bookChapters = () => S.bookCh.slice().sort((a, b) => a.sort - b.sort);
+  const bookEntries = cid => S.bookEn.filter(e => e.chapter_id === cid).sort((a, b) => a.sort - b.sort);
+  // Text aus dem Lehrbuch übersichtlich formatieren (Schritte, Pfeile, Aufzählungen, Zwischenüberschriften)
+  function fmtBook(text, q) {
+    if (!text) return '<p class="muted">–</p>';
+    const lines = String(text).split('\n').map(l => l.replace(/\s+$/, ''));
+    const hi = s => { let h = esc(s).replace(/\b(Natives?|Nativs?)\b/g, '<mark class="nat-mark">$1</mark>'); if (q) { const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'); h = h.replace(/(<[^>]+>)|([^<]+)/g, (m, tag, txt) => tag || txt.replace(re, '<mark class="q-mark">$1</mark>')); } return h; };
+    const out = [];
+    lines.forEach((raw, i) => {
+      const l = raw.trim(); if (!l) { out.push('<div class="bk-gap"></div>'); return; }
+      const next = (lines[i + 1] || '').trim();
+      let m;
+      if ((m = l.match(/^(\d+[a-z]?(?:\.\d+)?)\.?\s*(.*)$/)) && /^\d/.test(l) && (l.match(/^\d+[a-z]?(\.\d+)?\./) || l.match(/^\d+[a-z]?\s/))) out.push(`<div class="bk-step"><span class="bk-num">${esc(m[1])}</span><div>${hi(m[2])}</div></div>`);
+      else if (/^(➔|->|→)/.test(l)) out.push(`<div class="bk-arrow">${hi(l.replace(/^(➔|->|→)\s*/, ''))}</div>`);
+      else if (/^[•\-–]/.test(l)) out.push(`<div class="bk-bullet">${hi(l.replace(/^[•\-–]\s*/, ''))}</div>`);
+      else if (/:$/.test(l) || (l.length < 60 && !/[.!?)]$/.test(l) && /^(\d|➔|•|-)/.test(next))) out.push(`<div class="bk-sub">${hi(l.replace(/:$/, ''))}</div>`);
+      else out.push(`<p>${hi(l)}</p>`);
+    });
+    return out.join('');
+  }
+  function renderBook() {
+    const el = $('#book-body'); if (!el) return;
+    const edit = can('book_edit'), chs = bookChapters();
+    $('#book-new-ch')?.classList.toggle('hidden', !edit); $('#book-new-en')?.classList.toggle('hidden', !edit || !chs.length);
+    if (!S.bookSel || !chs.some(c => c.id === S.bookSel)) S.bookSel = chs[0]?.id || null;
+    const q = (S.bookQ || '').trim().toLowerCase();
+    const nav = chs.map((c, i) => `<div class="bk-nav-item ${c.id === S.bookSel && !q ? 'active' : ''}"><button type="button" class="bk-nav-btn" data-book-ch="${c.id}"><span>${esc(c.name)}</span><small>${bookEntries(c.id).length || ''}</small></button>${edit ? `<span class="mv bk-nav-mv"><button type="button" class="mvb" data-bc-move="-1" data-bc-id="${c.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-bc-move="1" data-bc-id="${c.id}" aria-label="Nach unten" ${i === chs.length - 1 ? 'disabled' : ''}>▼</button></span>` : ''}</div>`).join('');
+    let content;
+    if (q) {
+      const hits = S.bookEn.filter(e => [e.title, e.symptoms, e.treatment, e.aftercare].some(v => (v || '').toLowerCase().includes(q)));
+      const chHits = chs.filter(c => (c.intro || '').toLowerCase().includes(q) || c.name.toLowerCase().includes(q));
+      content = `<div class="bk-head"><div><p class="eyebrow">SUCHE</p><h2>${hits.length} ${hits.length === 1 ? 'Treffer' : 'Treffer'} für „${esc(S.bookQ.trim())}“</h2></div></div>
+        ${chHits.filter(c => c.intro).map(c => `<div class="bk-intro"><b>${esc(c.name)}</b>${fmtBook(c.intro, q)}</div>`).join('')}
+        ${hits.length ? hits.sort((a, b) => (chs.findIndex(c => c.id === a.chapter_id) - chs.findIndex(c => c.id === b.chapter_id)) || a.sort - b.sort).map(e => bookCard(e, true, q, true)).join('') : (chHits.length ? '' : '<div class="panel"><p class="muted empty-line">Nichts gefunden.</p></div>')}`;
+    } else if (S.bookSel) {
+      const c = chs.find(x => x.id === S.bookSel), list = bookEntries(c.id);
+      content = `<div class="bk-head"><div><p class="eyebrow">KAPITEL ${chs.indexOf(c) + 1} VON ${chs.length}</p><h2>${esc(c.name)}</h2></div><div class="bk-head-actions">${list.length > 1 ? `<button type="button" class="button ghost sm-btn" data-book-all>${S.bookOpenAll ? 'Alle zuklappen' : 'Alle aufklappen'}</button>` : ''}${edit ? `<button type="button" class="icon-button small-icon" data-book-ch-edit="${c.id}" title="Kapitel bearbeiten" aria-label="Kapitel bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-book-ch-del="${c.id}" title="Kapitel löschen" aria-label="Kapitel löschen">🗑</button>` : ''}</div></div>
+        ${c.intro ? `<div class="bk-intro">${fmtBook(c.intro)}</div>` : ''}
+        ${list.map((e, i) => bookCard(e, S.bookOpenAll || S.bookOpen === e.id || list.length === 1, '', false, i, list.length)).join('') || (c.intro ? '' : `<div class="panel"><p class="muted empty-line">Noch keine Einträge in diesem Kapitel.</p></div>`)}
+        <div class="bk-pager">${chs.indexOf(c) > 0 ? `<button type="button" class="button ghost" data-book-ch="${chs[chs.indexOf(c) - 1].id}">← ${esc(chs[chs.indexOf(c) - 1].name)}</button>` : '<span></span>'}${chs.indexOf(c) < chs.length - 1 ? `<button type="button" class="button ghost" data-book-ch="${chs[chs.indexOf(c) + 1].id}">${esc(chs[chs.indexOf(c) + 1].name)} →</button>` : ''}</div>`;
+    } else content = '<div class="panel"><p class="muted empty-line">Das Lehrbuch ist noch leer.</p></div>';
+    el.innerHTML = `<div class="bk-layout"><aside class="bk-nav panel"><label class="search-box"><span>⌕</span><input id="book-search" placeholder="Im Lehrbuch suchen …" value="${esc(S.bookQ || '')}"></label><p class="eyebrow bk-nav-cap">KAPITEL</p><div class="bk-nav-list">${nav}</div></aside><div class="bk-main" id="book-main">${content}</div></div>`;
+  }
+  function bookCard(e, open, q, showCh, i, n) {
+    const edit = can('book_edit'), ch = S.bookCh.find(c => c.id === e.chapter_id);
+    const [t1, ...tRest] = e.title.split('\n');
+    const natives = /nativ/i.test([e.symptoms, e.treatment, e.aftercare].join(' '));
+    const cols = [['Symptome & Erkennen', '🩺', e.symptoms, 'sym'], ['Vorgehen & Behandlung', '⚕', e.treatment, 'tre'], ['Nachsorge & Nachbehandlung', '↻', e.aftercare, 'aft']].filter(c => c[2]);
+    return `<article class="bk-card panel ${open ? 'open' : ''}" data-entry="${e.id}"><div class="bk-card-head" data-book-toggle="${e.id}" role="button" tabindex="0" aria-expanded="${open}">
+      <div class="bk-card-title">${showCh && ch ? `<span class="bk-ch-tag">${esc(ch.name)}</span>` : ''}<h3>${q ? fmtBook(t1, q).replace(/^<p>|<\/p>$/g, '') : esc(t1)}</h3>${tRest.length ? `<small>${esc(tRest.join(' '))}</small>` : ''}</div>
+      <div class="bk-card-meta">${natives ? '<span class="nat-chip ok" title="Enthält Hinweise für Natives">Natives</span>' : ''}${edit && !showCh ? `<span class="mv" data-stop><button type="button" class="mvb" data-be-move="-1" data-be-id="${e.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-be-move="1" data-be-id="${e.id}" aria-label="Nach unten" ${i === n - 1 ? 'disabled' : ''}>▼</button></span>` : ''}${edit ? `<button type="button" class="icon-button small-icon" data-book-en-edit="${e.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-book-en-del="${e.id}" title="Löschen" aria-label="Löschen">🗑</button>` : ''}<span class="bk-chev">⌄</span></div></div>
+      <div class="bk-card-body"><div class="bk-cols cols-${cols.length}">${cols.map(([l, ic, v, k]) => `<section class="bk-col ${k}"><h4><span>${ic}</span>${l}</h4>${fmtBook(v, q)}</section>`).join('')}</div></div></article>`;
+  }
+  function openBookChapterEditor(cid) {
+    const c = cid ? S.bookCh.find(x => x.id === cid) : null;
+    modal({
+      eyebrow: 'LEHRBUCH', title: c ? 'Kapitel bearbeiten' : 'Neues Kapitel', submit: c ? 'Speichern' : 'Anlegen',
+      body: `<label class="field">Kapitelname<input name="name" maxlength="80" required value="${esc(c?.name || '')}" placeholder="z. B. Schussverletzungen"></label>
+        <label class="field">Einleitung / Hinweis (optional)<textarea name="intro" maxlength="2000" rows="4" placeholder="Wird oben im Kapitel hervorgehoben angezeigt.">${esc(c?.intro || '')}</textarea></label>`,
+      onSubmit: async fd => {
+        const name = String(fd.get('name') || '').trim(); if (!name) { toast('Bitte einen Namen angeben.'); return false; }
+        const id = await guarded(() => api.saveBookChapter({ id: c?.id, name, intro: String(fd.get('intro') || '') }), c ? 'Kapitel gespeichert ✓' : 'Kapitel angelegt ✓');
+        if (!id) return false;
+        if (!c && typeof id === 'string') S.bookSel = id;
+        await reload(); return true;
+      }
+    });
+  }
+  function openBookEntryEditor(eid) {
+    const e = eid ? S.bookEn.find(x => x.id === eid) : null, chs = bookChapters();
+    const cur = e?.chapter_id || S.bookSel || chs[0]?.id;
+    modal({
+      eyebrow: 'LEHRBUCH', title: e ? 'Eintrag bearbeiten' : 'Neuer Eintrag', submit: e ? 'Speichern' : 'Anlegen',
+      body: `<div class="form-grid"><label class="field">Kapitel<select class="select-box" name="chapter_id">${chs.map(c => `<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label><label class="field">Titel<input name="title" maxlength="200" required value="${esc((e?.title || '').replace(/\n/g, ' '))}" placeholder="z. B. Streifschuss"></label></div>
+        <p class="muted admin-hint">Tipp: Zeilen mit „1.“ werden als Schritte, mit „➔“ als Unterpunkte und mit „•“ oder „-“ als Aufzählung angezeigt. Zeilen mit „:“ am Ende werden Zwischenüberschriften.</p>
+        <label class="field">🩺 Symptome & Erkennen<textarea name="symptoms" maxlength="3000" rows="5">${esc(e?.symptoms || '')}</textarea></label>
+        <label class="field">⚕ Vorgehen & Behandlung<textarea name="treatment" maxlength="6000" rows="9">${esc(e?.treatment || '')}</textarea></label>
+        <label class="field">↻ Nachsorge & Nachbehandlung<textarea name="aftercare" maxlength="4000" rows="6">${esc(e?.aftercare || '')}</textarea></label>`,
+      onSubmit: async fd => {
+        const row = { id: e?.id }; ['chapter_id', 'title', 'symptoms', 'treatment', 'aftercare'].forEach(k => { row[k] = String(fd.get(k) || '').trim(); });
+        if (!row.title) { toast('Bitte einen Titel angeben.'); return false; }
+        const id = await guarded(() => api.saveBookEntry(row), e ? 'Eintrag gespeichert ✓' : 'Eintrag angelegt ✓');
+        if (!id) return false;
+        S.bookSel = row.chapter_id; S.bookOpen = typeof id === 'string' ? id : e?.id; S.bookQ = '';
+        await reload(); return true;
+      }
+    });
+  }
+  function askDeleteBookChapter(cid) {
+    const c = S.bookCh.find(x => x.id === cid); if (!c) return; const n = bookEntries(cid).length;
+    modal({ eyebrow: 'LEHRBUCH', title: 'Kapitel löschen?', submit: 'Endgültig löschen', danger: true,
+      body: `<p class="muted">Soll das Kapitel <b>${esc(c.name)}</b>${n ? ` mit <b>${n} ${n === 1 ? 'Eintrag' : 'Einträgen'}</b>` : ''} gelöscht werden? Das kann nicht rückgängig gemacht werden.</p>`,
+      onSubmit: async () => { const ok = await guarded(() => api.deleteBookChapter(cid), 'Kapitel gelöscht.'); if (ok) { S.bookSel = null; await reload(); } return ok; } });
+  }
+
+  // ───────────── Zuständigkeiten (Übersicht) ─────────────
+  const respSorted = () => S.resp.slice().sort((a, b) => a.sort - b.sort);
+  function renderRespBoard() {
+    const el = $('#resp-board'); if (!el) return;
+    const show = S.respReady && can('resp_view');
+    el.classList.toggle('hidden', !show); if (!show) return;
+    const edit = can('resp_edit'), all = respSorted();
+    const groups = [...new Set(all.map(r => r.grp))];
+    const person = line => { const [n, ...role] = line.split(/\s+[–-]\s+/); const p = S.profiles.find(x => x.status === 'active' && x.display_name.toLowerCase().replace(/^dr\.\s*/, '') === n.trim().toLowerCase().replace(/^dr\.\s*/, '')); return `<div class="resp-person">${p ? avatar(p) : `<div class="avatar avatar-sm resp-av">${esc(initials(n))}</div>`}<span>${p ? `<button type="button" class="link-name" data-member="${p.id}">${esc(n.trim())}</button>` : `<b>${esc(n.trim())}</b>`}${role.length ? `<small>${esc(role.join(' – '))}</small>` : ''}</span></div>`; };
+    el.innerHTML = `<div class="panel-head"><div><p class="eyebrow">WER IST WOFÜR ZUSTÄNDIG?</p><h3>Zuständigkeiten</h3></div>${edit ? '<button type="button" class="button ghost sm-btn" data-resp-new>＋ Eintrag</button>' : ''}</div>
+      ${groups.length ? `<div class="resp-groups">${groups.map(g => { const list = all.filter(r => r.grp === g); return `<div class="resp-group"><p class="resp-group-title">${esc(g)}</p><div class="resp-cards">${list.map((r, i) => `<div class="resp-card"><div class="resp-card-head"><b>${esc(r.title)}</b>${edit ? `<span class="resp-actions"><button type="button" class="mvb" data-rs-move="-1" data-rs-id="${r.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rs-move="1" data-rs-id="${r.id}" aria-label="Nach unten" ${i === list.length - 1 ? 'disabled' : ''}>▼</button><button type="button" class="mvb" data-resp-edit="${r.id}" aria-label="Bearbeiten" title="Bearbeiten">✎</button><button type="button" class="mvb danger" data-resp-del="${r.id}" aria-label="Löschen" title="Löschen">🗑</button></span>` : ''}</div>${(r.people || '').split('\n').filter(x => x.trim()).map(person).join('') || '<p class="muted">Noch niemand eingetragen.</p>'}</div>`).join('')}</div></div>`; }).join('')}</div>` : '<p class="muted empty-line">Noch keine Zuständigkeiten eingetragen.</p>'}`;
+  }
+  function openRespEditor(rid) {
+    const r = rid ? S.resp.find(x => x.id === rid) : null, groups = [...new Set(respSorted().map(x => x.grp))];
+    modal({
+      eyebrow: 'ZUSTÄNDIGKEITEN', title: r ? 'Eintrag bearbeiten' : 'Neuer Eintrag', submit: r ? 'Speichern' : 'Anlegen',
+      body: `<div class="form-grid"><label class="field">Bereich<input name="grp" maxlength="60" required list="resp-grp-list" value="${esc(r?.grp || groups[0] || '')}" placeholder="z. B. Fachbereiche"><datalist id="resp-grp-list">${groups.map(g => `<option value="${esc(g)}">`).join('')}</datalist></label><label class="field">Bezeichnung<input name="title" maxlength="80" required value="${esc(r?.title || '')}" placeholder="z. B. Pharmazie oder Saint Denis"></label></div>
+        <label class="field">Zuständige Personen (eine pro Zeile)<textarea name="people" maxlength="600" rows="5" placeholder="Rosie Bolt – Direktion&#10;Jax Carter">${esc(r?.people || '')}</textarea></label>
+        <p class="muted admin-hint">Optional mit „ – Funktion“ hinter dem Namen. Stimmt der Name mit einem Mitglied überein, wird sein Profil verlinkt.</p>`,
+      onSubmit: async fd => {
+        const row = { id: r?.id }; ['grp', 'title', 'people'].forEach(k => { row[k] = String(fd.get(k) || '').trim(); });
+        if (!row.grp || !row.title) { toast('Bitte Bereich und Bezeichnung angeben.'); return false; }
+        const ok = await guarded(() => api.saveResp(row), 'Gespeichert ✓'); if (ok) await reload(); return !!ok;
+      }
     });
   }
 
@@ -1375,7 +1541,7 @@
 
   // ───────────── Klicks (zentral) ─────────────
   document.addEventListener('click', async e => {
-    const t = e.target.closest('button, [data-day], [data-med-view]'); if (!t) return;
+    const t = e.target.closest('button, [data-day], [data-med-view], [data-book-toggle]'); if (!t) return;
     const d = t.dataset;
     if (t.closest('#auth-view, #pending-view')) return;
     if (d.page) { if (d.filter) { $('#member-filter').value = d.filter; } if ($('#modal').open) $('#modal').close(); go(d.page); return; }
@@ -1431,6 +1597,21 @@
     if (d.userNew !== undefined) return openAdminUserEditor();
     if (d.userLink) return makeUserLink(d.userLink);
     if (d.userPurge) return askPurgeUser(d.userPurge);
+    if (d.bookCh) { S.bookSel = d.bookCh; S.bookQ = ''; S.bookOpen = null; S.bookOpenAll = false; renderBook(); $('#book-main')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+    if (d.bookAll !== undefined) { S.bookOpenAll = !S.bookOpenAll; S.bookOpen = null; return renderBook(); }
+    if (d.bookNewCh !== undefined) return openBookChapterEditor(null);
+    if (d.bookNewEn !== undefined) return openBookEntryEditor(null);
+    if (d.bookChEdit) return openBookChapterEditor(d.bookChEdit);
+    if (d.bookChDel) return askDeleteBookChapter(d.bookChDel);
+    if (d.bookEnEdit) return openBookEntryEditor(d.bookEnEdit);
+    if (d.bookEnDel) { if (!armed(t, '✓?')) return; if (await guarded(() => api.deleteBookEntry(d.bookEnDel), 'Eintrag gelöscht.')) await reload(); return; }
+    if (d.bcMove) { const list = bookChapters(), i = list.findIndex(c => c.id === d.bcId), j = i + Number(d.bcMove); if (i < 0 || j < 0 || j >= list.length) return; const ids = list.map(c => c.id); [ids[i], ids[j]] = [ids[j], ids[i]]; if (await guarded(() => api.reorderBookChapters(ids))) await reload(); return; }
+    if (d.beMove) { const e = S.bookEn.find(x => x.id === d.beId); if (!e) return; const list = bookEntries(e.chapter_id), i = list.indexOf(e), j = i + Number(d.beMove); if (j < 0 || j >= list.length) return; const ids = list.map(x => x.id); [ids[i], ids[j]] = [ids[j], ids[i]]; if (await guarded(() => api.reorderBookEntries(e.chapter_id, ids))) await reload(); return; }
+    if (d.bookToggle) { if (S.bookOpenAll) { S.bookOpenAll = false; S.bookOpen = null; } else S.bookOpen = S.bookOpen === d.bookToggle ? null : d.bookToggle; const card = t.closest('.bk-card'); if (card && !(S.bookQ || '').trim()) { renderBook(); document.querySelector(`[data-entry="${d.bookToggle}"]`)?.scrollIntoView({ block: 'nearest' }); } else card?.classList.toggle('open'); return; }
+    if (d.respNew !== undefined) return openRespEditor(null);
+    if (d.respEdit) return openRespEditor(d.respEdit);
+    if (d.respDel) { if (!armed(t, '✓?')) return; if (await guarded(() => api.deleteResp(d.respDel), 'Gelöscht.')) await reload(); return; }
+    if (d.rsMove) { const all = respSorted(), r = all.find(x => x.id === d.rsId); if (!r) return; const same = all.filter(x => x.grp === r.grp), k = same.indexOf(r), o = same[k + Number(d.rsMove)]; if (!o) return; const ids = all.map(x => x.id), a = ids.indexOf(r.id), b = ids.indexOf(o.id); [ids[a], ids[b]] = [ids[b], ids[a]]; if (await guarded(() => api.reorderResp(ids))) await reload(); return; }
     if (d.medNew !== undefined) return openMedEditor(null);
     if (d.medEdit) return openMedEditor(d.medEdit);
     if (d.medView) return openMedView(d.medView);
@@ -1564,6 +1745,7 @@
     if (t.id === 'w-search') { S.wQ = t.value; renderAdmin(); }
     if (t.id === 'log-search') { S.logQ = t.value; renderLog(); }
     if (t.id === 'med-search') { S.medQ = t.value; renderMedRows(); }
+    if (t.id === 'book-search') { S.bookQ = t.value; const pos = t.selectionStart; renderBook(); const i = $('#book-search'); i?.focus(); i?.setSelectionRange(pos, pos); }
     if (t.id === 'ue-user') t.dataset.touched = '1';
     if (t.id === 'ue-name' && $('#ue-user') && !$('#ue-user').dataset.touched && !$('#ue-user').dataset.fixed) $('#ue-user').value = t.value.toLowerCase().replace(/^dr\.\s*/, '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').trim().replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '').slice(0, 30);
   });
