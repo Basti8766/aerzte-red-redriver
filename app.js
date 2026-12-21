@@ -76,7 +76,7 @@
     if (sameDay(d, tm)) return 'Morgen';
     return fmt(d, { weekday: 'long' });
   }
-  function toast(message, ms = 3000) { const el = $('#toast'); el.textContent = message; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms); }
+  function toast(message, ms = 3000) { const el = $('#toast'), m = $('#modal'); const host = m?.open ? m : document.body; if (el.parentNode !== host) host.appendChild(el); el.textContent = message; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms); }
   function errMsg(e) {
     const m = e?.message || String(e || 'Unbekannter Fehler');
     if (/Invalid login credentials/i.test(m)) return 'E-Mail oder Passwort ist falsch.';
@@ -1230,7 +1230,7 @@
     try { const ok = await fn(new FormData($('#modal-form'))); if (ok !== false && modalSubmit === fn) $('#modal').close(); }
     finally { btn.disabled = false; }
   });
-  $('#modal').addEventListener('close', () => { if ($('#modal').open) return; modalSubmit = null; $('#modal-fields').innerHTML = ''; });
+  $('#modal').addEventListener('close', () => { if ($('#modal').open) return; modalSubmit = null; $('#modal-fields').innerHTML = ''; const t = $('#toast'); if (t.parentNode !== document.body) document.body.appendChild(t); });
 
   // ───────────── Formulare: Beitrag & Termin ─────────────
   function openPostEditor(pid) {

@@ -232,3 +232,4 @@ body.light .duty-city{background:#f7faf7}
 body.light .copy-row input{background:#f7faf7}
 .field-hint{margin-top:-8px}
 .status-pill.invited{background:#1f2f45;color:#8fb6e8}
+.modal .toast{z-index:30}
