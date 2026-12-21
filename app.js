@@ -27,16 +27,23 @@
     warn_settings: 'Verwarnungs-Regeln ändern', view_log: 'Protokoll sehen', broadcast: 'Rundschreiben senden',
     manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
     meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
-    book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten'
+    book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
+    absence_others: 'Abwesenheiten anderer setzen', quals_edit: 'Fachbereiche & Eid vergeben',
+    contacts_view: 'Adressbuch ansehen', contacts_edit: 'Adressbuch bearbeiten', applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_manage: 'Kündigungen verwalten',
+    pharma_view: 'Pharmazie ansehen', pharma_edit: 'Pharmazie bearbeiten', pharma_cash: 'Kassenbuch sehen & führen', equip_view: 'Ausrüstung ansehen', equip_edit: 'Ausrüstung verwalten'
   };
   const PGROUPS = [
     ['Forum', ['forum_read', 'forum_new', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'announce']],
     ['Kalender', ['events_view', 'events_create', 'events_edit_own', 'events_rsvp', 'events_rsvp_view']],
-    ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit']],
+    ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit', 'absence_others', 'quals_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
     ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'users_delete', 'warn_settings', 'view_log', 'broadcast']],
     ['Medikamente', ['meds_view', 'meds_edit']],
     ['Lehrbuch', ['book_view', 'book_edit']],
+    ['Adressbuch', ['contacts_view', 'contacts_edit']],
+    ['Pharmazie', ['pharma_view', 'pharma_edit', 'pharma_cash']],
+    ['Ausrüstung', ['equip_view', 'equip_edit']],
+    ['Personal', ['applicants_view', 'applicants_edit', 'resign_manage']],
     ['Übersicht', ['resp_view', 'resp_edit']],
     ['Dienst', ['manage_cities', 'duty_log', 'duty_edit', 'duty_delete_log']]
   ];
@@ -47,12 +54,12 @@
     general: { tag: 'ALLGEMEINES', cls: 'tag-green', label: 'Allgemeines' },
     questions: { tag: 'FRAGE', cls: 'tag-blue', label: 'Fragen & Hilfe' }
   };
-  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
+  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', contacts: 'Adressbuch', pharma: 'Pharmazie', equip: 'Ausrüstung', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
   const RSVP = { yes: 'Zusage', maybe: 'Vielleicht', no: 'Absage' };
 
   // ───────────── Zustand ─────────────
   const S = {
-    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {}, cities: [], onDuty: [], dutyLog: null, meds: [], bookCh: [], bookEn: [], resp: [], respReady: false,
+    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {}, cities: [], onDuty: [], dutyLog: null, meds: [], bookCh: [], bookEn: [], resp: [], respReady: false, records: [], recQ: {}, sub: {},
     online: new Set(), page: 'overview', arg: null, forumCat: 'all', calDate: firstOfMonth(new Date()), calView: 'month', adminTab: null,
     lastVisit: 0, entered: false
   };
@@ -143,9 +150,9 @@
     async join(name) { return run(db.rpc('arr_join', { p_name: name || null })); },
     async loadAll() {
       const uid = S.user.id;
-      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty, meds, bookCh, bookEn, resp] = await Promise.all([
+      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty, meds, bookCh, bookEn, resp, records] = await Promise.all([
         run(db.from('arr_roles').select('id,name,color,perms,rank,is_default,created_at').order('rank', { ascending: false })),
-        run(db.from('arr_profiles').select('id,display_name,username,tg,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at')),
+        run(db.from('arr_profiles').select('id,display_name,username,tg,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at,absent_until,absent_reason,qual_vet,qual_aus,qual_pha,oath')),
         run(db.from('arr_posts').select('*').order('created_at', { ascending: false }).limit(500)),
         run(db.from('arr_replies').select('post_id')),
         run(db.from('arr_events').select('*').order('starts_at').limit(1000)),
@@ -161,11 +168,12 @@
         run(db.from('arr_medications').select('*').order('sort')),
         run(db.from('arr_book_chapters').select('*').order('sort')).catch(() => []),
         run(db.from('arr_book_entries').select('*').order('sort')).catch(() => []),
-        run(db.from('arr_responsibilities').select('*').order('sort')).catch(() => null)
+        run(db.from('arr_responsibilities').select('*').order('sort')).catch(() => null),
+        run(db.from('arr_records').select('id,kind,data,sort,created_at').order('sort')).catch(() => [])
       ]);
       const replyCounts = {}; replies.forEach(r => { replyCounts[r.post_id] = (replyCounts[r.post_id] || 0) + 1; });
       const dns = {}; (dnRows || []).forEach(x => { dns[x.user_id] = x.service_number; });
-      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns, cities, onDuty, meds, bookCh, bookEn, resp: resp || [], respReady: resp !== null };
+      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns, cities, onDuty, meds, bookCh, bookEn, resp: resp || [], respReady: resp !== null, records };
     },
     async loadReplies(postId) { return run(db.from('arr_replies').select('*').eq('post_id', postId).order('created_at')); },
     async updateMe(patch) { return run(db.from('arr_profiles').update(patch).eq('id', S.user.id)); },
@@ -215,6 +223,11 @@
     async reorderBookEntries(cid, ids) { return run(db.rpc('arr_reorder_book_entries', { p_chapter: cid, p_ids: ids })); },
     async saveResp(r) { const { id, ...p } = r; return run(db.rpc('arr_save_resp', { p_id: id || null, p })); },
     async deleteResp(id) { return run(db.rpc('arr_delete_resp', { p_id: id })); },
+    async saveRecord(kind, id, data) { return run(db.rpc('arr_save_record', { p_kind: kind, p_id: id || null, p_data: data })); },
+    async deleteRecord(id) { return run(db.rpc('arr_delete_record', { p_id: id })); },
+    async reorderRecords(kind, ids) { return run(db.rpc('arr_reorder_records', { p_kind: kind, p_ids: ids })); },
+    async setAbsence(uid, until, reason) { return run(db.rpc('arr_set_absence', { p_user: uid, p_until: until || null, p_reason: reason || null })); },
+    async setQuals(uid, q) { return run(db.rpc('arr_set_quals', { p_user: uid, p_vet: !!q.qual_vet, p_aus: !!q.qual_aus, p_pha: !!q.qual_pha, p_oath: !!q.oath })); },
     async reorderResp(ids) { return run(db.rpc('arr_reorder_resp', { p_ids: ids })); },
     async deleteMed(id) { return run(db.rpc('arr_delete_med', { p_id: id })); },
     async reorderMeds(ids) { return run(db.rpc('arr_reorder_meds', { p_ids: ids })); },
@@ -256,7 +269,7 @@
     const P = (i, name, rank, status, extra = {}) => ({ id: i, display_name: name, username: uname(name), discord_name: null, character_name: null, bio: null, rank_id: rank, status, is_owner: false, show_online: true, notify_enabled: true, last_seen_at: iso(now - 5 * H), created_at: iso(now - 30 * D), ...extra });
     const profiles = [
       P('u1', 'Dr. Mary-Beth Gaskill', 'k1', 'active', { is_owner: true, service_number: '1', bio: 'Koordiniert die medizinische Versorgung in Valentine.', discord_name: 'marybeth' }),
-      P('u2', 'Dr. Elias Crowe', 'k3', 'active', { service_number: '4', bio: 'Unterwegs zwischen Valentine und Strawberry.' }),
+      P('u2', 'Dr. Elias Crowe', 'k3', 'active', { service_number: '4', bio: 'Unterwegs zwischen Valentine und Strawberry.', tg: '4711', qual_vet: true, oath: true, absent_until: iso(now + 5 * D).slice(0, 10), absent_reason: 'Urlaub' }),
       P('u3', 'Jonah Reed', 'k4', 'active', { bio: 'Bereitschaft und Erstversorgung.' }),
       P('u4', 'Clara Whitmore', 'k2', 'active', { service_number: '2', bio: 'Sprechstunde in Saint Denis.' }),
       P('u5', 'Arthur Bell', 'k5', 'active'),
@@ -314,6 +327,24 @@
       { id: 'r2', grp: 'Fachbereiche', title: 'Pharmazie', people: 'Rosie Bolt\nJax Carter', sort: 2 },
       { id: 'r3', grp: 'Praxisleitung', title: 'Saint Denis', people: 'Percival Harrington – Oberarzt', sort: 3 }
     ];
+    const records = [
+      ['contact', { group: 'Army of the United States', sub: 'Fort Wallace', rank: 'Colonel', name: 'Josie Roberts', tg: '13038', prio: true }],
+      ['contact', { group: 'Army of the United States', sub: 'Ärzteschutz', rank: 'Corporal', name: 'Jack Blackwood', tg: '29798' }],
+      ['contact', { group: 'Marshals & Sheriffs', sub: 'Sheriff Valentine', rank: 'Town Sheriff Valentine', name: 'Garry Galway', tg: '18783', prio: true }],
+      ['contact', { group: 'Justiz', rank: 'Richter', name: 'Katelyn Collins', tg: '26308', prio: true }],
+      ['partner', { company: 'Holy Gun', contact: 'Thomas von Duckstein', tg: '22264', benefits: 'Munition 29$, Waffenöl 23$' }],
+      ['applicant', { name: 'Barry Smith', date: '01.11.', by: 'W.W', tg: '10393', info: 'Kein Stationierungswunsch', reminded: true }],
+      ['applicant', { name: 'Scarlett Sinclaire', date: '16.11.', by: 'K.B.', tg: '35435', info: 'Führungszeugnis da', reminded: true, record: true }],
+      ['resignation', { date: '02.12.', name: 'Walter Stone', rank: 'Assistenzarzt', reason: 'Umzug nach Blackwater' }],
+      ['pharma_stock', { name: 'Bandagen', amount: '3171' }], ['pharma_stock', { name: 'Vitamin-Serum / Ausdauer', target: '300', amount: '200' }], ['pharma_stock', { name: 'Heilsalbe', amount: '0', target: '50' }],
+      ['pharma_sale', { product: 'Vitaminspritze', qty: '5', buyer: 'Sophia Clark', date: '10.11', doctor: 'J. Hunter' }],
+      ['pharma_cash', { date: '08.11', staff: 'James Hunter', party: 'Lucky Horse Ranch', item: '50x Tierwasser, 50x Tierfutter', delivered: true, paid: true, income: 300 }],
+      ['pharma_cash', { date: '12.11', staff: 'Rose Claymore', party: 'Katelyn Slade', item: '2000x Schwefel', ordered: true, expense: 1200 }],
+      ['pharma_collect', { item: 'Orangen', amount: '500', who: 'Florence' }],
+      ['horse', { name: 'Anis', sex: 'Hengst', stall: '46545', status: 'Im Stall', info: '11 Jahre' }], ['horse', { name: 'Henry', sex: 'Hengst', stall: '106275', status: 'Im Einsatz', recipient: 'Kate Brown', issued_at: '20.04.1899', issued_by: 'Rosie' }],
+      ['carriage', { name: 'Praxis-Kutsche Rhodes', status: 'Im Einsatz', recipient: 'Jonathan Starrk', issued_at: '12.04.1899', issued_by: 'Daniel' }],
+      ['weapon', { model: 'Navy', serial: '1705058675-2005', status: 'Im Lager' }], ['weapon', { model: 'LeMat', serial: '1707846487-7052', status: 'Im Einsatz', recipient: 'Judith Rembrandt', approved_by: 'Cassandra' }]
+    ].map(([kind, data], i) => ({ id: 'rc' + i, kind, data, sort: i + 1, created_at: iso(now) }));
     const cities = [{ id: 'c1', name: 'Saint Denis', sort: 1 }, { id: 'c2', name: 'Valentine', sort: 2 }, { id: 'c3', name: 'Rhodes', sort: 3 }, { id: 'c4', name: 'Strawberry', sort: 4 }, { id: 'c5', name: 'Blackwater', sort: 5 }];
     const duty = [
       { id: 'd1', user_id: 'u2', city_id: 'c2', city_name: 'Valentine', started_at: iso(now - 1.5 * H), ended_at: null },
@@ -323,7 +354,7 @@
     ];
     return {
       async join() { return clone(me()); },
-      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at), meds: [...meds].sort((a, b) => a.sort - b.sort), bookCh, bookEn, resp, respReady: true }); },
+      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at), meds: [...meds].sort((a, b) => a.sort - b.sort), bookCh, bookEn, resp, respReady: true, records }); },
       async saveBookChapter(c) { if (c.id) { Object.assign(bookCh.find(x => x.id === c.id), { name: c.name, intro: c.intro || null }); return c.id; } const n = { id: id(), name: c.name, intro: c.intro || null, sort: Math.max(0, ...bookCh.map(x => x.sort)) + 1 }; bookCh.push(n); return n.id; },
       async deleteBookChapter(cid) { bookCh.splice(bookCh.findIndex(x => x.id === cid), 1); for (let i = bookEn.length - 1; i >= 0; i--) if (bookEn[i].chapter_id === cid) bookEn.splice(i, 1); },
       async reorderBookChapters(ids) { ids.forEach((x, i) => { bookCh.find(c => c.id === x).sort = i + 1; }); },
@@ -332,6 +363,11 @@
       async reorderBookEntries(cid, ids) { ids.forEach((x, i) => { bookEn.find(e => e.id === x).sort = i + 1; }); },
       async saveResp(r) { if (r.id) Object.assign(resp.find(x => x.id === r.id), r); else resp.push({ ...r, id: id(), sort: Math.max(0, ...resp.map(x => x.sort)) + 1 }); return true; },
       async deleteResp(rid) { resp.splice(resp.findIndex(x => x.id === rid), 1); },
+      async saveRecord(kind, rid, data) { if (rid) { records.find(x => x.id === rid).data = data; return rid; } const r = { id: id(), kind, data, sort: Math.max(0, ...records.filter(x => x.kind === kind).map(x => x.sort)) + 1, created_at: iso(Date.now()) }; records.push(r); return r.id; },
+      async deleteRecord(rid) { records.splice(records.findIndex(x => x.id === rid), 1); },
+      async reorderRecords(kind, ids) { ids.forEach((x, i) => { records.find(r => r.id === x).sort = i + 1; }); },
+      async setAbsence(uid, until, reason) { Object.assign(profiles.find(p => p.id === uid), { absent_until: until || null, absent_reason: until ? (reason || null) : null }); },
+      async setQuals(uid, q) { Object.assign(profiles.find(p => p.id === uid), { qual_vet: !!q.qual_vet, qual_aus: !!q.qual_aus, qual_pha: !!q.qual_pha, oath: !!q.oath }); },
       async reorderResp(ids) { ids.forEach((x, i) => { resp.find(r => r.id === x).sort = i + 1; }); },
       async saveMed(m) { if (!m.name?.trim()) throw new Error('Bitte einen Namen angeben.'); const row = { name: m.name.trim(), updated_at: iso(Date.now()), updated_by: ME }; ['category', 'ingredient', 'usage', 'effect', 'recommendation', 'natives', 'notes', 'price', 'recipe'].forEach(k => { row[k] = m[k] || null; }); if (m.id) Object.assign(meds.find(x => x.id === m.id), row); else meds.push({ id: id(), sort: Math.max(0, ...meds.map(x => x.sort)) + 1, ...row }); },
       async deleteMed(mid) { meds.splice(meds.findIndex(x => x.id === mid), 1); },
@@ -416,6 +452,8 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_book_chapters' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_book_entries' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_responsibilities' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_records' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_profiles' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_settings' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_duty' }, () => { S.dutyLog = null; scheduleReload(); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'arr_notifications', filter: `user_id=eq.${S.user.id}` }, payload => {
@@ -455,7 +493,7 @@
   async function show(page, arg) {
     if (!S.entered) return;
     if (page === 'admin' && !adminTabs().length) page = 'overview';
-    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view' };
+    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view', pharma: 'pharma_view', equip: 'equip_view' };
     if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
     S.page = page; S.arg = arg;
@@ -480,7 +518,7 @@
   // ───────────── Rendering ─────────────
   function renderAll() { renderIdentity(); renderBadges(); renderPresence(); renderPage(S.page); }
   function renderPage(page) {
-    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
+    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, contacts: renderContacts, pharma: renderPharma, equip: renderEquip, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
     $$('.needs-post').forEach(el => el.classList.toggle('hidden', !can('forum_new')));
     $$('.needs-reply').forEach(el => el.classList.toggle('hidden', !can('forum_reply')));
     $$('.needs-calendar').forEach(el => el.classList.toggle('hidden', !can('events_create')));
@@ -571,11 +609,12 @@
       .filter(p => !onlyOnline || isOnline(p.id))
       .filter(p => !roleF || rolesOfP(p).some(r => r.id === roleF))
       .filter(p => !rankF || rankOfP(p)?.id === rankF)
+      .filter(p => { const qf = $('#member-qual-filter')?.value || ''; return !qf || (qf === 'absent' ? isAbsent(p) : qf === 'present' ? !isAbsent(p) : !!p[qf]); })
       .sort(sorter);
     $('#members-pill').textContent = `${activeMembers().length} MITGLIEDER`;
     $('#members-grid').innerHTML = list.map(p => {
       const on = isOnline(p.id), rk = rankOfP(p), roles = rolesOfP(p);
-      return `<tr><td><button type="button" class="member-name" data-member="${p.id}"><span class="av-wrap">${avatar(p, 'avatar')}<i class="status-dot ${on ? '' : 'off'}" title="${on ? 'Online' : 'Offline'}"></i></span><span><span class="nm-line"><b>${esc(p.display_name)}</b>${dn(p) ? ` <span class="dn">(DN: ${esc(dn(p))})</span>` : ''}${p.is_owner ? ' <span title="Owner">👑</span>' : ''}</span></span></button></td>
+      return `<tr><td><button type="button" class="member-name" data-member="${p.id}"><span class="av-wrap">${avatar(p, 'avatar')}<i class="status-dot ${on ? '' : 'off'}" title="${on ? 'Online' : 'Offline'}"></i></span><span><span class="nm-line"><b>${esc(p.display_name)}</b>${dn(p) ? ` <span class="dn">(DN: ${esc(dn(p))})</span>` : ''}${p.is_owner ? ' <span title="Owner">👑</span>' : ''}${qualBadges(p)}</span>${absentHint(p)}</span></button></td>
         <td data-label="Rang">${rk ? `<span class="rank-pill" style="--c:${rk.color}"><i></i>${esc(rk.name)} (${rk.number})</span>` : '–'}</td>
         <td data-label="TG">${p.tg ? `<span class="tg-tag">${esc(p.tg)}</span>` : '<span class="muted">–</span>'}</td>
         <td data-label="Einstellung">${fmt(p.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
@@ -592,7 +631,7 @@
     modal({
       eyebrow: 'MITGLIED', title: p.display_name, submit: manage ? 'Verwalten' : null,
       body: `<div class="member-sheet">${avatar(p, 'profile-avatar')}<div>${roleTag(p)}${rolesChips(p)}<p class="muted">${on ? '● Gerade online' : (can('members_lastseen') && p.last_seen_at ? 'Zuletzt gesehen ' + rel(p.last_seen_at) : 'Offline')}</p></div></div>
-        <dl class="detail-list">${p.tg ? `<dt>TG-Nummer</dt><dd><b>${esc(p.tg)}</b></dd>` : ''}${p.discord_name ? `<dt>Discord</dt><dd>${esc(p.discord_name)}</dd>` : ''}<dt>Dabei seit</dt><dd>${fmt(p.created_at, { day: '2-digit', month: 'long', year: 'numeric' })}</dd></dl>
+        ${absentHint(p) ? `<p>${absentHint(p)}</p>` : ''}${qualBadges(p) ? `<p class="q-line">${QUALS.filter(([k]) => p[k]).map(([k, s, l]) => `<span class="q-badge q-${k}">${s}</span> ${l}`).join(' &nbsp; ')}</p>` : ''}<dl class="detail-list">${p.tg ? `<dt>TG-Nummer</dt><dd><b>${esc(p.tg)}</b></dd>` : ''}${p.discord_name ? `<dt>Discord</dt><dd>${esc(p.discord_name)}</dd>` : ''}<dt>Dabei seit</dt><dd>${fmt(p.created_at, { day: '2-digit', month: 'long', year: 'numeric' })}</dd></dl>
         ${p.bio ? `<p class="sheet-bio">${esc(p.bio)}</p>` : ''}${toInfo(p)}
         ${can('warns_view') && activeWarns(p.id).length ? `<div class="wlist"><small class="muted">Verwarnungen (${activeWarns(p.id).length}${warnLimit() ? ' von ' + warnLimit() + ' bis Timeout' : ''})</small>${activeWarns(p.id).map(w => `<div class="wrow"><span>⚠️ ${esc(w.reason)}<small>${fmt(w.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })} · von ${esc(nameOf(w.by_id))}</small></span></div>`).join('')}</div>` : ''}
         ${modButtons(p) ? `<div class="item-actions modal-extra">${modButtons(p)}</div>` : ''}`,
@@ -690,6 +729,8 @@
     $('#profile-discord').value = me.discord_name || '';
     $('#profile-tg').value = me.tg || '';
     $('#profile-bio').value = me.bio || '';
+    $('#profile-absent').value = me.absent_until || ''; $('#profile-absent').min = todayStr(); $('#profile-absent-reason').value = me.absent_reason || '';
+    $('#profile-quals').innerHTML = qualBadges(me) ? QUALS.filter(([k]) => me[k]).map(([k, s, l]) => `<span class="q-badge q-${k}">${s}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine – Fachbereiche und Eid trägt die Leitung ein.</span>';
     $('#member-since').textContent = fmt(me.created_at, { day: '2-digit', month: 'long', year: 'numeric' });
     $('#profile-role').innerHTML = (me.is_owner ? `👑 Owner · ${esc(roleLabel(me))}` : esc(roleLabel(me))) + rolesChips(me);
     $$('#profile-form input:not([type=email]), #profile-form textarea, #profile-form button').forEach(el => { el.disabled = !can('profile_edit') && el.id !== 'profile-email'; });
@@ -717,6 +758,8 @@
     if (can('view_log')) t.push('log');
     if (can('broadcast')) t.push('broadcast');
     if (can('manage_cities') || can('duty_log')) t.push('duty');
+    if (can('applicants_view')) t.push('applicants');
+    if (can('resign_manage')) t.push('resign');
     return t;
   }
   const outranks = p => !!p && p.id !== S.me.id && rankOf(p) < rankOf(S.me);
@@ -784,6 +827,8 @@
     else if (S.adminTab === 'ranks') renderAdminRanks(body);
     else if (S.adminTab === 'roles') renderAdminRoleList(body);
     else if (S.adminTab === 'duty') renderAdminDuty(body);
+    else if (S.adminTab === 'applicants') renderAdminRecords(body, 'applicant');
+    else if (S.adminTab === 'resign') renderAdminRecords(body, 'resignation');
     else if (S.adminTab === 'log') { if (!S.log) body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Protokoll wird geladen …</p></div>'; loadLog(body); }
     else if (S.adminTab === 'broadcast') {
       body.innerHTML = `<form class="panel admin-panel" id="broadcast-form"><div class="panel-head"><div><p class="eyebrow">RUNDSCHREIBEN</p><h3>Nachricht an alle Mitglieder</h3></div></div><p class="muted admin-hint">Erscheint bei allen aktiven Mitgliedern unter Benachrichtigungen – auch bei denen, die allgemeine Hinweise ausgeschaltet haben.</p><label class="field">Titel<input name="title" maxlength="120" required placeholder="Zum Beispiel: Dienstplan geändert"></label><label class="field">Nachricht<textarea name="body" rows="4" maxlength="1000" placeholder="Was sollen alle wissen?"></textarea></label><button class="button primary" type="submit">An alle senden</button></form>`;
@@ -1392,8 +1437,9 @@
     if (searchHadFocus) { const input = $('#admin-user-search'); input?.focus(); if (searchCursor !== null) input?.setSelectionRange(searchCursor, searchCursor); }
   }
 
-  function openAdminUserEditor(uid = null) {
+  function openAdminUserEditor(uid = null, preset = null) {
     const p = uid ? S.adminMembers.find(x => x.id === uid) : null;
+    const pp = uid ? profileById(uid) : null, canQ = !!pp && pp.status === 'active' && can('quals_edit') && (outranks(pp) || pp.id === S.me.id || S.me.is_owner), canA = !!pp && pp.status === 'active' && can('absence_others') && (outranks(pp) || S.me.is_owner);
     const pending = p && p.status !== 'active';
     const invitedU = p?.status === 'invited';
     const okRanks = assignableRanks(!uid || pending), def = defaultRank();
@@ -1404,14 +1450,16 @@
       eyebrow: 'BENUTZERVERWALTUNG', title: uid ? 'Benutzer bearbeiten' : 'Neuen Benutzer anlegen',
       submit: uid ? 'Änderungen speichern' : 'Anlegen & Link erzeugen',
       body: `${uid ? '' : '<p class="muted admin-hint">Nach dem Anlegen bekommst du einen Einladungslink (7 Tage gültig) zum Kopieren. Darüber legt der Benutzer sein Passwort fest – damit ist der Zugang freigeschaltet.</p>'}
-        <label class="field">Charaktername<input name="display_name" id="ue-name" maxlength="60" required value="${esc(p?.display_name || '')}" placeholder="z. B. Arthur Morgan"></label>
-        <div class="form-grid"><label class="field">Benutzername (für die Anmeldung)<input name="username" id="ue-user" ${uid ? 'data-fixed="1"' : ''} maxlength="30" required pattern="[a-z0-9._\\-]{3,30}" autocapitalize="none" spellcheck="false" value="${esc(p?.username || '')}" placeholder="z. B. arthur.morgan"></label><label class="field">E-Mail-Adresse (optional)<input name="email" type="email" maxlength="254" autocomplete="off" value="${esc(p?.email || '')}" placeholder="Leer lassen = nur Benutzername"></label></div>
+        <label class="field">Charaktername<input name="display_name" id="ue-name" maxlength="60" required value="${esc(p?.display_name || preset?.display_name || '')}" placeholder="z. B. Arthur Morgan"></label>
+        <div class="form-grid"><label class="field">Benutzername (für die Anmeldung)<input name="username" id="ue-user" ${uid ? 'data-fixed="1"' : ''} maxlength="30" required pattern="[a-z0-9._\\-]{3,30}" autocapitalize="none" spellcheck="false" value="${esc(p?.username || (preset?.display_name ? preset.display_name.toLowerCase().replace(/^dr\.\s*/, '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').trim().replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '').slice(0, 30) : ''))}" placeholder="z. B. arthur.morgan"></label><label class="field">E-Mail-Adresse (optional)<input name="email" type="email" maxlength="254" autocomplete="off" value="${esc(p?.email || '')}" placeholder="Leer lassen = nur Benutzername"></label></div>
         <p class="muted admin-hint field-hint">Benutzername: 3–30 Zeichen, nur Kleinbuchstaben, Zahlen, Punkt, Bindestrich, Unterstrich.</p>
-        <label class="field">TG-Nummer (Telegramm)<input name="tg" inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}" value="${esc(uid ? tgOf(uid) : '')}" placeholder="Optional, z. B. 14212"></label>
+        <label class="field">TG-Nummer (Telegramm)<input name="tg" inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}" value="${esc(uid ? tgOf(uid) : (preset?.tg || ''))}" placeholder="Optional, z. B. 14212"></label>
         <div class="form-grid"><label class="field">Dienstnummer<input name="service_number" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" value="${esc(p?.service_number || '')}" placeholder="Optional"></label><label class="field">Geburtstag<input name="birthday" type="date" value="${esc(p?.birthday || '')}"></label></div>
         <label class="field">Wunschabteilung<input name="requested_department" maxlength="80" value="${esc(p?.requested_department || '')}" placeholder="Optional"></label>
         ${invitedU ? '<p class="muted admin-hint">Rang und Rollen kannst du ändern, sobald der Benutzer seinen Zugang über den Einladungslink aktiviert hat.</p>' : `<label class="field">Rang<select class="select-box" name="rank_id" ${okRanks.length ? '' : 'disabled'}>${uid && pending ? '<option value="">Nicht freigeschaltet</option>' : ''}${rankOpts}</select></label>`}
-        ${!invitedU && roleList.length && (canRoles || !uid) ? `<p class="eyebrow">ROLLEN</p><div class="perm-checks">${roleList.map(r => { const ok = canRoles && roleGrantable(r); return `<label class="check-row ${ok ? '' : 'disabled'}"><input type="checkbox" name="role" value="${r.id}" ${have.has(r.id) ? 'checked' : ''} ${ok ? '' : 'disabled'}>${roleChip(r)}</label>`; }).join('')}</div>` : ''}`,
+        ${!invitedU && roleList.length && (canRoles || !uid) ? `<p class="eyebrow">ROLLEN</p><div class="perm-checks">${roleList.map(r => { const ok = canRoles && roleGrantable(r); return `<label class="check-row ${ok ? '' : 'disabled'}"><input type="checkbox" name="role" value="${r.id}" ${have.has(r.id) ? 'checked' : ''} ${ok ? '' : 'disabled'}>${roleChip(r)}</label>`; }).join('')}</div>` : ''}
+        ${canQ ? `<p class="eyebrow">FACHBEREICHE &amp; EID</p><div class="perm-checks q-checks">${QUALS.map(([k, s, l]) => `<label class="check-row"><input type="checkbox" name="${k}" ${pp[k] ? 'checked' : ''}><span class="q-badge q-${k}">${s}</span> ${l}</label>`).join('')}</div>` : ''}
+        ${canA ? `<p class="eyebrow">ABWESENHEIT</p><div class="form-grid"><label class="field">Abgemeldet bis<input type="date" name="absent_until" value="${esc(pp.absent_until || '')}"></label><label class="field">Grund<input name="absent_reason" maxlength="200" value="${esc(pp.absent_reason || '')}" placeholder="z. B. Urlaub"></label></div>` : ''}`,
       onSubmit: async fd => {
         const row = { display_name: String(fd.get('display_name')).trim(), username: String(fd.get('username') || '').trim().toLowerCase(), email: String(fd.get('email') || '').trim(), service_number: String(fd.get('service_number') || '').trim() || null, birthday: String(fd.get('birthday') || '') || null, requested_department: String(fd.get('requested_department') || '').trim() || null };
         const rankId = String(fd.get('rank_id') ?? curRank) || null;
@@ -1427,6 +1475,8 @@
           if (!invitedU && p.status !== 'blocked' && rankId !== curRank && fd.get('rank_id') !== null) {
             if (!await guarded(() => rankId ? api.setMember(uid, 'active', rankId) : api.setMember(uid, 'pending', null), rankId ? 'Rang aktualisiert ✓' : 'Freischaltung entzogen.')) return false;
           }
+          if (canQ) { const q = Object.fromEntries(QUALS.map(([k]) => [k, !!fd.get(k)])); if (QUALS.some(([k]) => !!pp[k] !== q[k]) && !await guarded(() => api.setQuals(uid, q), 'Fachbereiche gespeichert ✓')) return false; }
+          if (canA) { const au = String(fd.get('absent_until') || '') || null, ar = au ? (String(fd.get('absent_reason') || '').trim() || null) : null; if (((pp.absent_until || null) !== au || (pp.absent_reason || null) !== ar) && !await guarded(() => api.setAbsence(uid, au, ar), au ? 'Abwesenheit eingetragen ✓' : 'Abwesenheit entfernt ✓')) return false; }
           const before = [...have].sort().join(), after = [...roleIds].sort().join();
           if (!invitedU && canRoles && before !== after && (rankId || p.status === 'active')) {
             if (!await guarded(() => api.setMemberRoles(uid, roleIds), 'Rollen aktualisiert ✓')) return false;
@@ -1435,6 +1485,7 @@
           const res = await guarded(() => api.inviteMember({ ...row, rank_id: rankId, role_ids: canRoles ? roleIds : [] }), 'Benutzer angelegt ✓');
           if (!res) return false;
           if (tgNew && res.user_id) await guarded(() => api.setTg(res.user_id, tgNew));
+          if (preset?.appId) { const ar = S.records.find(x => x.id === preset.appId); if (ar && !ar.data.hired) await guarded(() => api.saveRecord('applicant', ar.id, { ...ar.data, hired: true })); }
           await reload(); loadAdminUsers();
           setTimeout(() => showLinkModal(row.display_name, res), 50);
           return true;
@@ -1484,6 +1535,193 @@
     showLinkModal(p.display_name, res);
     loadAdminUsers();
   }
+
+  // ───────────── Datensätze: Adressbuch, Pharmazie, Ausrüstung, Bewerbungen, Kündigungen ─────────────
+  const STATUS_EQ = ['Im Stall', 'Im Lager', 'Im Einsatz', 'Bei Rosie', 'Bei Kate', 'In Reparatur', 'Verloren', 'Zerstört', 'Verkauft'];
+  const CONTACT_GROUPS = ['Army of the United States', 'Marshals & Sheriffs', 'Justiz', 'Regierung & Sonstiges'];
+  const F = (k, l, type = 'text', extra = {}) => ({ k, l, type, ...extra });
+  const REC = {
+    contact: { name: 'Kontakt', view: 'contacts_view', edit: 'contacts_edit', title: r => r.name, fields: [F('group', 'Bereich', 'select', { opts: CONTACT_GROUPS, req: true }), F('sub', 'Einheit / Ort', 'text', { list: true, ph: 'z. B. Fort Wallace, Sheriff Valentine' }), F('rank', 'Rang / Funktion'), F('name', 'Name', 'text', { req: true }), F('tg', 'TG', 'tg'), F('prio', 'Wichtiger Ansprechpartner ★', 'bool')], cols: ['prio', 'sub', 'rank', 'name', 'tg'] },
+    partner: { name: 'Kooperation', view: 'contacts_view', edit: 'contacts_edit', title: r => r.company, fields: [F('company', 'Firma / Partner', 'text', { req: true }), F('contact', 'Ansprechpartner'), F('tg', 'TG', 'tg'), F('benefits', 'Vorteile / Absprachen', 'area')], cols: ['company', 'contact', 'tg', 'benefits'] },
+    applicant: { name: 'Bewerbung', view: 'applicants_view', edit: 'applicants_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('by', 'Angenommen von (Kürzel)', 'text', { ph: 'z. B. K.B.' }), F('tg', 'TG', 'tg'), F('info', 'Infos', 'area'), F('reminded', 'Erinnerung geschickt', 'bool'), F('record', 'Führungszeugnis da', 'bool'), F('interview_date', 'Gesprächstermin', 'text', { ph: 'z. B. 22.12. 20:00' }), F('interview', 'Gespräch geführt', 'bool'), F('hired', 'Eingestellt', 'bool')], cols: ['name', 'date', 'by', 'tg', 'info', 'reminded', 'record', 'interview', 'hired'] },
+    resignation: { name: 'Kündigung', view: 'resign_manage', edit: 'resign_manage', title: r => r.name, fields: [F('date', 'Wann', 'text', { ph: 'z. B. 21.12.' }), F('name', 'Wer', 'text', { req: true }), F('rank', 'Rang'), F('reason', 'Grund', 'area')], cols: ['date', 'name', 'rank', 'reason'] },
+    pharma_stock: { name: 'Lagerartikel', view: 'pharma_view', edit: 'pharma_edit', title: r => r.name, fields: [F('name', 'Artikel', 'text', { req: true }), F('amount', 'Bestand', 'text', { ph: 'z. B. 120' }), F('target', 'Soll-Bestand', 'text', { ph: 'Optional' }), F('note', 'Notiz', 'area')], cols: ['name', 'amount', 'target', 'note'] },
+    pharma_sale: { name: 'Verkauf', view: 'pharma_view', edit: 'pharma_edit', title: r => r.product, fields: [F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('product', 'Produkt', 'text', { req: true }), F('qty', 'Stückzahl'), F('buyer', 'Käufer'), F('doctor', 'Arzt / Verkäufer')], cols: ['date', 'product', 'qty', 'buyer', 'doctor'] },
+    pharma_cash: { name: 'Kassenbuch-Eintrag', view: 'pharma_cash', edit: 'pharma_cash', title: r => r.item || r.party, fields: [F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('staff', 'Mitarbeiter'), F('party', 'Geschäftspartner'), F('accepted', 'Angenommen von'), F('item', 'Ware / Leistung', 'area'), F('income', 'Einnahme ($)', 'money'), F('expense', 'Ausgabe ($)', 'money'), F('ordered', 'Bestellt', 'bool'), F('order_date', 'Bestelldatum'), F('delivered', 'Geliefert', 'bool'), F('delivery_date', 'Lieferdatum'), F('stored', 'Eingelagert', 'bool'), F('paid', 'Bezahlt', 'bool')], cols: ['date', 'staff', 'party', 'item', 'ordered', 'delivered', 'stored', 'paid', 'income', 'expense'] },
+    pharma_collect: { name: 'Sammelauftrag', view: 'pharma_view', edit: 'pharma_edit', title: r => r.item, fields: [F('item', 'Was', 'text', { req: true }), F('amount', 'Menge'), F('who', 'Wer sammelt'), F('done', 'Erledigt', 'bool')], cols: ['item', 'amount', 'who', 'done'] },
+    horse: { name: 'Pferd', view: 'equip_view', edit: 'equip_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('sex', 'Geschlecht', 'select', { opts: ['Stute', 'Hengst', 'Wallach'] }), F('stall', 'Stall-ID'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von'), F('info', 'Infos', 'area')], cols: ['name', 'sex', 'stall', 'status', 'recipient', 'issued_at', 'issued_by', 'info'] },
+    carriage: { name: 'Kutsche', view: 'equip_view', edit: 'equip_edit', title: r => r.name, fields: [F('name', 'Kutsche', 'text', { req: true }), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von')], cols: ['name', 'status', 'recipient', 'issued_at', 'issued_by'] },
+    weapon: { name: 'Waffe', view: 'equip_view', edit: 'equip_edit', title: r => [r.model, r.serial].filter(Boolean).join(' · ') || 'Waffe', fields: [F('model', 'Modell', 'select', { opts: ['Navy', 'LeMat', 'Cattleman', 'Schofield', 'Volcanic', 'Mauser'], free: true }), F('serial', 'Seriennummer'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('approved_by', 'Genehmigt von')], cols: ['model', 'serial', 'status', 'recipient', 'issued_at', 'approved_by'] }
+  };
+  const recCan = (kind, write) => { const s = REC[kind]; if (!s) return false; if (kind === 'pharma_cash') return can('pharma_cash') && (!write || can('pharma_edit')); return can(write ? s.edit : s.view); };
+  const recsOf = kind => S.records.filter(r => r.kind === kind).sort((a, b) => (a.sort - b.sort) || String(a.created_at).localeCompare(String(b.created_at)));
+  const recField = (kind, k) => REC[kind].fields.find(f => f.k === k);
+  const money = n => (Number(n) || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+  function statusChip(v) {
+    if (!v) return '<span class="muted">–</span>';
+    const c = /stall|lager/i.test(v) ? 'ok' : /einsatz/i.test(v) ? 'use' : /zerstört|verloren|verkauft/i.test(v) ? 'bad' : 'unk';
+    return `<span class="st-chip ${c}">${esc(v)}</span>`;
+  }
+  function recCell(kind, r, k) {
+    const f = recField(kind, k), v = r.data[k];
+    if (f.type === 'bool') {
+      const lab = k === 'prio' ? (v ? '★' : '☆') : (v ? '✓' : '');
+      return recCan(kind, true) ? `<button type="button" class="rec-check ${v ? 'on' : ''} ${k === 'prio' ? 'star' : ''}" data-rec-toggle="${r.id}" data-rec-key="${k}" title="${esc(f.l)}" aria-label="${esc(f.l)}">${lab}</button>` : (v ? `<span class="rec-check on ${k === 'prio' ? 'star' : ''}">${lab}</span>` : '<span class="muted">–</span>');
+    }
+    if (v === undefined || v === null || v === '') return '<span class="muted">–</span>';
+    if (f.type === 'money') return `<span class="nowrap ${k === 'income' ? 'pos' : 'neg'}">${k === 'income' ? '+' : '−'} ${money(v)}</span>`;
+    if (f.type === 'tg') return `<span class="tg-tag">${esc(v)}</span>`;
+    if (k === 'status') return statusChip(v);
+    if (kind === 'applicant' && k === 'interview' && r.data.interview_date) return `${v ? '✓' : ''} <small>${esc(r.data.interview_date)}</small>`;
+    return esc(v).replace(/\n/g, '<br>');
+  }
+  // Tabelle für eine Datensatz-Art (Suche, Sortieren ▲▼, Häkchen direkt anklickbar)
+  function recTable(kind, list, { filtered = false, cols = REC[kind].cols, rowCls = () => '', scope = null } = {}) {
+    const edit = recCan(kind, true), all = scope || recsOf(kind);
+    if (!list.length) return `<p class="muted empty-line">${all.length ? 'Nichts gefunden.' : 'Noch keine Einträge.'}</p>`;
+    return `<div class="table-wrap"><table class="data-table rec-table rec-${kind}"><thead><tr>${edit ? '<th class="mv-col"></th>' : ''}${cols.map(k => `<th class="c-${k}">${k === 'prio' ? '★' : esc(recField(kind, k).l.replace(/ \(\$\)$/, ''))}</th>`).join('')}${edit ? '<th class="right"></th>' : ''}</tr></thead><tbody>${list.map(r => {
+      const i = all.indexOf(r);
+      return `<tr class="${rowCls(r)}">${edit ? `<td class="mv-col" data-l=""><span class="mv"><button type="button" class="mvb" data-rec-move="-1" data-rec-id="${r.id}" aria-label="Nach oben" ${i === 0 || filtered ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rec-move="1" data-rec-id="${r.id}" aria-label="Nach unten" ${i === all.length - 1 || filtered ? 'disabled' : ''}>▼</button></span></td>` : ''}${cols.map(k => `<td data-l="${k === 'prio' ? 'Priorität' : esc(recField(kind, k).l)}" class="c-${k} t-${recField(kind, k).type}">${recCell(kind, r, k)}</td>`).join('')}${edit ? `<td class="right" data-l=""><div class="row-actions">${kind === 'applicant' && can('invite') ? `<button type="button" class="icon-button small-icon" data-app-user="${r.id}" title="Als Benutzer anlegen" aria-label="Als Benutzer anlegen">＋</button>` : ''}<button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`;
+    }).join('')}</tbody></table></div>`;
+  }
+  const recSearch = (kind, list) => { const q = (S.recQ[kind] || '').trim().toLowerCase(); return q ? list.filter(r => Object.values(r.data).join(' ').toLowerCase().includes(q)) : list; };
+  const recTools = (kind, extra = '') => `<div class="toolbar wrap-tools rec-tools"><label class="search-box wide-search"><span>⌕</span><input data-rec-search="${kind}" value="${esc(S.recQ[kind] || '')}" placeholder="Suchen …"></label>${extra}${recCan(kind, true) ? `<button type="button" class="button primary" data-rec-new="${kind}">＋ ${esc(REC[kind].name)}</button>` : ''}</div>`;
+
+  function openRecEditor(kind, rid = null, preset = {}) {
+    const s = REC[kind], r = rid ? S.records.find(x => x.id === rid) : null, d = r ? r.data : preset;
+    const subs = kind === 'contact' ? [...new Set(recsOf('contact').map(x => x.data.sub).filter(Boolean))] : [];
+    const field = f => {
+      const v = d[f.k];
+      if (f.type === 'bool') return `<label class="check-row"><input type="checkbox" name="${f.k}" ${v ? 'checked' : ''}>${esc(f.l)}</label>`;
+      if (f.type === 'area') return `<label class="field full-field">${esc(f.l)}<textarea name="${f.k}" rows="3" maxlength="1500">${esc(v || '')}</textarea></label>`;
+      if (f.type === 'select' && !f.free) return `<label class="field">${esc(f.l)}<select class="select-box" name="${f.k}">${f.req ? '' : '<option value="">–</option>'}${[...new Set([...(f.opts || []), ...(v && !f.opts.includes(v) ? [v] : [])])].map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+      const list = f.type === 'select' ? f.opts : f.list ? subs : null;
+      return `<label class="field">${esc(f.l)}<input name="${f.k}" ${f.type === 'money' ? 'type="number" step="0.01" min="0"' : f.type === 'tg' ? 'inputmode="numeric" maxlength="8"' : 'maxlength="300"'} ${f.req ? 'required' : ''} value="${esc(v ?? '')}" placeholder="${esc(f.ph || '')}" ${list ? `list="dl-${f.k}"` : ''}>${list ? `<datalist id="dl-${f.k}">${list.map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : ''}</label>`;
+    };
+    const plain = s.fields.filter(f => f.type !== 'bool'), bools = s.fields.filter(f => f.type === 'bool');
+    modal({
+      eyebrow: s.name.toUpperCase(), title: r ? `${s.name} bearbeiten` : `${s.name} hinzufügen`, submit: r ? 'Speichern' : 'Hinzufügen',
+      body: `<div class="form-grid">${plain.map(field).join('')}</div>${bools.length ? `<div class="perm-checks rec-bools">${bools.map(field).join('')}</div>` : ''}`,
+      onSubmit: async fd => {
+        const data = {};
+        for (const f of s.fields) {
+          if (f.type === 'bool') { if (fd.get(f.k)) data[f.k] = true; continue; }
+          let v = String(fd.get(f.k) ?? '').trim();
+          if (f.req && !v) { toast(`Bitte „${f.l}“ ausfüllen.`); return false; }
+          if (f.type === 'tg') { v = v.replace(/\s/g, ''); if (v && !/^\d{1,8}$/.test(v)) { toast('Die TG-Nummer darf nur aus 1 bis 8 Ziffern bestehen.'); return false; } }
+          if (f.type === 'money') { if (v) data[f.k] = Math.round(Number(v.replace(',', '.')) * 100) / 100; continue; }
+          if (v) data[f.k] = v;
+        }
+        const ok = await guarded(() => api.saveRecord(kind, r?.id || null, data), r ? 'Gespeichert ✓' : 'Hinzugefügt ✓');
+        if (ok) await reload();
+        return !!ok;
+      }
+    });
+  }
+  async function toggleRec(rid, key) {
+    const r = S.records.find(x => x.id === rid); if (!r) return;
+    const data = { ...r.data }; if (data[key]) delete data[key]; else data[key] = true;
+    r.data = data; renderPage(S.page);
+    if (!await guarded(() => api.saveRecord(r.kind, rid, data))) await reload();
+  }
+  async function moveRec(rid, dir) {
+    const r = S.records.find(x => x.id === rid); if (!r) return;
+    const list = recsOf(r.kind), ids = list.map(x => x.id), i = ids.indexOf(rid);
+    const same = x => r.kind !== 'contact' || (x.data.group || '') === (r.data.group || '');
+    let j = i + dir; while (j >= 0 && j < ids.length && !same(list[j])) j += dir;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    ids.forEach((x, n) => { S.records.find(y => y.id === x).sort = n + 1; }); renderPage(S.page);
+    if (!await guarded(() => api.reorderRecords(r.kind, ids))) await reload();
+  }
+  function askDeleteRec(rid) {
+    const r = S.records.find(x => x.id === rid); if (!r) return;
+    const s = REC[r.kind];
+    confirmBox(`${s.name} löschen?`, `„${s.title(r.data) || s.name}“ wird gelöscht. Das kann nicht rückgängig gemacht werden.`, 'Löschen', async () => {
+      const ok = await guarded(() => api.deleteRecord(rid), 'Gelöscht.'); if (ok) await reload(); return ok;
+    });
+  }
+  function subTabs(page, tabs) {
+    const ok = tabs.filter(t => t[2]);
+    if (!ok.some(t => t[0] === S.sub[page])) S.sub[page] = ok[0]?.[0];
+    return `<div class="admin-tabs sub-tabs">${ok.map(([k, l]) => `<button type="button" class="${S.sub[page] === k ? 'active' : ''}" data-sub-page="${page}" data-sub="${k}">${l} <span class="nav-count">${recsOf(k).length}</span></button>`).join('')}</div>`;
+  }
+
+  // Adressbuch
+  function renderContacts() {
+    const el = $('#contacts-body'); if (!el) return;
+    const tabs = subTabs('contacts', [['contact', 'Kontakte', 1], ['partner', 'Kooperationen', 1]]), tab = S.sub.contacts;
+    let html = '';
+    if (tab === 'contact') {
+      const gf = S.recG || '', onlyPrio = !!S.recPrio;
+      const list = recSearch('contact', recsOf('contact')).filter(r => (!gf || r.data.group === gf) && (!onlyPrio || r.data.prio));
+      const filtered = !!((S.recQ.contact || '').trim() || gf || onlyPrio);
+      const groups = [...new Set([...CONTACT_GROUPS, ...recsOf('contact').map(r => r.data.group)])];
+      html = recTools('contact', `<select class="select-box" id="rec-group"><option value="">Alle Bereiche</option>${groups.map(g => `<option ${g === gf ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select><label class="check-row inline-check"><input type="checkbox" id="rec-prio" ${onlyPrio ? 'checked' : ''}>Nur ★</label>`)
+        + (groups.map(g => { const l = list.filter(r => (r.data.group || 'Regierung & Sonstiges') === g); return l.length ? `<div class="panel table-panel med-group"><div class="med-group-head"><h3>${esc(g)}</h3><span class="pill muted-pill">${l.length}</span></div>${recTable('contact', l, { filtered, scope: recsOf('contact').filter(r => (r.data.group || 'Regierung & Sonstiges') === g) })}</div>` : ''; }).join('') || `<div class="panel"><p class="muted empty-line">${recsOf('contact').length ? 'Kein Kontakt gefunden.' : 'Noch keine Kontakte eingetragen.'}</p></div>`)
+        + '<p class="muted admin-hint">★ = wichtiger Ansprechpartner. Tipp: Mit dem Stern lassen sich die wichtigsten Kontakte schnell filtern.</p>';
+    } else {
+      const list = recSearch('partner', recsOf('partner'));
+      html = recTools('partner') + `<div class="panel table-panel">${recTable('partner', list, { filtered: !!(S.recQ.partner || '').trim() })}</div>`;
+    }
+    el.innerHTML = tabs + html;
+  }
+
+  // Pharmazie
+  function renderPharma() {
+    const el = $('#pharma-body'); if (!el) return;
+    const tabs = subTabs('pharma', [['pharma_stock', 'Bestand', 1], ['pharma_sale', 'Verkäufe', 1], ['pharma_cash', 'Kassenbuch', can('pharma_cash')], ['pharma_collect', 'Sammelliste', 1]]);
+    const tab = S.sub.pharma, q = !!(S.recQ[tab] || '').trim();
+    let html = '';
+    if (tab === 'pharma_stock') {
+      const low = r => { const a = parseFloat(String(r.data.amount || '').replace(',', '.')), t = parseFloat(String(r.data.target || '').replace(',', '.')); return !isNaN(t) && !isNaN(a) && a < t; };
+      const onlyLow = !!S.recLow, list = recSearch(tab, recsOf(tab)).filter(r => !onlyLow || low(r));
+      const nLow = recsOf(tab).filter(low).length;
+      html = recTools(tab, `<label class="check-row inline-check"><input type="checkbox" id="rec-low" ${onlyLow ? 'checked' : ''}>Nur unter Soll (${nLow})</label>`) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q || onlyLow, rowCls: r => low(r) ? 'row-low' : '' })}</div><p class="muted admin-hint">Rot markiert = Bestand liegt unter dem Soll-Bestand.</p>`;
+    } else if (tab === 'pharma_cash') {
+      const all = recsOf(tab), inc = all.reduce((s, r) => s + (Number(r.data.income) || 0), 0), exp = all.reduce((s, r) => s + (Number(r.data.expense) || 0), 0);
+      const open = all.filter(r => r.data.ordered && !r.data.delivered).length, unpaid = all.filter(r => (r.data.expense || r.data.income) && !r.data.paid).length;
+      const ff = S.cashF || '', list = recSearch(tab, all).filter(r => !ff || (ff === 'open' ? r.data.ordered && !r.data.delivered : ff === 'unpaid' ? (r.data.expense || r.data.income) && !r.data.paid : ff === 'in' ? r.data.income : r.data.expense));
+      html = `<div class="admin-user-stats cash-stats"><article class="panel admin-user-stat"><span>Einnahmen</span><b class="pos">${money(inc)}</b></article><article class="panel admin-user-stat"><span>Ausgaben</span><b class="neg">${money(exp)}</b></article><article class="panel admin-user-stat"><span>Saldo</span><b class="${inc - exp >= 0 ? 'pos' : 'neg'}">${money(inc - exp)}</b></article><article class="panel admin-user-stat"><span>Offen</span><b>${open} <small>bestellt</small> · ${unpaid} <small>unbezahlt</small></b></article></div>`
+        + recTools(tab, `<select class="select-box" id="cash-filter"><option value="">Alle Einträge</option><option value="in" ${ff === 'in' ? 'selected' : ''}>Nur Einnahmen</option><option value="out" ${ff === 'out' ? 'selected' : ''}>Nur Ausgaben</option><option value="open" ${ff === 'open' ? 'selected' : ''}>Bestellt, nicht geliefert</option><option value="unpaid" ${ff === 'unpaid' ? 'selected' : ''}>Noch nicht bezahlt</option></select>`)
+        + `<div class="panel table-panel">${recTable(tab, list, { filtered: q || !!ff })}</div><p class="muted admin-hint">Die Häkchen (Bestellt, Geliefert, Eingelagert, Bezahlt) lassen sich direkt in der Tabelle anklicken.</p>`;
+    } else {
+      const list = recSearch(tab, recsOf(tab));
+      html = recTools(tab) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q, rowCls: r => r.data.done ? 'row-done' : '' })}</div>`;
+    }
+    el.innerHTML = tabs + html;
+  }
+
+  // Ausrüstung
+  function renderEquip() {
+    const el = $('#equip-body'); if (!el) return;
+    const tabs = subTabs('equip', [['horse', 'Pferde', 1], ['carriage', 'Kutschen', 1], ['weapon', 'Waffen', 1]]);
+    const tab = S.sub.equip, all = recsOf(tab), sf = S.eqStatus?.[tab] || '';
+    const stats = [...new Set(all.map(r => r.data.status).filter(Boolean))];
+    const list = recSearch(tab, all).filter(r => !sf || r.data.status === sf);
+    const counts = stats.map(s => `${statusChip(s)} <b>${all.filter(r => r.data.status === s).length}</b>`).join(' ');
+    el.innerHTML = tabs + recTools(tab, `<select class="select-box" id="eq-status"><option value="">Status: alle</option>${stats.map(s => `<option ${s === sf ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`)
+      + (counts ? `<div class="med-legend">${counts}</div>` : '')
+      + `<div class="panel table-panel">${recTable(tab, list, { filtered: !!((S.recQ[tab] || '').trim() || sf) })}</div>`;
+  }
+
+  // Verwaltung: Bewerbungen & Kündigungen
+  function renderAdminRecords(body, kind) {
+    const all = recsOf(kind), hf = S.appF || '';
+    const list = recSearch(kind, all).filter(r => kind !== 'applicant' || !hf || (hf === 'open' ? !r.data.hired : r.data.hired));
+    const extra = kind === 'applicant' ? `<select class="select-box" id="app-filter"><option value="">Alle Bewerbungen</option><option value="open" ${hf === 'open' ? 'selected' : ''}>Noch offen</option><option value="hired" ${hf === 'hired' ? 'selected' : ''}>Eingestellt</option></select>` : '';
+    body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">${kind === 'applicant' ? 'BEWERBUNGEN' : 'KÜNDIGUNGEN'}</p><h3>${kind === 'applicant' ? 'Bewerber &amp; Einstellungen' : 'Kündigungen'}</h3></div><span class="pill muted-pill">${all.length}</span></div>
+      ${kind === 'applicant' ? '<p class="muted admin-hint">Häkchen direkt anklicken. Mit ＋ legst du aus einer Bewerbung einen Benutzer an (Name und TG werden übernommen).</p>' : '<p class="muted admin-hint">Wer hat wann mit welchem Rang gekündigt – und warum.</p>'}
+      ${recTools(kind, extra)}${recTable(kind, list, { filtered: !!((S.recQ[kind] || '').trim() || hf), rowCls: r => r.data.hired ? 'row-done' : '' })}</div>`;
+  }
+
+  // Abwesenheit & Fachbereiche
+  const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const isAbsent = p => !!p?.absent_until && p.absent_until >= todayStr();
+  const fmtDay = s => fmt(s + 'T12:00:00', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const QUALS = [['qual_vet', 'Vet.', 'Veterinär'], ['qual_aus', 'Aus.', 'Ausbilder'], ['qual_pha', 'Pha.', 'Pharmazie'], ['oath', 'Eid', 'Hat den Eid abgelegt']];
+  const qualBadges = p => QUALS.filter(([k]) => p?.[k]).map(([k, s, l]) => `<span class="q-badge q-${k}" title="${l}">${s}</span>`).join('');
+  const absentHint = p => isAbsent(p) ? `<span class="absent-tag" title="${esc(p.absent_reason || 'Abgemeldet')}">Abgemeldet bis ${fmtDay(p.absent_until)}${p.absent_reason ? ' · ' + esc(p.absent_reason) : ''}</span>` : '';
 
   // ───────────── Modal ─────────────
   let modalSubmit = null;
@@ -1606,6 +1844,13 @@
     if (d.notifDelete) { if (await guarded(() => api.deleteNotifications([d.notifDelete]))) { S.notifications = S.notifications.filter(n => n.id !== d.notifDelete); renderNotifications(); renderBadges(); } return; }
     // Verwaltung: Benutzer-Tabelle
     if (d.userNew !== undefined) return openAdminUserEditor();
+    if (d.recNew) return openRecEditor(d.recNew);
+    if (d.recEdit) { const r = S.records.find(x => x.id === d.recEdit); return r && openRecEditor(r.kind, r.id); }
+    if (d.recDel) return askDeleteRec(d.recDel);
+    if (d.recToggle) return toggleRec(d.recToggle, d.recKey);
+    if (d.recMove) return moveRec(d.recId, Number(d.recMove));
+    if (d.subPage) { S.sub[d.subPage] = d.sub; return renderPage(S.page); }
+    if (d.appUser) { const r = S.records.find(x => x.id === d.appUser); if (!r) return; S.adminTab = 'users'; return openAdminUserEditor(null, { display_name: r.data.name, tg: /^\d{1,8}$/.test(r.data.tg || '') ? r.data.tg : '', appId: r.id }); }
     if (d.userLink) return makeUserLink(d.userLink);
     if (d.userPurge) return askPurgeUser(d.userPurge);
     if (d.bookCh) { S.bookSel = d.bookCh; S.bookQ = ''; S.bookOpen = null; S.bookOpenAll = false; renderBook(); $('#book-main')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
@@ -1741,6 +1986,12 @@
       return;
     }
     if (t.id === 'mem-filter') { S.memF = t.value; return renderAdmin(); }
+    if (t.id === 'rec-group') { S.recG = t.value; return renderPage(S.page); }
+    if (t.id === 'rec-prio') { S.recPrio = t.checked; return renderPage(S.page); }
+    if (t.id === 'rec-low') { S.recLow = t.checked; return renderPage(S.page); }
+    if (t.id === 'cash-filter') { S.cashF = t.value; return renderPage(S.page); }
+    if (t.id === 'app-filter') { S.appF = t.value; return renderPage(S.page); }
+    if (t.id === 'eq-status') { S.eqStatus = { ...(S.eqStatus || {}), [S.sub.equip]: t.value }; return renderPage(S.page); }
     if (t.id === 'w-old') { S.wOld = t.checked; return renderAdmin(); }
     if (t.id === 'med-cat' || t.id === 'med-nat') { S[t.id === 'med-cat' ? 'medCat' : 'medNat'] = t.value; return renderMedRows(); }
     if (t.id === 'duty-user' || t.id === 'duty-city' || t.id === 'duty-range') { S[t.id] = t.value; return renderDutyLog(); }
@@ -1756,6 +2007,7 @@
     if (t.id === 'w-search') { S.wQ = t.value; renderAdmin(); }
     if (t.id === 'log-search') { S.logQ = t.value; renderLog(); }
     if (t.id === 'med-search') { S.medQ = t.value; renderMedRows(); }
+    if (t.dataset.recSearch) { const k = t.dataset.recSearch, pos = t.selectionStart; S.recQ[k] = t.value; renderPage(S.page); const i = $(`[data-rec-search="${k}"]`); i?.focus(); try { i?.setSelectionRange(pos, pos); } catch {} }
     if (t.id === 'book-search') { S.bookQ = t.value; const pos = t.selectionStart; renderBook(); const i = $('#book-search'); i?.focus(); i?.setSelectionRange(pos, pos); }
     if (t.id === 'ue-user') t.dataset.touched = '1';
     if (t.id === 'ue-name' && $('#ue-user') && !$('#ue-user').dataset.touched && !$('#ue-user').dataset.fixed) $('#ue-user').value = t.value.toLowerCase().replace(/^dr\.\s*/, '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').trim().replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '').slice(0, 30);
@@ -1785,7 +2037,7 @@
   $('#sidebar-backdrop').addEventListener('click', closeSidebar);
   $('#member-search').addEventListener('input', renderMembers);
   $('#member-filter').addEventListener('change', renderMembers);
-  ['#member-role-filter', '#member-rank-filter', '#member-sort'].forEach(sel => $(sel).addEventListener('change', renderMembers));
+  ['#member-role-filter', '#member-rank-filter', '#member-qual-filter', '#member-sort'].forEach(sel => $(sel).addEventListener('change', renderMembers));
   $('#prev-month').addEventListener('click', () => { S.calDate = new Date(S.calDate.getFullYear(), S.calDate.getMonth() - 1, 1); renderCalendar(); });
   $('#next-month').addEventListener('click', () => { S.calDate = new Date(S.calDate.getFullYear(), S.calDate.getMonth() + 1, 1); renderCalendar(); });
   $('#go-today').addEventListener('click', () => { S.calDate = firstOfMonth(new Date()); renderCalendar(); });
@@ -1810,6 +2062,8 @@
     if (tg && !/^\d{1,8}$/.test(tg)) { toast('Die TG-Nummer darf nur aus 1 bis 8 Ziffern bestehen.'); return; }
     if (!await guarded(() => api.updateMe(patch))) return;
     if ((S.me.tg || '') !== tg && !await guarded(() => api.setTg(S.me.id, tg))) return;
+    const au = $('#profile-absent').value || null, ar = au ? ($('#profile-absent-reason').value.trim() || null) : null;
+    if ((S.me.absent_until || null) !== au || (S.me.absent_reason || null) !== ar) { if (!await guarded(() => api.setAbsence(S.me.id, au, ar))) return; Object.assign(S.me, { absent_until: au, absent_reason: ar }); }
     toast('Profil gespeichert.'); Object.assign(S.me, patch, { tg: tg || null }); renderIdentity(); await reload();
   });
   $('#presence-setting').addEventListener('change', async e => {

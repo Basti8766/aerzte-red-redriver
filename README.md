@@ -9,6 +9,11 @@ Die Oberfläche läuft auf GitHub Pages, Daten, Anmeldung und Live-Updates komme
 ## Funktionen
 
 - **Lehrbuch:** Behandlungsleitfaden der Ärztekammer (16 Kapitel, 49 Einträge) mit Kapitel-Navigation, Suche, aufklappbaren Einträgen (Symptome · Behandlung · Nachsorge) und Hervorhebung von Hinweisen für Natives. Rechte „Lehrbuch ansehen“ / „Lehrbuch bearbeiten“.
+- **Adressbuch:** Kontakte zu Army, Marshals & Sheriffs, Justiz und Regierung (Rang, Name, TG, ★ wichtige Ansprechpartner) sowie Kooperationspartner. Rechte „Adressbuch ansehen“ / „bearbeiten“.
+- **Pharmazie:** Bestand (mit Soll-Bestand, rot wenn darunter), Verkäufe, Kassenbuch (Einnahmen, Ausgaben, Saldo, Bestellt/Geliefert/Eingelagert/Bezahlt) und Sammelliste. Rechte „Pharmazie ansehen“, „bearbeiten“, „Kassenbuch sehen & führen“.
+- **Ausrüstung:** Dienstpferde, Kutschen und Dienstwaffen mit Status und Ausgabe. Rechte „Ausrüstung ansehen“ / „verwalten“.
+- **Bewerbungen & Kündigungen** (Verwaltung): Bewerber mit Häkchen (Erinnerung, Führungszeugnis, Gespräch, Eingestellt) und „Als Benutzer anlegen“; Kündigungsliste.
+- **Abwesenheit & Fachbereiche:** „Abgemeldet bis“ im eigenen Profil (Leitung kann es für andere setzen), Vet./Aus./Pha./Eid je Mitglied mit Filter in der Mitgliederübersicht.
 - **Zuständigkeiten:** Auf der Übersicht – Direktion, Fachbereiche und Praxisleitungen. Rechte „Zuständigkeiten ansehen“ / „Zuständigkeiten bearbeiten“.
 - **Medikamente:** Eigener Menüpunkt, nach Kategorien gruppiert (Medikament, Wirkstoff/Inhalt, Anwendungsbereich, Wirkung, Anwendungsempfehlung, Eignung für Natives, Hinweise, Verkaufspreis, Herstellung), mit Suche, Filtern und Sortierung. Übernommen aus dem Dienstblatt der Ärztekammer (Blätter Medikamente, Preisliste, Pharma Rezepte). Rechte „Medikamente ansehen“ und „Medikamente bearbeiten“.
 - **Benutzer endgültig löschen:** Archivierte Benutzer können unter Verwaltung → Benutzer mit 🗑 komplett gelöscht werden (Recht „Benutzer endgültig löschen“). Beiträge und Termine bleiben als „Ehemaliges Mitglied“ erhalten; das Anmeldekonto wird mitgelöscht, sofern es nicht noch woanders (z. B. Squad Hub) benutzt wird.
