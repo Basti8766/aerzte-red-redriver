@@ -73,10 +73,10 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await callerClient.rpc("arr_can", { p: perm });
     return !error && data === true;
   };
-  const [canView, canEdit, canInvite, canRanks, canRoles, canLinks] = await Promise.all([
-    can("users_view"), can("users_edit"), can("invite"), can("assign_ranks"), can("assign_roles"), can("password_links"),
+  const [canView, canEdit, canInvite, canRanks, canRoles, canLinks, canDelete] = await Promise.all([
+    can("users_view"), can("users_edit"), can("invite"), can("assign_ranks"), can("assign_roles"), can("password_links"), can("users_delete"),
   ]);
-  if (!canView && !canInvite && !canEdit && !canLinks) return reply(origin, { error: "Dir fehlt das Recht „Benutzerübersicht sehen“." }, 403);
+  if (!canView && !canInvite && !canEdit && !canLinks && !canDelete) return reply(origin, { error: "Dir fehlt das Recht „Benutzerübersicht sehen“." }, 403);
   const { data: callerRank, error: rankError } = await callerClient.rpc("arr_rank_of", { p_user: me });
   if (rankError || typeof callerRank !== "number") return reply(origin, { error: "Dein Rang konnte nicht geprüft werden." }, 403);
 
@@ -207,6 +207,27 @@ Deno.serve(async (req: Request) => {
       const link = await makeLink(target.id, "reset");
       await admin.from("arr_log").insert({ actor: me, action: "hat einen Passwort-Link erstellt für", target: target.id });
       return reply(origin, link);
+    }
+
+    if (body.action === "delete") {
+      if (!canDelete) return reply(origin, { error: "Dir fehlt das Recht „Benutzer endgültig löschen“." }, 403);
+      const userId = cleanText(body.user_id, 64);
+      const { data: target } = await admin.from("arr_profiles").select("id,status,is_owner,display_name,username").eq("id", userId || "").maybeSingle();
+      if (!target) return reply(origin, { error: "Benutzer wurde nicht gefunden." }, 404);
+      if (target.is_owner || target.id === me) return reply(origin, { error: "Dieses Konto kann nicht gelöscht werden." }, 403);
+      if (target.status !== "blocked") return reply(origin, { error: "Nur archivierte Benutzer können endgültig gelöscht werden." }, 400);
+      if ((await targetRank(target.id)) >= callerRank) return reply(origin, { error: "Du kannst nur Benutzer unter deinem eigenen Rang löschen." }, 403);
+      const { error: delErr } = await admin.from("arr_profiles").delete().eq("id", target.id);
+      if (delErr) throw delErr;
+      // Anmeldekonto nur löschen, wenn es nirgendwo sonst benutzt wird (z. B. Squad Hub)
+      const { data: usedElsewhere, error: useErr } = await admin.rpc("arr_auth_user_used_elsewhere", { p_user: target.id });
+      let loginDeleted = false;
+      if (!useErr && usedElsewhere === false) {
+        const { error: authDelErr } = await admin.auth.admin.deleteUser(target.id);
+        loginDeleted = !authDelErr;
+      }
+      await admin.from("arr_log").insert({ actor: me, action: "hat einen Benutzer endgültig gelöscht:", target: null, detail: target.display_name + (target.username ? " (@" + target.username + ")" : "") });
+      return reply(origin, { deleted: true, login_deleted: loginDeleted });
     }
 
     if (body.action === "update-details") {

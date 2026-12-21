@@ -233,3 +233,19 @@ body.light .copy-row input{background:#f7faf7}
 .field-hint{margin-top:-8px}
 .status-pill.invited{background:#1f2f45;color:#8fb6e8}
 .modal .toast{z-index:30}
+/* Medikamente */
+.meds-table td{vertical-align:top}
+.meds-table td:nth-last-child(2){max-width:280px}
+#meds-table.busy{opacity:.55;pointer-events:none}
+@media (max-width:760px){
+  .meds-table{min-width:0}
+  .meds-table thead{display:none}
+  .meds-table tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+  .meds-table td{border:0;padding:2px 0;max-width:none!important}
+  .meds-table td::before{content:attr(data-l);display:block;font-size:9px;color:var(--muted);letter-spacing:.5px}
+  .meds-table td[data-l="Medikament"]{grid-column:1/-1;font-size:14px}
+  .meds-table td[data-l="Hinweise"],.meds-table td[data-l="Anwendung"]{grid-column:1/-1}
+  .meds-table td.mv-col,.meds-table td.right{grid-column:auto}
+}
+#med-count{flex:0 0 auto;width:auto;align-self:center}
+@media (max-width:760px){#med-count{align-self:flex-start}.meds-table td.right{text-align:right}}

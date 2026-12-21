@@ -25,14 +25,16 @@
     remove_members: 'Mitglieder entfernen', manage_ranks: 'Ränge bearbeiten', manage_roles: 'Rollen bearbeiten',
     users_view: 'Benutzerübersicht sehen', users_edit: 'Benutzerdaten bearbeiten', invite: 'Benutzer anlegen & einladen',
     warn_settings: 'Verwarnungs-Regeln ändern', view_log: 'Protokoll sehen', broadcast: 'Rundschreiben senden',
-    manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen'
+    manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
+    meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten'
   };
   const PGROUPS = [
     ['Forum', ['forum_read', 'forum_new', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'announce']],
     ['Kalender', ['events_view', 'events_create', 'events_edit_own', 'events_rsvp', 'events_rsvp_view']],
     ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
-    ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'warn_settings', 'view_log', 'broadcast']],
+    ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'users_delete', 'warn_settings', 'view_log', 'broadcast']],
+    ['Medikamente', ['meds_view', 'meds_edit']],
     ['Dienst', ['manage_cities', 'duty_log', 'duty_edit', 'duty_delete_log']]
   ];
   const BASIC = ['forum_read', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'events_view', 'events_rsvp', 'events_rsvp_view', 'members_view', 'members_lastseen', 'profile_edit'];
@@ -42,12 +44,12 @@
     general: { tag: 'ALLGEMEINES', cls: 'tag-green', label: 'Allgemeines' },
     questions: { tag: 'FRAGE', cls: 'tag-blue', label: 'Fragen & Hilfe' }
   };
-  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
+  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
   const RSVP = { yes: 'Zusage', maybe: 'Vielleicht', no: 'Absage' };
 
   // ───────────── Zustand ─────────────
   const S = {
-    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {}, cities: [], onDuty: [], dutyLog: null,
+    user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {}, cities: [], onDuty: [], dutyLog: null, meds: [],
     online: new Set(), page: 'overview', arg: null, forumCat: 'all', calDate: firstOfMonth(new Date()), calView: 'month', adminTab: null,
     lastVisit: 0, entered: false
   };
@@ -136,7 +138,7 @@
     async join(name) { return run(db.rpc('arr_join', { p_name: name || null })); },
     async loadAll() {
       const uid = S.user.id;
-      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty] = await Promise.all([
+      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty, meds] = await Promise.all([
         run(db.from('arr_roles').select('id,name,color,perms,rank,is_default,created_at').order('rank', { ascending: false })),
         run(db.from('arr_profiles').select('id,display_name,username,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at')),
         run(db.from('arr_posts').select('*').order('created_at', { ascending: false }).limit(500)),
@@ -150,11 +152,12 @@
         run(db.from('arr_member_roles').select('user_id,role_id')),
         run(db.rpc('arr_service_numbers')),
         run(db.from('arr_cities').select('id,name,sort').order('sort')),
-        run(db.from('arr_duty').select('id,user_id,city_id,city_name,started_at').is('ended_at', null))
+        run(db.from('arr_duty').select('id,user_id,city_id,city_name,started_at').is('ended_at', null)),
+        run(db.from('arr_medications').select('*').order('sort'))
       ]);
       const replyCounts = {}; replies.forEach(r => { replyCounts[r.post_id] = (replyCounts[r.post_id] || 0) + 1; });
       const dns = {}; (dnRows || []).forEach(x => { dns[x.user_id] = x.service_number; });
-      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns, cities, onDuty };
+      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns, cities, onDuty, meds };
     },
     async loadReplies(postId) { return run(db.from('arr_replies').select('*').eq('post_id', postId).order('created_at')); },
     async updateMe(patch) { return run(db.from('arr_profiles').update(patch).eq('id', S.user.id)); },
@@ -194,6 +197,10 @@
     async dutyClear(from, user, city) { return run(db.rpc('arr_duty_clear', { p_from: from || null, p_user: user || null, p_city: city || null })); },
     async dutyPing() { return run(db.rpc('arr_duty_ping')); },
     async saveDutySettings(on, min) { return run(db.rpc('arr_save_duty_settings', { p_on: on, p_minutes: min })); },
+    async saveMed(m) { return run(db.rpc('arr_save_med', { p_id: m.id || null, p_name: m.name, p_ingredient: m.ingredient || null, p_usage: m.usage || null, p_dosage: m.dosage || null, p_notes: m.notes || null })); },
+    async deleteMed(id) { return run(db.rpc('arr_delete_med', { p_id: id })); },
+    async reorderMeds(ids) { return run(db.rpc('arr_reorder_meds', { p_ids: ids })); },
+    async deleteUser(uid) { return adminFn({ action: 'delete', user_id: uid }); },
     async saveCity(c) { return run(db.rpc('arr_save_city', { p_id: c.id || null, p_name: c.name })); },
     async deleteCity(id) { return run(db.rpc('arr_delete_city', { p_id: id })); },
     async reorderCities(ids) { return run(db.rpc('arr_reorder_cities', { p_ids: ids })); },
@@ -268,6 +275,11 @@
     const clone = x => JSON.parse(JSON.stringify(x));
     const counts = () => { const c = {}; replies.forEach(r => { c[r.post_id] = (c[r.post_id] || 0) + 1; }); return c; };
     const me = () => profiles.find(p => p.id === ME);
+    const meds = [
+      { id: 'm1', name: 'Laudanum', ingredient: 'Opiumtinktur', usage: 'Starke Schmerzen, Unruhe', dosage: '10–20 Tropfen', notes: 'Abhängigkeitsgefahr – sparsam einsetzen.', sort: 1 },
+      { id: 'm2', name: 'Karbolsäure', ingredient: 'Phenol', usage: 'Wunddesinfektion', dosage: 'Verdünnt äußerlich', notes: null, sort: 2 },
+      { id: 'm3', name: 'Chinin', ingredient: 'Chininsulfat', usage: 'Fieber, Malaria', dosage: '2× täglich 1 Pulver', notes: null, sort: 3 }
+    ];
     const cities = [{ id: 'c1', name: 'Saint Denis', sort: 1 }, { id: 'c2', name: 'Valentine', sort: 2 }, { id: 'c3', name: 'Rhodes', sort: 3 }, { id: 'c4', name: 'Strawberry', sort: 4 }, { id: 'c5', name: 'Blackwater', sort: 5 }];
     const duty = [
       { id: 'd1', user_id: 'u2', city_id: 'c2', city_name: 'Valentine', started_at: iso(now - 1.5 * H), ended_at: null },
@@ -277,7 +289,11 @@
     ];
     return {
       async join() { return clone(me()); },
-      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at) }); },
+      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at), meds: [...meds].sort((a, b) => a.sort - b.sort) }); },
+      async saveMed(m) { if (!m.name?.trim()) throw new Error('Bitte einen Namen angeben.'); const row = { name: m.name.trim(), ingredient: m.ingredient || null, usage: m.usage || null, dosage: m.dosage || null, notes: m.notes || null, updated_at: iso(Date.now()), updated_by: ME }; if (m.id) Object.assign(meds.find(x => x.id === m.id), row); else meds.push({ id: id(), sort: Math.max(0, ...meds.map(x => x.sort)) + 1, ...row }); },
+      async deleteMed(mid) { meds.splice(meds.findIndex(x => x.id === mid), 1); },
+      async reorderMeds(ids) { ids.forEach((mid, i) => { meds.find(x => x.id === mid).sort = i + 1; }); },
+      async deleteUser(uid) { const i = profiles.findIndex(x => x.id === uid); if (profiles[i]?.status !== 'blocked') throw new Error('Nur archivierte Benutzer können endgültig gelöscht werden.'); profiles.splice(i, 1); posts.forEach(x => { if (x.author_id === uid) x.author_id = null; }); return { deleted: true, login_deleted: true }; },
       async dutyStart(cid) { const c = cities.find(x => x.id === cid); if (!c) throw new Error('Diese Stadt gibt es nicht mehr – bitte neu laden.'); duty.forEach(x => { if (x.user_id === ME && !x.ended_at) x.ended_at = iso(Date.now()); }); duty.unshift({ id: id(), user_id: ME, city_id: c.id, city_name: c.name, started_at: iso(Date.now()), ended_at: null }); },
       async dutyUpdate(did, cid, start, end) { const x = duty.find(d => d.id === did); if (!x) throw new Error('Dieser Eintrag existiert nicht mehr.'); if (end && end < start) throw new Error('Das Ende liegt vor dem Beginn.'); const c = cid && cities.find(k => k.id === cid); Object.assign(x, { started_at: start, ended_at: end || null, auto_ended: end === x.ended_at ? x.auto_ended : false }, c ? { city_id: c.id, city_name: c.name } : {}); },
       async dutyDelete(did) { duty.splice(duty.findIndex(d => d.id === did), 1); },
@@ -352,6 +368,7 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_ranks' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_member_roles' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_cities' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_medications' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_settings' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_duty' }, () => { S.dutyLog = null; scheduleReload(); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'arr_notifications', filter: `user_id=eq.${S.user.id}` }, payload => {
@@ -391,7 +408,7 @@
   async function show(page, arg) {
     if (!S.entered) return;
     if (page === 'admin' && !adminTabs().length) page = 'overview';
-    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view' };
+    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view' };
     if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
     S.page = page; S.arg = arg;
@@ -416,7 +433,7 @@
   // ───────────── Rendering ─────────────
   function renderAll() { renderIdentity(); renderBadges(); renderPresence(); renderPage(S.page); }
   function renderPage(page) {
-    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
+    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
     $$('.needs-post').forEach(el => el.classList.toggle('hidden', !can('forum_new')));
     $$('.needs-reply').forEach(el => el.classList.toggle('hidden', !can('forum_reply')));
     $$('.needs-calendar').forEach(el => el.classList.toggle('hidden', !can('events_create')));
@@ -802,6 +819,44 @@
     });
   }
 
+  // ───────────── Medikamente ─────────────
+  const medsSorted = () => S.meds.slice().sort((a, b) => (a.sort - b.sort) || a.name.localeCompare(b.name, 'de'));
+  const MED_COLS = [['name', 'Medikament'], ['ingredient', 'Wirkstoff'], ['usage', 'Anwendung'], ['dosage', 'Dosierung'], ['notes', 'Hinweise']];
+  function renderMeds() {
+    const el = $('#meds-body'); if (!el) return;
+    $('#med-new-btn')?.classList.toggle('hidden', !can('meds_edit'));
+    el.innerHTML = `<div class="toolbar members-toolbar"><label class="search-box wide-search"><span>⌕</span><input id="med-search" placeholder="Medikament, Wirkstoff oder Anwendung suchen …" value="${esc(S.medQ || '')}"></label><span class="pill muted-pill" id="med-count"></span></div>
+      <div class="panel table-panel"><div class="table-wrap"><table class="data-table meds-table" id="meds-table"><thead><tr>${can('meds_edit') ? '<th class="mv-col">Reihenfolge</th>' : ''}${MED_COLS.map(([, l]) => `<th>${l}</th>`).join('')}${can('meds_edit') ? '<th class="right">Aktionen</th>' : ''}</tr></thead><tbody id="meds-rows"></tbody></table></div></div>`;
+    renderMedRows();
+  }
+  function renderMedRows() {
+    const tb = $('#meds-rows'); if (!tb) return;
+    const edit = can('meds_edit'), all = medsSorted(), q = (S.medQ || '').trim().toLowerCase();
+    const rows = all.filter(m => !q || MED_COLS.some(([k]) => (m[k] || '').toLowerCase().includes(q)));
+    $('#med-count').textContent = `${rows.length} von ${all.length}`;
+    const last = all.length - 1;
+    tb.innerHTML = rows.map(m => { const i = all.indexOf(m); return `<tr>${edit ? `<td class="mv-col" data-l=""><span class="mv"><button type="button" class="mvb" data-md-move="-1" data-md-id="${m.id}" aria-label="Nach oben" ${i === 0 || q ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-md-move="1" data-md-id="${m.id}" aria-label="Nach unten" ${i === last || q ? 'disabled' : ''}>▼</button></span></td>` : ''}${MED_COLS.map(([k, l]) => `<td data-l="${l}">${k === 'name' ? `<b>${esc(m.name)}</b>` : (m[k] ? esc(m[k]).replace(/\n/g, '<br>') : '<span class="muted">–</span>')}</td>`).join('')}${edit ? `<td class="right" data-l=""><div class="row-actions"><button type="button" class="icon-button small-icon" data-med-edit="${m.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-med-del="${m.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`; }).join('')
+      || `<tr><td colspan="${MED_COLS.length + (edit ? 2 : 0)}" class="empty-cell">${all.length ? 'Kein Medikament gefunden.' : 'Noch keine Medikamente eingetragen.'}</td></tr>`;
+  }
+  function openMedEditor(mid) {
+    const m = mid ? S.meds.find(x => x.id === mid) : null;
+    modal({
+      eyebrow: 'MEDIKAMENTE', title: m ? 'Medikament bearbeiten' : 'Neues Medikament', submit: m ? 'Speichern' : 'Hinzufügen',
+      body: `<label class="field">Medikament<input name="name" maxlength="80" required value="${esc(m?.name || '')}" placeholder="z. B. Laudanum"></label>
+        <div class="form-grid"><label class="field">Wirkstoff<input name="ingredient" maxlength="120" value="${esc(m?.ingredient || '')}" placeholder="Optional"></label><label class="field">Dosierung<input name="dosage" maxlength="200" value="${esc(m?.dosage || '')}" placeholder="Optional"></label></div>
+        <label class="field">Anwendung<textarea name="usage" maxlength="300" rows="2" placeholder="Wofür wird es eingesetzt?">${esc(m?.usage || '')}</textarea></label>
+        <label class="field">Hinweise<textarea name="notes" maxlength="600" rows="3" placeholder="Nebenwirkungen, Warnungen …">${esc(m?.notes || '')}</textarea></label>`,
+      onSubmit: async fd => {
+        const row = { id: m?.id, name: String(fd.get('name') || '').trim() };
+        ['ingredient', 'usage', 'dosage', 'notes'].forEach(k => { row[k] = String(fd.get(k) || '').trim(); });
+        if (!row.name) { toast('Bitte einen Namen angeben.'); return false; }
+        const ok = await guarded(() => api.saveMed(row), m ? 'Gespeichert ✓' : `„${row.name}“ hinzugefügt ✓`);
+        if (ok) await reload();
+        return ok;
+      }
+    });
+  }
+
   // ───────────── Dienst ─────────────
   const myDuty = () => S.onDuty.find(x => x.user_id === S.me?.id);
   function durTxt(ms) { const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60); return h ? `${h} Std. ${pad(m % 60)} Min.` : `${m} Min.`; }
@@ -1125,7 +1180,7 @@
         <td>${rk ? `<span class="rank-pill" style="--c:${rk.color}"><i></i>${esc(rk.name)} · ${rk.number}</span>` : '–'}</td><td>${pr.length ? `<span class="chips">${pr.map(roleChip).join('')}</span>` : '<span class="muted">–</span>'}</td>
         <td><span class="status-pill ${p.status}">${statusLabel}</span></td><td><div class="admin-user-actions">
           <button class="icon-button small-icon" data-user-view="${p.id}" aria-label="Benutzer ansehen" title="Ansehen">◉</button>${linkBtn}
-          ${editable ? `<button class="icon-button small-icon" data-user-edit="${p.id}" aria-label="Benutzer bearbeiten" title="Bearbeiten">✎</button>` : ''}${can('remove_members') && outranks(p) && !p.is_owner ? (p.status==='blocked' ? `<button class="icon-button small-icon" data-user-unblock="${p.id}" aria-label="Wieder aufnehmen" title="Wieder aufnehmen">↻</button>` : `<button class="icon-button small-icon danger" data-user-block="${p.id}" aria-label="Entfernen" title="Entfernen">⌑</button>`) : ''}
+          ${editable ? `<button class="icon-button small-icon" data-user-edit="${p.id}" aria-label="Benutzer bearbeiten" title="Bearbeiten">✎</button>` : ''}${can('remove_members') && outranks(p) && !p.is_owner ? (p.status==='blocked' ? `<button class="icon-button small-icon" data-user-unblock="${p.id}" aria-label="Wieder aufnehmen" title="Wieder aufnehmen">↻</button>${can('users_delete') ? `<button class="icon-button small-icon danger" data-user-purge="${p.id}" aria-label="Endgültig löschen" title="Endgültig löschen">🗑</button>` : ''}` : `<button class="icon-button small-icon danger" data-user-block="${p.id}" aria-label="Entfernen" title="Entfernen">⌑</button>`) : ''}
         </div></td></tr>`;
     }).join('') || '<tr><td colspan="9" class="empty-cell">Keine Benutzer gefunden.</td></tr>'}</tbody></table></div></div>`;
     $('#admin-user-search')?.addEventListener('input', () => renderAdminUsers(body));
@@ -1196,6 +1251,22 @@
     });
     S.lastLink = res.link;
     setTimeout(() => $('#link-copy-input')?.select(), 60);
+  }
+  function askPurgeUser(uid) {
+    const p = S.adminMembers.find(x => x.id === uid); if (!p) return;
+    modal({
+      eyebrow: 'BENUTZER ENDGÜLTIG LÖSCHEN', title: p.display_name, submit: 'Endgültig löschen', danger: true,
+      body: `<p class="muted">Soll <b>${esc(p.display_name)}</b>${p.username ? ` (@${esc(p.username)})` : ''} wirklich endgültig gelöscht werden?</p>
+        <p class="muted">Gelöscht werden der Zugang, Rollen, Dienstzeiten, Zusagen, Benachrichtigungen, Verwarnungen und Zusatzdaten. Forum-Beiträge und Termine bleiben erhalten und zeigen „Ehemaliges Mitglied“.</p>
+        <p class="muted admin-hint">Das kann nicht rückgängig gemacht werden.</p>`,
+      onSubmit: async () => {
+        const res = await guarded(() => api.deleteUser(uid));
+        if (!res) return false;
+        toast(res.login_deleted === false ? `${p.display_name} wurde aus dem Portal gelöscht. Das Anmeldekonto bleibt, weil es noch woanders benutzt wird (z. B. Squad Hub).` : `${p.display_name} wurde endgültig gelöscht.`, 6000);
+        await reload(); loadAdminUsers();
+        return true;
+      }
+    });
   }
   async function makeUserLink(uid) {
     const p = S.adminMembers.find(x => x.id === uid); if (!p) return;
@@ -1327,6 +1398,18 @@
     // Verwaltung: Benutzer-Tabelle
     if (d.userNew !== undefined) return openAdminUserEditor();
     if (d.userLink) return makeUserLink(d.userLink);
+    if (d.userPurge) return askPurgeUser(d.userPurge);
+    if (d.medNew !== undefined) return openMedEditor(null);
+    if (d.medEdit) return openMedEditor(d.medEdit);
+    if (d.medDel) { if (!armed(t, '✓?')) return; const m = S.meds.find(x => x.id === d.medDel); if (await guarded(() => api.deleteMed(d.medDel), `„${m?.name}“ gelöscht.`)) await reload(); return; }
+    if (d.mdMove) {
+      const list = medsSorted(), i = list.findIndex(m => m.id === d.mdId), j = i + Number(d.mdMove);
+      if (i < 0 || j < 0 || j >= list.length) return;
+      const ids = list.map(m => m.id); [ids[i], ids[j]] = [ids[j], ids[i]];
+      $('#meds-table')?.classList.add('busy');
+      if (await guarded(() => api.reorderMeds(ids))) await reload(); else renderMeds();
+      return;
+    }
     if (d.copyLink !== undefined) return copyText(S.lastLink || $('#link-copy-input')?.value || '', t);
     if (d.userView) return openMember(d.userView);
     if (d.userEdit) return openAdminUserEditor(d.userEdit);
@@ -1444,6 +1527,7 @@
     if (t.id === 'mem-search') { S.memQ = t.value; renderAdmin(); }
     if (t.id === 'w-search') { S.wQ = t.value; renderAdmin(); }
     if (t.id === 'log-search') { S.logQ = t.value; renderLog(); }
+    if (t.id === 'med-search') { S.medQ = t.value; renderMedRows(); }
     if (t.id === 'ue-user') t.dataset.touched = '1';
     if (t.id === 'ue-name' && $('#ue-user') && !$('#ue-user').dataset.touched && !$('#ue-user').dataset.fixed) $('#ue-user').value = t.value.toLowerCase().replace(/^dr\.\s*/, '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').trim().replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '').slice(0, 30);
   });
