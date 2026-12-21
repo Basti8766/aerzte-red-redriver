@@ -222,3 +222,13 @@ body.light .duty-city{background:#f7faf7}
 @media (max-width:760px){.duty-table td.right{grid-column:1/-1}.duty-table td.right::before{display:none}.tool-gap{display:none}}
 .tool-gap{flex:1}
 @media (max-width:760px){.duty-table td.right{grid-column:1/-1}.duty-table td.right::before{display:none}.tool-gap{display:none}}
+/* Anmeldung & Links */
+.auth-note{font-size:11px;line-height:1.5;color:var(--muted);background:#ffffff08;border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin:10px 0 0}
+.auth-note.error-note{color:#ffb4bc;background:#3a151a;border-color:#8f2b36}
+.link-user{font-size:12px;margin:4px 0 14px;color:var(--muted)}.link-user b{color:var(--text)}
+#link-form .button+.button{margin-top:8px}
+.copy-row{display:flex;gap:8px;margin:12px 0 6px}
+.copy-row input{flex:1;min-width:0;background:#0d171e;border:1px solid var(--line);border-radius:9px;color:var(--text);padding:10px 12px;font:12px ui-monospace,Menlo,monospace}
+body.light .copy-row input{background:#f7faf7}
+.field-hint{margin-top:-8px}
+.status-pill.invited{background:#1f2f45;color:#8fb6e8}

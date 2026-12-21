@@ -23,16 +23,16 @@
     warns_view: 'Verwarnungen sehen', warn: 'Verwarnungen geben', warns_delete: 'Verwarnungen löschen',
     approve_members: 'Mitglieder freischalten', assign_ranks: 'Ränge zuweisen', assign_roles: 'Rollen zuweisen',
     remove_members: 'Mitglieder entfernen', manage_ranks: 'Ränge bearbeiten', manage_roles: 'Rollen bearbeiten',
-    users_view: 'Benutzerübersicht sehen', users_edit: 'Benutzerdaten bearbeiten', invite: 'Einladungen erstellen',
+    users_view: 'Benutzerübersicht sehen', users_edit: 'Benutzerdaten bearbeiten', invite: 'Benutzer anlegen & einladen',
     warn_settings: 'Verwarnungs-Regeln ändern', view_log: 'Protokoll sehen', broadcast: 'Rundschreiben senden',
-    manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen'
+    manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen'
   };
   const PGROUPS = [
     ['Forum', ['forum_read', 'forum_new', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'announce']],
     ['Kalender', ['events_view', 'events_create', 'events_edit_own', 'events_rsvp', 'events_rsvp_view']],
     ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
-    ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'warn_settings', 'view_log', 'broadcast']],
+    ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'warn_settings', 'view_log', 'broadcast']],
     ['Dienst', ['manage_cities', 'duty_log', 'duty_edit', 'duty_delete_log']]
   ];
   const BASIC = ['forum_read', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'events_view', 'events_rsvp', 'events_rsvp_view', 'members_view', 'members_lastseen', 'profile_edit'];
@@ -125,13 +125,20 @@
   function roleTag(p) { const c = roleColor(p); return `<span class="role-tag" style="color:${c};border-color:${c}55;background:${c}18">${p?.is_owner ? '👑 ' : ''}${esc(roleLabel(p))}</span>`; }
 
   // ───────────── Datenzugriff: Supabase ─────────────
+  // Edge-Function aufrufen und die deutsche Fehlermeldung aus der Antwort übernehmen
+  async function adminFn(body) {
+    const { data, error } = await db.functions.invoke('arr-admin-members', { body });
+    if (error) { let msg = error.message; try { const j = await error.context?.json?.(); if (j?.error) msg = j.error; } catch {} throw new Error(msg); }
+    if (data?.error) throw new Error(data.error);
+    return data;
+  }
   const remote = db && {
     async join(name) { return run(db.rpc('arr_join', { p_name: name || null })); },
     async loadAll() {
       const uid = S.user.id;
       const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty] = await Promise.all([
         run(db.from('arr_roles').select('id,name,color,perms,rank,is_default,created_at').order('rank', { ascending: false })),
-        run(db.from('arr_profiles').select('id,display_name,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at')),
+        run(db.from('arr_profiles').select('id,display_name,username,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at')),
         run(db.from('arr_posts').select('*').order('created_at', { ascending: false }).limit(500)),
         run(db.from('arr_replies').select('post_id')),
         run(db.from('arr_events').select('*').order('starts_at').limit(1000)),
@@ -193,8 +200,9 @@
     async loadDutyLog() { return run(db.from('arr_duty').select('*').order('started_at', { ascending: false }).limit(2000)); },
     async broadcast(title, body) { return run(db.rpc('arr_broadcast', { p_title: title, p_body: body })); },
     async adminMembers() { const data = await run(db.functions.invoke('arr-admin-members', { body: { action: 'list' } })); return data.members || []; },
-    async inviteMember(row) { return run(db.functions.invoke('arr-admin-members', { body: { action: 'invite', ...row } })); },
-    async updateAdminDetails(uid, row) { return run(db.functions.invoke('arr-admin-members', { body: { action: 'update-details', user_id: uid, ...row } })); }
+    async inviteMember(row) { return adminFn({ action: 'invite', ...row }); },
+    async createLink(uid) { return adminFn({ action: 'link', user_id: uid }); },
+    async updateAdminDetails(uid, row) { return adminFn({ action: 'update-details', user_id: uid, ...row }); }
   };
 
   // ───────────── Datenzugriff: Vorschau (nur im Browser) ─────────────
@@ -219,7 +227,8 @@
       { id: 'r2', name: 'Personalabteilung', color: '#f28c00', rank: 1, perms: ['approve_members', 'users_view', 'users_edit', 'invite'], is_default: false }
     ];
     const memberRoles = ['u2', 'u3', 'u4', 'u5', 'u6'].map(u => ({ user_id: u, role_id: 'r0' })).concat([{ user_id: 'u2', role_id: 'r1' }, { user_id: 'u4', role_id: 'r2' }, { user_id: 'u4', role_id: 'r3' }]);
-    const P = (i, name, rank, status, extra = {}) => ({ id: i, display_name: name, discord_name: null, character_name: null, bio: null, rank_id: rank, status, is_owner: false, show_online: true, notify_enabled: true, last_seen_at: iso(now - 5 * H), created_at: iso(now - 30 * D), ...extra });
+    const uname = n => n.toLowerCase().replace(/^dr\.\s*/, '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '');
+    const P = (i, name, rank, status, extra = {}) => ({ id: i, display_name: name, username: uname(name), discord_name: null, character_name: null, bio: null, rank_id: rank, status, is_owner: false, show_online: true, notify_enabled: true, last_seen_at: iso(now - 5 * H), created_at: iso(now - 30 * D), ...extra });
     const profiles = [
       P('u1', 'Dr. Mary-Beth Gaskill', 'k1', 'active', { is_owner: true, service_number: '1', bio: 'Koordiniert die medizinische Versorgung in Valentine.', discord_name: 'marybeth' }),
       P('u2', 'Dr. Elias Crowe', 'k3', 'active', { service_number: '4', bio: 'Unterwegs zwischen Valentine und Strawberry.' }),
@@ -314,8 +323,9 @@
       async loadLog() { return clone(log); },
       async pin(pid, on) { posts.find(p => p.id === pid).pinned = on; },
       async broadcast() { return profiles.filter(p => p.status === 'active').length; },
-      async adminMembers() { return clone(profiles.map(p => ({ ...p, service_number: p.service_number || null, birthday: p.birthday || null, requested_department: p.requested_department || null, role_ids: memberRoles.filter(m => m.user_id === p.id).map(m => m.role_id) }))); },
-      async inviteMember(row) { const p = P(id(), row.display_name, row.rank_id || null, 'active', { service_number: row.service_number || null, birthday: row.birthday || null, requested_department: row.requested_department || null }); profiles.push(p); (row.role_ids || []).forEach(r => memberRoles.push({ user_id: p.id, role_id: r })); return clone(p); },
+      async adminMembers() { return clone(profiles.map(p => ({ ...p, email: p.email || null, open_link: p.open_link || null, service_number: p.service_number || null, birthday: p.birthday || null, requested_department: p.requested_department || null, role_ids: memberRoles.filter(m => m.user_id === p.id).map(m => m.role_id) }))); },
+      async inviteMember(row) { if (profiles.some(x => x.username === row.username)) throw new Error('Dieser Benutzername ist schon vergeben.'); const p = P(id(), row.display_name, row.rank_id || null, 'invited', { username: row.username, email: row.email || null, service_number: row.service_number || null, birthday: row.birthday || null, requested_department: row.requested_department || null }); profiles.push(p); (row.role_ids || []).forEach(r => memberRoles.push({ user_id: p.id, role_id: r })); return this.createLink(p.id); },
+      async createLink(uid) { const p = profiles.find(x => x.id === uid); const kind = p.status === 'invited' ? 'invite' : 'reset'; const expires_at = iso(Date.now() + (kind === 'invite' ? 7 * D : D)); p.open_link = { kind, expires_at }; return { link: location.origin + location.pathname + '#link=' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) + 'Xyz12', expires_at, kind }; },
       async updateAdminDetails(uid, row) { Object.assign(profiles.find(p => p.id === uid), row); }
     };
   }
@@ -420,7 +430,7 @@
     $('#top-avatar').textContent = initials(n); $('#profile-avatar').textContent = initials(n);
     $('#side-role').textContent = roleLabel(me);
     renderDutyButton();
-    $('#settings-email').textContent = S.user?.email || 'Vorschau';
+    $('#settings-email').textContent = [me.username && '@' + me.username, S.user?.email && !/@nomail\.aerzte-red-river\.de$/i.test(S.user.email) ? S.user.email : ''].filter(Boolean).join(' · ') || 'Vorschau';
     $('#admin-nav').classList.toggle('hidden', !adminTabs().length);
     const tb = $('#timeout-banner'), to = timedOut(me);
     tb.classList.toggle('hidden', !to);
@@ -724,7 +734,7 @@
       const q = (S.memQ || '').toLowerCase().trim(), f = S.memF || 'all';
       const pendingN = S.profiles.filter(p => p.status === 'pending').length, blockedN = S.profiles.filter(p => p.status === 'blocked').length;
       const list = S.profiles
-        .filter(p => f === 'all' ? p.status !== 'blocked' : f === 'pending' ? p.status === 'pending' : p.status === 'blocked')
+        .filter(p => f === 'all' ? !['blocked', 'invited'].includes(p.status) : f === 'pending' ? p.status === 'pending' : p.status === 'blocked')
         .filter(p => !q || [p.display_name, p.discord_name, roleLabel(p), ...rolesOfP(p).map(r => r.name)].join(' ').toLowerCase().includes(q))
         .sort((a, b) => ((a.status === 'pending') ? 0 : 1) - ((b.status === 'pending') ? 0 : 1) || (rankOf(b) - rankOf(a)) || a.display_name.localeCompare(b.display_name, 'de'));
       const def = defaultRank();
@@ -1088,31 +1098,33 @@
     const searchHadFocus = document.activeElement?.id === 'admin-user-search';
     const searchCursor = searchHadFocus ? document.activeElement.selectionStart : null;
     const active = S.adminMembers.filter(p => p.status === 'active');
+    const invited = S.adminMembers.filter(p => p.status === 'invited');
     const archived = S.adminMembers.filter(p => p.status === 'blocked');
     const admins = active.filter(p => p.is_owner || permsOfP(profileById(p.id) || p).some(x => ['approve_members', 'assign_ranks', 'assign_roles', 'manage_ranks', 'manage_roles', 'remove_members'].includes(x)));
     const q = ($('#admin-user-search')?.value || '').trim().toLowerCase();
     const status = $('#admin-user-status')?.value || 'active';
-    const list = S.adminMembers.filter(p => status === 'all' || (status === 'archived' ? p.status === 'blocked' : p.status === 'active'))
-      .filter(p => !q || [p.display_name, p.service_number, p.requested_department, rankOfP(p)?.name, ...(p.role_ids || []).map(id => roleById(id)?.name)].join(' ').toLowerCase().includes(q))
+    const list = S.adminMembers.filter(p => status === 'all' || (status === 'archived' ? p.status === 'blocked' : status === 'invited' ? p.status === 'invited' : ['active', 'invited'].includes(p.status)))
+      .filter(p => !q || [p.display_name, p.username, p.email, p.service_number, p.requested_department, rankOfP(p)?.name, ...(p.role_ids || []).map(id => roleById(id)?.name)].join(' ').toLowerCase().includes(q))
       .sort((a,b) => (rankOf(b)-rankOf(a)) || a.display_name.localeCompare(b.display_name,'de'));
     body.innerHTML = `<div class="admin-user-stats">
       <article class="panel admin-user-stat"><span>Gesamt</span><b>${S.adminMembers.length}</b></article>
       <article class="panel admin-user-stat"><span>Aktiv</span><b>${active.length}</b></article>
-      <article class="panel admin-user-stat"><span>Archiv</span><b>${archived.length}</b></article>
+      <article class="panel admin-user-stat"><span>Eingeladen</span><b>${invited.length}</b></article>
       <article class="panel admin-user-stat"><span>Verwaltung</span><b>${admins.length}</b></article>
     </div>
-    <div class="admin-user-toolbar"><label class="search-box">⌕<input id="admin-user-search" value="${esc(q)}" placeholder="Name, Dienstnummer, Rang oder Rolle suchen …"></label>${can('invite') ? '<button class="button primary" data-user-new>＋ Neuen Benutzer erstellen</button>' : ''}</div>
-    <div class="panel admin-user-table-panel"><div class="panel-head"><div><p class="eyebrow">PORTALZUGÄNGE</p><h3>Benutzerübersicht</h3></div><select class="select-box" id="admin-user-status"><option value="active" ${status==='active'?'selected':''}>Aktive Benutzer</option><option value="archived" ${status==='archived'?'selected':''}>Archiv</option><option value="all" ${status==='all'?'selected':''}>Alle Konten</option></select></div>
+    <div class="admin-user-toolbar"><label class="search-box">⌕<input id="admin-user-search" value="${esc(q)}" placeholder="Name, Benutzername, Dienstnummer, Rang oder Rolle suchen …"></label>${can('invite') ? '<button class="button primary" data-user-new>＋ Neuen Benutzer anlegen</button>' : ''}</div>
+    <div class="panel admin-user-table-panel"><div class="panel-head"><div><p class="eyebrow">PORTALZUGÄNGE</p><h3>Benutzerübersicht</h3></div><select class="select-box" id="admin-user-status"><option value="active" ${status==='active'?'selected':''}>Aktive &amp; eingeladene</option><option value="invited" ${status==='invited'?'selected':''}>Nur eingeladene</option><option value="archived" ${status==='archived'?'selected':''}>Archiv</option><option value="all" ${status==='all'?'selected':''}>Alle Konten</option></select></div>
     <div class="admin-user-table-wrap"><table class="admin-user-table"><thead><tr><th>Benutzer</th><th>DN</th><th>Einstellung</th><th>Geburtstag</th><th>Wunschabteilung</th><th>Rang</th><th>Rollen</th><th>Status</th><th>Aktionen</th></tr></thead><tbody>${list.map(p => {
       const editable = can('users_edit') && !p.is_owner && p.id !== S.me.id && outranks(p);
       const rk = p.status === 'active' ? rankOfP(p) : null; const pr = (p.role_ids || []).map(roleById).filter(Boolean);
-      const statusLabel = p.status === 'active' ? 'Aktiv' : p.status === 'blocked' ? 'Archiviert' : 'Wartet';
-      return `<tr><td><button class="admin-user-identity" data-user-view="${p.id}">${avatar(p)}<span><b>${esc(p.display_name)}</b><small>${p.discord_name ? 'Discord: '+esc(p.discord_name) : 'ÄRR Mitglied'}</small></span></button></td>
+      const statusLabel = p.status === 'active' ? 'Aktiv' : p.status === 'blocked' ? 'Archiviert' : p.status === 'invited' ? (p.open_link && new Date(p.open_link.expires_at) > new Date() ? 'Eingeladen' : 'Link abgelaufen') : 'Wartet';
+      const linkBtn = p.status === 'invited' ? (can('invite') ? `<button class="icon-button small-icon" data-user-link="${p.id}" aria-label="Einladungslink erzeugen" title="Neuen Einladungslink erzeugen">🔗</button>` : '') : (p.status === 'active' && can('password_links') && !p.is_owner && p.id !== S.me.id && outranks(p) ? `<button class="icon-button small-icon" data-user-link="${p.id}" aria-label="Passwort-Link erzeugen" title="Passwort vergessen: Link zum Zurücksetzen erzeugen">🔑</button>` : '');
+      return `<tr><td><button class="admin-user-identity" data-user-view="${p.id}">${avatar(p)}<span><b>${esc(p.display_name)}</b><small>${p.username ? '@' + esc(p.username) : '–'}${p.email ? ' · ' + esc(p.email) : ''}</small></span></button></td>
         <td>${esc(p.service_number || '–')}</td><td>${p.created_at ? fmt(p.created_at,{day:'2-digit',month:'2-digit',year:'numeric'}) : '–'}</td>
         <td>${p.birthday ? fmt(p.birthday,{day:'2-digit',month:'2-digit',year:'numeric'}) : '–'}</td><td>${esc(p.requested_department || '–')}</td>
         <td>${rk ? `<span class="rank-pill" style="--c:${rk.color}"><i></i>${esc(rk.name)} · ${rk.number}</span>` : '–'}</td><td>${pr.length ? `<span class="chips">${pr.map(roleChip).join('')}</span>` : '<span class="muted">–</span>'}</td>
         <td><span class="status-pill ${p.status}">${statusLabel}</span></td><td><div class="admin-user-actions">
-          <button class="icon-button small-icon" data-user-view="${p.id}" aria-label="Benutzer ansehen" title="Ansehen">◉</button>
+          <button class="icon-button small-icon" data-user-view="${p.id}" aria-label="Benutzer ansehen" title="Ansehen">◉</button>${linkBtn}
           ${editable ? `<button class="icon-button small-icon" data-user-edit="${p.id}" aria-label="Benutzer bearbeiten" title="Bearbeiten">✎</button>` : ''}${can('remove_members') && outranks(p) && !p.is_owner ? (p.status==='blocked' ? `<button class="icon-button small-icon" data-user-unblock="${p.id}" aria-label="Wieder aufnehmen" title="Wieder aufnehmen">↻</button>` : `<button class="icon-button small-icon danger" data-user-block="${p.id}" aria-label="Entfernen" title="Entfernen">⌑</button>`) : ''}
         </div></td></tr>`;
     }).join('') || '<tr><td colspan="9" class="empty-cell">Keine Benutzer gefunden.</td></tr>'}</tbody></table></div></div>`;
@@ -1124,42 +1136,73 @@
   function openAdminUserEditor(uid = null) {
     const p = uid ? S.adminMembers.find(x => x.id === uid) : null;
     const pending = p && p.status !== 'active';
+    const invitedU = p?.status === 'invited';
     const okRanks = assignableRanks(!uid || pending), def = defaultRank();
     const curRank = p ? (p.status === 'active' ? (p.rank_id || def?.id) : '') : (def?.id || '');
     const rankOpts = sortedRanks().map(r => `<option value="${r.id}" ${r.id === curRank ? 'selected' : ''} ${okRanks.some(x => x.id === r.id) || r.id === curRank ? '' : 'disabled'}>${esc(r.name)} (${r.number})</option>`).join('');
     const have = new Set(p?.role_ids || []), roleList = sortedRoleList(), canRoles = can('assign_roles');
     modal({
-      eyebrow: 'BENUTZERVERWALTUNG', title: uid ? 'Benutzer bearbeiten' : 'Neuen Benutzer einladen',
-      submit: uid ? 'Änderungen speichern' : 'Einladung senden',
-      body: `${uid ? '' : '<p class="muted admin-hint">Der Benutzer erhält eine E-Mail mit einem sicheren Einladungslink und legt sein Passwort selbst fest.</p>'}
-        <label class="field">Charaktername<input name="display_name" maxlength="60" required value="${esc(p?.display_name || '')}" placeholder="z. B. Arthur Morgan"></label>
-        ${uid ? '' : '<label class="field">E-Mail-Adresse<input name="email" type="email" maxlength="254" required autocomplete="email" placeholder="name@beispiel.de"></label>'}
+      eyebrow: 'BENUTZERVERWALTUNG', title: uid ? 'Benutzer bearbeiten' : 'Neuen Benutzer anlegen',
+      submit: uid ? 'Änderungen speichern' : 'Anlegen & Link erzeugen',
+      body: `${uid ? '' : '<p class="muted admin-hint">Nach dem Anlegen bekommst du einen Einladungslink (7 Tage gültig) zum Kopieren. Darüber legt der Benutzer sein Passwort fest – damit ist der Zugang freigeschaltet.</p>'}
+        <label class="field">Charaktername<input name="display_name" id="ue-name" maxlength="60" required value="${esc(p?.display_name || '')}" placeholder="z. B. Arthur Morgan"></label>
+        <div class="form-grid"><label class="field">Benutzername (für die Anmeldung)<input name="username" id="ue-user" ${uid ? 'data-fixed="1"' : ''} maxlength="30" required pattern="[a-z0-9._\\-]{3,30}" autocapitalize="none" spellcheck="false" value="${esc(p?.username || '')}" placeholder="z. B. arthur.morgan"></label><label class="field">E-Mail-Adresse (optional)<input name="email" type="email" maxlength="254" autocomplete="off" value="${esc(p?.email || '')}" placeholder="Leer lassen = nur Benutzername"></label></div>
+        <p class="muted admin-hint field-hint">Benutzername: 3–30 Zeichen, nur Kleinbuchstaben, Zahlen, Punkt, Bindestrich, Unterstrich.</p>
         <div class="form-grid"><label class="field">Dienstnummer<input name="service_number" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" value="${esc(p?.service_number || '')}" placeholder="Optional"></label><label class="field">Geburtstag<input name="birthday" type="date" value="${esc(p?.birthday || '')}"></label></div>
         <label class="field">Wunschabteilung<input name="requested_department" maxlength="80" value="${esc(p?.requested_department || '')}" placeholder="Optional"></label>
-        <label class="field">Rang<select class="select-box" name="rank_id" ${okRanks.length ? '' : 'disabled'}>${uid && pending ? '<option value="">Nicht freigeschaltet</option>' : ''}${rankOpts}</select></label>
-        ${roleList.length && (canRoles || !uid) ? `<p class="eyebrow">ROLLEN</p><div class="perm-checks">${roleList.map(r => { const ok = canRoles && roleGrantable(r); return `<label class="check-row ${ok ? '' : 'disabled'}"><input type="checkbox" name="role" value="${r.id}" ${have.has(r.id) ? 'checked' : ''} ${ok ? '' : 'disabled'}>${roleChip(r)}</label>`; }).join('')}</div>` : ''}`,
+        ${invitedU ? '<p class="muted admin-hint">Rang und Rollen kannst du ändern, sobald der Benutzer seinen Zugang über den Einladungslink aktiviert hat.</p>' : `<label class="field">Rang<select class="select-box" name="rank_id" ${okRanks.length ? '' : 'disabled'}>${uid && pending ? '<option value="">Nicht freigeschaltet</option>' : ''}${rankOpts}</select></label>`}
+        ${!invitedU && roleList.length && (canRoles || !uid) ? `<p class="eyebrow">ROLLEN</p><div class="perm-checks">${roleList.map(r => { const ok = canRoles && roleGrantable(r); return `<label class="check-row ${ok ? '' : 'disabled'}"><input type="checkbox" name="role" value="${r.id}" ${have.has(r.id) ? 'checked' : ''} ${ok ? '' : 'disabled'}>${roleChip(r)}</label>`; }).join('')}</div>` : ''}`,
       onSubmit: async fd => {
-        const row = { display_name: String(fd.get('display_name')).trim(), service_number: String(fd.get('service_number') || '').trim() || null, birthday: String(fd.get('birthday') || '') || null, requested_department: String(fd.get('requested_department') || '').trim() || null };
+        const row = { display_name: String(fd.get('display_name')).trim(), username: String(fd.get('username') || '').trim().toLowerCase(), email: String(fd.get('email') || '').trim(), service_number: String(fd.get('service_number') || '').trim() || null, birthday: String(fd.get('birthday') || '') || null, requested_department: String(fd.get('requested_department') || '').trim() || null };
         const rankId = String(fd.get('rank_id') ?? curRank) || null;
         const roleIds = [...new Set([...fd.getAll('role').map(String), ...[...have].filter(id => !(canRoles && roleGrantable(roleById(id) || { perms: [] })))])];
         if (!row.display_name) { toast('Bitte einen Charakternamen angeben.'); return false; }
+        if (!/^[a-z0-9._-]{3,30}$/.test(row.username)) { toast('Der Benutzername muss 3–30 Zeichen haben (Kleinbuchstaben, Zahlen, . _ -).'); return false; }
         if (uid) {
           const saved = await guarded(() => api.updateAdminDetails(uid, row), 'Benutzerdaten gespeichert ✓');
           if (!saved) return false;
-          if (p.status !== 'blocked' && rankId !== curRank && fd.get('rank_id') !== null) {
+          if (!invitedU && p.status !== 'blocked' && rankId !== curRank && fd.get('rank_id') !== null) {
             if (!await guarded(() => rankId ? api.setMember(uid, 'active', rankId) : api.setMember(uid, 'pending', null), rankId ? 'Rang aktualisiert ✓' : 'Freischaltung entzogen.')) return false;
           }
           const before = [...have].sort().join(), after = [...roleIds].sort().join();
-          if (canRoles && before !== after && (rankId || p.status === 'active')) {
+          if (!invitedU && canRoles && before !== after && (rankId || p.status === 'active')) {
             if (!await guarded(() => api.setMemberRoles(uid, roleIds), 'Rollen aktualisiert ✓')) return false;
           }
         } else {
-          if (!await guarded(() => api.inviteMember({ ...row, email: String(fd.get('email') || '').trim(), rank_id: rankId, role_ids: canRoles ? roleIds : [] }), 'Einladung wurde versendet ✓')) return false;
+          const res = await guarded(() => api.inviteMember({ ...row, rank_id: rankId, role_ids: canRoles ? roleIds : [] }), 'Benutzer angelegt ✓');
+          if (!res) return false;
+          await reload(); loadAdminUsers();
+          setTimeout(() => showLinkModal(row.display_name, res), 50);
+          return true;
         }
         await reload(); loadAdminUsers();
         return true;
       }
     });
+  }
+
+  function copyText(text, btn) {
+    const done = () => { if (btn) { btn.textContent = '✓ Kopiert'; setTimeout(() => { if (btn.isConnected) btn.textContent = 'Kopieren'; }, 2000); } toast('Link kopiert ✓'); };
+    const fallback = () => { const i = $('#link-copy-input'); if (i) { i.focus(); i.select(); try { document.execCommand('copy'); done(); } catch { toast('Bitte den Link markieren und kopieren.'); } } };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+  }
+  function showLinkModal(name, res) {
+    const invite = res.kind === 'invite';
+    modal({
+      eyebrow: invite ? 'EINLADUNGSLINK' : 'PASSWORT-LINK', title: name, submit: null,
+      body: `<p class="muted">${invite ? 'Schicke diesen Link an den neuen Benutzer (z. B. per Discord). Darüber legt er sein Passwort fest – damit ist sein Zugang freigeschaltet.' : 'Schicke diesen Link an den Mitarbeiter. Darüber legt er ein neues Passwort fest. Das alte Passwort gilt bis dahin weiter.'}</p>
+        <div class="copy-row"><input id="link-copy-input" readonly value="${esc(res.link)}" aria-label="Link"><button type="button" class="button primary" data-copy-link>Kopieren</button></div>
+        <p class="muted admin-hint">Gültig bis ${fmt(res.expires_at, { day: '2-digit', month: '2-digit', year: 'numeric' })}, ${fmt(res.expires_at, { hour: '2-digit', minute: '2-digit' })} Uhr · nur einmal verwendbar. Ein neuer Link macht diesen ungültig.</p>`
+    });
+    S.lastLink = res.link;
+    setTimeout(() => $('#link-copy-input')?.select(), 60);
+  }
+  async function makeUserLink(uid) {
+    const p = S.adminMembers.find(x => x.id === uid); if (!p) return;
+    const res = await guarded(() => api.createLink(uid));
+    if (!res) return;
+    showLinkModal(p.display_name, res);
+    loadAdminUsers();
   }
 
   // ───────────── Modal ─────────────
@@ -1283,6 +1326,8 @@
     if (d.notifDelete) { if (await guarded(() => api.deleteNotifications([d.notifDelete]))) { S.notifications = S.notifications.filter(n => n.id !== d.notifDelete); renderNotifications(); renderBadges(); } return; }
     // Verwaltung: Benutzer-Tabelle
     if (d.userNew !== undefined) return openAdminUserEditor();
+    if (d.userLink) return makeUserLink(d.userLink);
+    if (d.copyLink !== undefined) return copyText(S.lastLink || $('#link-copy-input')?.value || '', t);
     if (d.userView) return openMember(d.userView);
     if (d.userEdit) return openAdminUserEditor(d.userEdit);
     if (d.userBlock) return confirmBox('Benutzer entfernen?', 'Der Login bleibt erhalten, aber der Zugang zum Portal wird gesperrt.', 'Entfernen', async () => { const ok = await guarded(() => api.setMember(d.userBlock, 'blocked', null), 'Benutzer entfernt.'); if (ok) { await reload(); loadAdminUsers(); } return ok; });
@@ -1399,6 +1444,8 @@
     if (t.id === 'mem-search') { S.memQ = t.value; renderAdmin(); }
     if (t.id === 'w-search') { S.wQ = t.value; renderAdmin(); }
     if (t.id === 'log-search') { S.logQ = t.value; renderLog(); }
+    if (t.id === 'ue-user') t.dataset.touched = '1';
+    if (t.id === 'ue-name' && $('#ue-user') && !$('#ue-user').dataset.touched && !$('#ue-user').dataset.fixed) $('#ue-user').value = t.value.toLowerCase().replace(/^dr\.\s*/, '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').trim().replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '').slice(0, 30);
   });
   document.addEventListener('submit', async e => {
     if (e.target.id === 'warncfg-form') {
@@ -1473,44 +1520,73 @@
   $('#change-password').addEventListener('click', () => openPasswordModal());
   window.addEventListener('hashchange', fromHash);
 
-  // ───────────── Anmeldung ─────────────
-  function setAuthMode(mode) {
-    authMode = mode; const signup = mode === 'signup', forgot = mode === 'forgot';
-    $('#auth-title').textContent = signup ? 'Konto erstellen' : forgot ? 'Passwort zurücksetzen' : 'Willkommen zurück';
-    $('#auth-subtitle').textContent = signup ? 'Erstelle deinen Zugang zum Ärzteportal.' : forgot ? 'Wir schicken dir einen Link per E-Mail.' : 'Melde dich mit deinem Konto an.';
-    $('#name-wrap').classList.toggle('hidden', !signup); $('#auth-name').required = signup;
-    $('#password-wrap').classList.toggle('hidden', forgot); $('#auth-password').required = !forgot;
-    $('#auth-password').autocomplete = signup ? 'new-password' : 'current-password';
-    $('#auth-submit').textContent = signup ? 'Registrieren' : forgot ? 'Link senden' : 'Anmelden';
-    $('#auth-switch-text').textContent = signup || forgot ? 'Du hast schon ein Konto?' : 'Noch kein Konto?';
-    $('#auth-switch').textContent = signup || forgot ? 'Anmelden' : 'Registrieren';
-    $('#auth-forgot').classList.toggle('hidden', forgot || signup);
-    $('#discord-login').classList.toggle('hidden', forgot);
+  // ───────────── Anmeldung (nur Benutzername/E-Mail + Passwort; Zugänge per Einladungslink) ─────────────
+  const authError = msg => { const el = $('#auth-error'); el.textContent = msg || ''; el.classList.toggle('hidden', !msg); };
+  async function callAccess(body) {
+    const { data, error } = await db.functions.invoke('arr-access', { body });
+    if (error) {
+      let msg = error.message;
+      try { const j = await error.context?.json?.(); if (j?.error) msg = j.error; } catch {}
+      throw new Error(msg);
+    }
+    if (data?.error) throw new Error(data.error);
+    return data;
   }
-  $('#auth-switch').addEventListener('click', () => setAuthMode(authMode === 'login' ? 'signup' : 'login'));
-  $('#auth-forgot').addEventListener('click', () => setAuthMode('forgot'));
+  $('#auth-forgot').addEventListener('click', () => $('#auth-forgot-note').classList.toggle('hidden'));
   $('#auth-form').addEventListener('submit', async e => {
     e.preventDefault();
     if (!db) { toast('Die Datenbank ist noch nicht verbunden. Nutze ?preview=1 für die Vorschau.'); return; }
-    const email = $('#auth-email').value.trim(), password = $('#auth-password').value;
-    const btn = $('#auth-submit'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Einen Moment …';
+    const login = $('#auth-login').value.trim(), password = $('#auth-password').value;
+    if (!login || !password) return;
+    const btn = $('#auth-submit'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Einen Moment …'; authError('');
     try {
-      if (authMode === 'forgot') {
-        await run(db.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl }));
-        toast('Falls ein Konto existiert, ist der Link unterwegs.', 5000); setAuthMode('login');
-      } else if (authMode === 'signup') {
-        const data = await run(db.auth.signUp({ email, password, options: { data: { display_name: $('#auth-name').value.trim() }, emailRedirectTo: redirectUrl } }));
-        if (!data.session) toast('Fast geschafft: Bitte bestätige deine E-Mail-Adresse über den Link in deinem Postfach.', 7000);
-      } else {
-        await run(db.auth.signInWithPassword({ email, password }));
-      }
-    } catch (err) { toast(errMsg(err), 5000); }
+      const s = await callAccess({ action: 'login', login, password });
+      await run(db.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token }));
+    } catch (err) { authError(errMsg(err)); }
     finally { btn.disabled = false; btn.textContent = label; }
   });
-  $('#discord-login').addEventListener('click', async () => {
-    if (!db) { toast('Die Datenbank ist noch nicht verbunden.'); return; }
-    const { error } = await db.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: redirectUrl, scopes: 'identify email' } });
-    if (error) toast(errMsg(error));
+
+  // Einladungs- / Passwort-Link (#link=…)
+  const linkToken = (location.hash.match(/^#link=([A-Za-z0-9_-]{20,100})/) || [])[1] || null;
+  function showLinkView() {
+    showOnly('#auth-view');
+    $('#auth-form').classList.add('hidden'); $('#link-form').classList.remove('hidden');
+  }
+  function linkFail(msg) {
+    $('#link-title').textContent = 'Link nicht gültig';
+    $('#link-subtitle').textContent = msg;
+    $('#link-fields').classList.add('hidden'); $('#link-back').classList.remove('hidden');
+  }
+  async function startLinkFlow() {
+    showLinkView();
+    try { await db.auth.signOut({ scope: 'local' }); } catch {}
+    try {
+      const info = await callAccess({ action: 'check', token: linkToken });
+      const invite = info.kind === 'invite';
+      $('#link-title').textContent = invite ? `Willkommen, ${info.display_name}!` : 'Neues Passwort festlegen';
+      $('#link-subtitle').textContent = invite
+        ? 'Lege jetzt dein Passwort fest. Damit wird dein Zugang zum Ärzteportal freigeschaltet.'
+        : `Hallo ${info.display_name}, lege hier dein neues Passwort fest.`;
+      $('#link-username').textContent = info.username || '–';
+      $('#link-submit').textContent = invite ? 'Passwort festlegen' : 'Neues Passwort speichern';
+      $('#link-fields').classList.remove('hidden');
+      setTimeout(() => $('#link-pw').focus(), 50);
+    } catch (e) { linkFail(errMsg(e)); }
+  }
+  $('#link-back').addEventListener('click', () => { history.replaceState(null, '', location.pathname); location.reload(); });
+  $('#link-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const pw = $('#link-pw').value, pw2 = $('#link-pw2').value;
+    if (pw.length < 8) { toast('Das Passwort muss mindestens 8 Zeichen haben.'); return; }
+    if (pw !== pw2) { toast('Die Passwörter stimmen nicht überein.'); return; }
+    const btn = $('#link-submit'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Einen Moment …';
+    try {
+      const r = await callAccess({ action: 'set_password', token: linkToken, password: pw });
+      history.replaceState(null, '', location.pathname);
+      await run(db.auth.signInWithPassword({ email: r.email, password: pw }));
+      toast('Passwort gespeichert ✓ Willkommen im Ärzteportal!', 5000);
+      location.reload();
+    } catch (err) { toast(errMsg(err), 6000); btn.disabled = false; btn.textContent = label; }
   });
   async function logout() {
     clearInterval(heartbeatTimer); clearInterval(pendingTimer);
@@ -1551,7 +1627,9 @@
       S.me = await api.join(authUser?.user_metadata?.display_name || null);
     } catch (e) {
       console.error(e);
-      showOnly('#auth-view'); toast('Profil konnte nicht geladen werden: ' + errMsg(e), 6000); return;
+      const msg = errMsg(e);
+      if (/Kein Zugang/.test(msg) && db) { try { await db.auth.signOut({ scope: 'local' }); } catch {} }
+      showOnly('#auth-view'); authError(/Kein Zugang/.test(msg) ? msg : 'Profil konnte nicht geladen werden: ' + msg); return;
     }
     if (S.me.status !== 'active') return showPending();
     await enterApp();
@@ -1575,9 +1653,10 @@
     fromHash();
   }
 
-  setAuthMode('login');
   if (preview) {
     boot({ id: ME, email: 'vorschau@aerr.local', user_metadata: {} });
+  } else if (db && linkToken) {
+    startLinkFlow();
   } else if (db) {
     let started = false;
     const startOnce = session => { if (started || !session) return; started = true; boot(session.user); };
