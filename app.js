@@ -28,14 +28,15 @@
     manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
     meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
     book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
-    absence_others: 'Abwesenheiten anderer setzen', quals_edit: 'Fachbereiche & Eid vergeben',
+    absence_others: 'Abwesenheiten anderer setzen', quals_view: 'Fachbereiche ansehen', quals_edit: 'Fachbereiche & Eid vergeben',
     contacts_view: 'Adressbuch ansehen', contacts_edit: 'Adressbuch bearbeiten', applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_manage: 'Kündigungen verwalten',
     pharma_view: 'Pharmazie ansehen', pharma_edit: 'Pharmazie bearbeiten', pharma_cash: 'Kassenbuch sehen & führen', equip_view: 'Ausrüstung ansehen', equip_edit: 'Ausrüstung verwalten'
   };
   const PGROUPS = [
     ['Forum', ['forum_read', 'forum_new', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'announce']],
     ['Kalender', ['events_view', 'events_create', 'events_edit_own', 'events_rsvp', 'events_rsvp_view']],
-    ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit', 'absence_others', 'quals_edit']],
+    ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit', 'absence_others']],
+    ['Fachbereiche', ['quals_view', 'quals_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
     ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'users_delete', 'warn_settings', 'view_log', 'broadcast']],
     ['Medikamente', ['meds_view', 'meds_edit']],
@@ -54,7 +55,7 @@
     general: { tag: 'ALLGEMEINES', cls: 'tag-green', label: 'Allgemeines' },
     questions: { tag: 'FRAGE', cls: 'tag-blue', label: 'Fragen & Hilfe' }
   };
-  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', contacts: 'Adressbuch', pharma: 'Pharmazie', equip: 'Ausrüstung', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
+  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', contacts: 'Adressbuch', quals: 'Fachbereiche', pharma: 'Pharmazie', equip: 'Ausrüstung', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
   const RSVP = { yes: 'Zusage', maybe: 'Vielleicht', no: 'Absage' };
 
   // ───────────── Zustand ─────────────
@@ -493,7 +494,7 @@
   async function show(page, arg) {
     if (!S.entered) return;
     if (page === 'admin' && !adminTabs().length) page = 'overview';
-    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view', pharma: 'pharma_view', equip: 'equip_view' };
+    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view', quals: 'quals_view', pharma: 'pharma_view', equip: 'equip_view' };
     if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
     S.page = page; S.arg = arg;
@@ -518,7 +519,7 @@
   // ───────────── Rendering ─────────────
   function renderAll() { renderIdentity(); renderBadges(); renderPresence(); renderPage(S.page); }
   function renderPage(page) {
-    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, contacts: renderContacts, pharma: renderPharma, equip: renderEquip, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
+    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, contacts: renderContacts, quals: renderQuals, pharma: renderPharma, equip: renderEquip, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
     $$('.needs-post').forEach(el => el.classList.toggle('hidden', !can('forum_new')));
     $$('.needs-reply').forEach(el => el.classList.toggle('hidden', !can('forum_reply')));
     $$('.needs-calendar').forEach(el => el.classList.toggle('hidden', !can('events_create')));
@@ -730,7 +731,7 @@
     $('#profile-tg').value = me.tg || '';
     $('#profile-bio').value = me.bio || '';
     $('#profile-absent').value = me.absent_until || ''; $('#profile-absent').min = todayStr(); $('#profile-absent-reason').value = me.absent_reason || '';
-    $('#profile-quals').innerHTML = qualBadges(me) ? QUALS.filter(([k]) => me[k]).map(([k, s, l]) => `<span class="q-badge q-${k}">${s}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine – Fachbereiche und Eid trägt die Leitung ein.</span>';
+    $('#profile-quals').innerHTML = qualBadges(me) ? QUALS.filter(([k]) => me[k]).map(([k, s, l]) => `<span class="q-badge q-${k}">${s}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine – Fachbereiche und Eid trägt die Leitung im Reiter „Fachbereiche“ ein.</span>';
     $('#member-since').textContent = fmt(me.created_at, { day: '2-digit', month: 'long', year: 'numeric' });
     $('#profile-role').innerHTML = (me.is_owner ? `👑 Owner · ${esc(roleLabel(me))}` : esc(roleLabel(me))) + rolesChips(me);
     $$('#profile-form input:not([type=email]), #profile-form textarea, #profile-form button').forEach(el => { el.disabled = !can('profile_edit') && el.id !== 'profile-email'; });
@@ -1715,11 +1716,34 @@
       ${recTools(kind, extra)}${recTable(kind, list, { filtered: !!((S.recQ[kind] || '').trim() || hf), rowCls: r => r.data.hired ? 'row-done' : '' })}</div>`;
   }
 
+  // Reiter „Fachbereiche“: alle Benutzer, Häkchen direkt setzen
+  const canQualOf = p => can('quals_edit') && !!p && (S.me.is_owner || p.id === S.me.id || outranks(p));
+  function renderQuals() {
+    const el = $('#quals-body'); if (!el) return;
+    const q = (S.qualQ || '').trim().toLowerCase(), qf = S.qualF || '';
+    const all = S.profiles.filter(p => ['active', 'invited'].includes(p.status)).sort((a, b) => (rankOf(b) - rankOf(a)) || a.display_name.localeCompare(b.display_name, 'de'));
+    const list = all.filter(p => (!q || [p.display_name, p.tg, roleLabel(p)].join(' ').toLowerCase().includes(q)) && (!qf || (qf === 'none' ? !QUALS.some(([k]) => p[k]) : p[qf])));
+    const head = QUALS.map(([k, sh, l]) => `<th class="q-col" title="${l}"><span class="q-badge q-${k}">${sh}</span><small>${l}</small><b>${all.filter(p => p[k]).length}</b></th>`).join('');
+    el.innerHTML = `<div class="toolbar wrap-tools rec-tools"><label class="search-box wide-search"><span>⌕</span><input id="qual-search" value="${esc(S.qualQ || '')}" placeholder="Name oder TG suchen …"></label><select class="select-box" id="qual-filter"><option value="">Alle Benutzer</option>${QUALS.map(([k, sh, l]) => `<option value="${k}" ${qf === k ? 'selected' : ''}>Nur ${l}</option>`).join('')}<option value="none" ${qf === 'none' ? 'selected' : ''}>Ohne Fachbereich</option></select><span class="pill muted-pill">${list.length} von ${all.length}</span></div>
+      <div class="panel table-panel"><div class="table-wrap"><table class="data-table quals-table"><thead><tr><th>Name</th><th>Rang</th>${head}</tr></thead><tbody>${list.map(p => {
+        const ed = canQualOf(p), rk = p.status === 'active' ? rankOfP(p) : null;
+        return `<tr><td data-l=""><button type="button" class="member-name" data-member="${p.id}">${avatar(p)}<span><b>${esc(p.display_name)}</b>${p.tg ? ` <span class="tg-tag">TG ${esc(p.tg)}</span>` : ''}${p.status === 'invited' ? ' <span class="muted">(eingeladen)</span>' : ''}</span></button></td><td data-l="Rang">${rk ? `<span class="rank-pill" style="--c:${rk.color}"><i></i>${esc(rk.name)}</span>` : '<span class="muted">–</span>'}</td>${QUALS.map(([k, sh, l]) => `<td class="q-col" data-l="${l}">${ed ? `<button type="button" class="rec-check ${p[k] ? 'on' : ''}" data-qual-user="${p.id}" data-qual-key="${k}" title="${l}: ${p[k] ? 'ja – zum Entfernen tippen' : 'nein – zum Vergeben tippen'}" aria-label="${l} für ${esc(p.display_name)}">${p[k] ? '✓' : ''}</button>` : (p[k] ? '<span class="rec-check on">✓</span>' : '<span class="muted">–</span>')}</td>`).join('')}</tr>`;
+      }).join('') || '<tr><td colspan="6" class="empty-cell">Niemand gefunden.</td></tr>'}</tbody></table></div></div>
+      <p class="muted admin-hint">${can('quals_edit') ? 'Tippe auf ein Kästchen, um einen Fachbereich zu vergeben oder zu entfernen. Bearbeiten kannst du nur Benutzer unter deinem eigenen Rang (und dich selbst).' : 'Fachbereiche vergibt die Leitung.'}</p>`;
+  }
+  async function toggleQual(uid, key) {
+    const p = profileById(uid); if (!p || !canQualOf(p)) return;
+    const q = Object.fromEntries(QUALS.map(([k]) => [k, !!p[k]])); q[key] = !q[key];
+    const old = p[key]; p[key] = q[key]; renderPage(S.page);
+    const lab = QUALS.find(x => x[0] === key)[2];
+    if (!await guarded(() => api.setQuals(uid, q), `${lab} ${q[key] ? 'vergeben an' : 'entfernt bei'} ${p.display_name} ✓`)) { p[key] = old; renderPage(S.page); }
+  }
+
   // Abwesenheit & Fachbereiche
   const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const isAbsent = p => !!p?.absent_until && p.absent_until >= todayStr();
   const fmtDay = s => fmt(s + 'T12:00:00', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  const QUALS = [['qual_vet', 'Vet.', 'Veterinär'], ['qual_aus', 'Aus.', 'Ausbilder'], ['qual_pha', 'Pha.', 'Pharmazie'], ['oath', 'Eid', 'Hat den Eid abgelegt']];
+  const QUALS = [['qual_vet', 'Vet.', 'Veterinär'], ['qual_aus', 'Aus.', 'Ausbilder'], ['qual_pha', 'Pha.', 'Pharmazie'], ['oath', 'Eid', 'Eid abgelegt']];
   const qualBadges = p => QUALS.filter(([k]) => p?.[k]).map(([k, s, l]) => `<span class="q-badge q-${k}" title="${l}">${s}</span>`).join('');
   const absentHint = p => isAbsent(p) ? `<span class="absent-tag" title="${esc(p.absent_reason || 'Abgemeldet')}">Abgemeldet bis ${fmtDay(p.absent_until)}${p.absent_reason ? ' · ' + esc(p.absent_reason) : ''}</span>` : '';
 
@@ -1844,6 +1868,7 @@
     if (d.notifDelete) { if (await guarded(() => api.deleteNotifications([d.notifDelete]))) { S.notifications = S.notifications.filter(n => n.id !== d.notifDelete); renderNotifications(); renderBadges(); } return; }
     // Verwaltung: Benutzer-Tabelle
     if (d.userNew !== undefined) return openAdminUserEditor();
+    if (d.qualUser) return toggleQual(d.qualUser, d.qualKey);
     if (d.recNew) return openRecEditor(d.recNew);
     if (d.recEdit) { const r = S.records.find(x => x.id === d.recEdit); return r && openRecEditor(r.kind, r.id); }
     if (d.recDel) return askDeleteRec(d.recDel);
@@ -1986,6 +2011,7 @@
       return;
     }
     if (t.id === 'mem-filter') { S.memF = t.value; return renderAdmin(); }
+    if (t.id === 'qual-filter') { S.qualF = t.value; return renderPage(S.page); }
     if (t.id === 'rec-group') { S.recG = t.value; return renderPage(S.page); }
     if (t.id === 'rec-prio') { S.recPrio = t.checked; return renderPage(S.page); }
     if (t.id === 'rec-low') { S.recLow = t.checked; return renderPage(S.page); }
@@ -2007,6 +2033,7 @@
     if (t.id === 'w-search') { S.wQ = t.value; renderAdmin(); }
     if (t.id === 'log-search') { S.logQ = t.value; renderLog(); }
     if (t.id === 'med-search') { S.medQ = t.value; renderMedRows(); }
+    if (t.id === 'qual-search') { const pos = t.selectionStart; S.qualQ = t.value; renderQuals(); const i = $('#qual-search'); i?.focus(); try { i?.setSelectionRange(pos, pos); } catch {} }
     if (t.dataset.recSearch) { const k = t.dataset.recSearch, pos = t.selectionStart; S.recQ[k] = t.value; renderPage(S.page); const i = $(`[data-rec-search="${k}"]`); i?.focus(); try { i?.setSelectionRange(pos, pos); } catch {} }
     if (t.id === 'book-search') { S.bookQ = t.value; const pos = t.selectionStart; renderBook(); const i = $('#book-search'); i?.focus(); i?.setSelectionRange(pos, pos); }
     if (t.id === 'ue-user') t.dataset.touched = '1';
