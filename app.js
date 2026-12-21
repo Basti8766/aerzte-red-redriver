@@ -497,6 +497,7 @@
     const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view', quals: 'quals_view', pharma: 'pharma_view', equip: 'equip_view' };
     if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
+    if (S.page !== page) clearSearches(S.page);
     S.page = page; S.arg = arg;
     $$('.page-view').forEach(p => p.classList.toggle('active', p.id === `page-${page}`));
     const navPage = page === 'post' ? 'forum' : page;
@@ -513,6 +514,13 @@
     }, 2500);
     renderPage(page);
     window.scrollTo({ top: 0 });
+  }
+  // Beim Seitenwechsel alle Suchfelder (Namensfilter) leeren
+  function clearSearches(prev) {
+    const ms = $('#member-search'); if (ms) ms.value = '';
+    const au = $('#admin-user-search'); if (au) au.value = '';
+    S.medQ = ''; S.bookQ = ''; S.qualQ = ''; S.recQ = {}; S.wQ = ''; S.logQ = '';
+    if (prev === 'admin') S.memQ = '';
   }
   function closeSidebar() { $('#sidebar').classList.remove('open'); $('#sidebar-backdrop').classList.remove('show'); }
 
