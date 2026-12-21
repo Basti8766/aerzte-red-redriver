@@ -442,6 +442,7 @@
   const upcoming = () => S.events.filter(e => new Date(e.ends_at || e.starts_at) >= new Date(Date.now() - 2 * 3600e3)).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
 
   function renderOverview() {
+    renderDutyBoard();
     const members = activeMembers();
     $('#stat-members').textContent = String(members.length);
     $('#stat-members-sub').textContent = `${S.roles.length} Rollen im Team`;
@@ -451,7 +452,7 @@
     $('#stat-new-posts').textContent = String(newPosts().length);
     const today = upcoming().filter(e => sameDay(e.starts_at, new Date()));
     if (today.length) {
-      $('#hero-pill').textContent = 'HEUTE IM DIENST';
+      $('#hero-pill').textContent = 'HEUTE GEPLANT';
       $('#hero-title').innerHTML = `${esc(today[0].title)}<br>um ${fmt(today[0].starts_at, { hour: '2-digit', minute: '2-digit' })} Uhr.`;
       $('#hero-text').textContent = today[0].location ? `Treffpunkt: ${today[0].location}` : 'Schau in den Kalender für alle Details.';
     } else {
@@ -852,6 +853,19 @@
     el.innerHTML = `<div class="panel-head"><div><p class="eyebrow">PROTOKOLL</p><h3>Dienstprotokoll</h3></div><span class="pill muted-pill">${rows.length} · ${durTxt(total)}</span></div>
       <div class="toolbar admin-toolbar wrap-tools"><select class="select-box" id="duty-user" aria-label="Mitglied"><option value="">Alle Mitglieder</option>${users.map(([id, n]) => `<option value="${id}" ${id === fu ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><select class="select-box" id="duty-city" aria-label="Stadt"><option value="">Alle Städte</option>${cityNames.map(n => `<option ${n === fc ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><select class="select-box" id="duty-range" aria-label="Zeitraum">${[['1', 'Letzte 24 Stunden'], ['7', 'Letzte 7 Tage'], ['30', 'Letzte 30 Tage'], ['all', 'Alles']].map(([v, l]) => `<option value="${v}" ${v === fr ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="table-wrap"><table class="data-table duty-table"><thead><tr><th>Mitglied</th><th>Stadt</th><th>Im Dienst</th><th>Außer Dienst</th><th>Dauer</th></tr></thead><tbody>${rows.map(x => `<tr><td data-l="Mitglied"><button type="button" class="link-name" data-member="${x.user_id}">${esc(nameOf(x.user_id))}</button></td><td data-l="Stadt">${esc(x.city_name)}</td><td data-l="Im Dienst">${dt(x.started_at)}</td><td data-l="Außer Dienst">${x.ended_at ? dt(x.ended_at) : '<span class="duty-chip on">läuft</span>'}</td><td data-l="Dauer">${durTxt((x.ended_at ? new Date(x.ended_at) : new Date()) - new Date(x.started_at))}</td></tr>`).join('') || '<tr><td colspan="5" class="empty-cell">Keine Einträge in diesem Zeitraum.</td></tr>'}</tbody></table></div>`;
+  }
+
+  function renderDutyBoard() {
+    const el = $('#duty-board'); if (!el) return;
+    const rows = S.onDuty.filter(x => profileById(x.user_id));
+    const order = new Map(S.cities.map((c, i) => [c.id, i]));
+    const groups = {};
+    rows.forEach(x => { const k = x.city_id && order.has(x.city_id) ? x.city_id : 'n:' + x.city_name; (groups[k] = groups[k] || { name: x.city_name, list: [] }).list.push(x); });
+    const keys = Object.keys(groups).sort((a, b) => (order.get(a) ?? 999) - (order.get(b) ?? 999) || groups[a].name.localeCompare(groups[b].name, 'de'));
+    const mine = myDuty();
+    el.innerHTML = `<div class="panel-head"><div><p class="eyebrow">LIVE</p><h3>Im Dienst</h3></div><span class="pill ${rows.length ? 'duty-count' : 'muted-pill'}">${rows.length} im Dienst</span></div>
+      ${keys.length ? `<div class="duty-cities">${keys.map(k => { const g = groups[k]; g.list.sort((a, b) => new Date(a.started_at) - new Date(b.started_at)); return `<div class="duty-city"><div class="duty-city-head"><b>${esc(g.name)}</b><span>${g.list.length}</span></div>${g.list.map(x => `<button type="button" class="duty-person" data-member="${x.user_id}">${avatar(profileById(x.user_id))}<span><b>${esc(nameOf(x.user_id))}${x.user_id === S.me.id ? ' (du)' : ''}</b><small>seit ${fmt(x.started_at, { hour: '2-digit', minute: '2-digit' })} Uhr · ${durTxt(Date.now() - new Date(x.started_at))}</small></span></button>`).join('')}</div>`; }).join('')}</div>`
+        : `<p class="muted empty-line">Gerade ist niemand im Dienst.${mine ? '' : ' Melde dich links unter deinem Profil an.'}</p>`}`;
   }
 
   // Protokoll

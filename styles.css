@@ -200,3 +200,19 @@ body.light .city-opt:has(input:checked){background:#dcf5e6}
 }
 #city-table{min-width:0}#city-table .mv-col{width:84px}
 @media (max-width:760px){.duty-table{min-width:0}#city-table td,#city-table th{padding:10px 8px}}
+/* Übersicht: wer ist im Dienst */
+.duty-board{padding:18px 20px;margin-bottom:16px}
+.duty-board .panel-head{margin-bottom:12px}
+.duty-count{background:#123a27;color:#7ee2a8;border:1px solid #2f9a63}
+.duty-cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.duty-city{border:1px solid var(--line);border-radius:11px;padding:10px;background:#0f1a2199}
+.duty-city-head{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.duty-city-head b{font:600 14px 'Playfair Display',serif}
+.duty-city-head span{font-size:10px;background:#123a27;color:#7ee2a8;border-radius:20px;padding:2px 8px}
+.duty-person{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:6px 4px;border-radius:8px;text-align:left;color:inherit;cursor:pointer}
+.duty-person:hover{background:#ffffff08}
+.duty-person .avatar{width:30px;height:30px;font-size:10px;border-radius:8px}
+.duty-person span{display:grid;gap:2px;min-width:0}
+.duty-person b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.duty-person small{font-size:10px;color:var(--muted)}
+body.light .duty-city{background:#f7faf7}
