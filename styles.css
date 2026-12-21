@@ -281,5 +281,5 @@ body.light .copy-row input{background:#f7faf7}
   .meds-table{table-layout:fixed;width:100%}
   .meds-table .c-mv{width:70px}.meds-table .c-name{width:17%}.meds-table .c-usage{width:15%}.meds-table .c-eff{width:13%}
   .meds-table .c-rec{width:20%}.meds-table .c-nat{width:120px}.meds-table .c-notes{width:16%}.meds-table .c-price{width:70px}.meds-table .c-act{width:96px}
-  .meds-table td{overflow-wrap:anywhere}
+  .meds-table td{overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
 }
