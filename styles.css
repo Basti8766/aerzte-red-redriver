@@ -374,3 +374,5 @@ body.light .bk-num{background:#dcf5e6;color:#155a36}
 .resp-person small{font-size:10px;color:var(--muted)}
 body.light .resp-card{background:#f7faf7}
 .resp-board .panel-head{margin-bottom:12px}
+.tg-tag{display:inline-block;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;padding:2px 7px;border-radius:6px;background:#1f2f45;color:#8fb6e8;border:1px solid #33507a;white-space:nowrap}
+body.light .tg-tag{background:#e3edf9;color:#24456e;border-color:#9fb9dd}

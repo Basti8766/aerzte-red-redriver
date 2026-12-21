@@ -99,6 +99,8 @@
   const roleById = id => S.roles.find(r => r.id === id) || null;
   const profileById = id => S.profiles.find(p => p.id === id) || null;
   const nameOf = id => profileById(id)?.display_name || 'Ehemaliges Mitglied';
+  const tgOf = id => profileById(id)?.tg || '';
+  const tgTag = id => tgOf(id) ? `<span class="tg-tag" title="Telegramm-Nummer">TG ${esc(tgOf(id))}</span>` : '';
   const rankById = id => S.ranks.find(r => r.id === id) || null;
   const defaultRank = () => S.ranks.find(r => r.is_default) || null;
   const rankOfP = p => p ? (rankById(p.rank_id) || defaultRank()) : null;
@@ -143,7 +145,7 @@
       const uid = S.user.id;
       const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty, meds, bookCh, bookEn, resp] = await Promise.all([
         run(db.from('arr_roles').select('id,name,color,perms,rank,is_default,created_at').order('rank', { ascending: false })),
-        run(db.from('arr_profiles').select('id,display_name,username,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at')),
+        run(db.from('arr_profiles').select('id,display_name,username,tg,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at')),
         run(db.from('arr_posts').select('*').order('created_at', { ascending: false }).limit(500)),
         run(db.from('arr_replies').select('post_id')),
         run(db.from('arr_events').select('*').order('starts_at').limit(1000)),
@@ -167,6 +169,7 @@
     },
     async loadReplies(postId) { return run(db.from('arr_replies').select('*').eq('post_id', postId).order('created_at')); },
     async updateMe(patch) { return run(db.from('arr_profiles').update(patch).eq('id', S.user.id)); },
+    async setTg(uid, tg) { return run(db.rpc('arr_set_tg', { p_user: uid, p_tg: tg || null })); },
     async createPost(row) { return run(db.from('arr_posts').insert(row).select().single()); },
     async updatePost(id, patch) { return run(db.from('arr_posts').update(patch).eq('id', id)); },
     async deletePost(id) { return run(db.from('arr_posts').delete().eq('id', id)); },
@@ -347,6 +350,7 @@
       async loadDutyLog() { return clone(duty); },
       async loadReplies(pid) { return clone(replies.filter(r => r.post_id === pid)); },
       async updateMe(patch) { Object.assign(me(), patch); },
+      async setTg(uid, tg) { if (tg && !/^\d{1,8}$/.test(tg)) throw new Error('Die TG-Nummer darf nur aus 1 bis 8 Ziffern bestehen.'); profiles.find(p => p.id === uid).tg = tg || null; },
       async createPost(row) { const p = { id: id(), author_id: ME, pinned: false, created_at: iso(Date.now()), updated_at: iso(Date.now()), ...row }; posts.unshift(p); return clone(p); },
       async updatePost(pid, patch) { Object.assign(posts.find(p => p.id === pid), patch, { updated_at: iso(Date.now()) }); },
       async deletePost(pid) { posts.splice(posts.findIndex(p => p.id === pid), 1); },
@@ -563,7 +567,7 @@
     const byName = (a, b) => a.display_name.localeCompare(b.display_name, 'de');
     const sorter = { rank: (a, b) => (rankOf(b) - rankOf(a)) || byName(a, b), name: byName, date: (a, b) => new Date(a.created_at) - new Date(b.created_at), dn: (a, b) => ((Number(dn(a)) || 1e9) - (Number(dn(b)) || 1e9)) || byName(a, b) }[sort] || byName;
     const list = activeMembers()
-      .filter(p => !q || [p.display_name, p.discord_name, dn(p), roleLabel(p)].join(' ').toLowerCase().includes(q))
+      .filter(p => !q || [p.display_name, p.discord_name, dn(p), p.tg, roleLabel(p)].join(' ').toLowerCase().includes(q))
       .filter(p => !onlyOnline || isOnline(p.id))
       .filter(p => !roleF || rolesOfP(p).some(r => r.id === roleF))
       .filter(p => !rankF || rankOfP(p)?.id === rankF)
@@ -573,10 +577,11 @@
       const on = isOnline(p.id), rk = rankOfP(p), roles = rolesOfP(p);
       return `<tr><td><button type="button" class="member-name" data-member="${p.id}"><span class="av-wrap">${avatar(p, 'avatar')}<i class="status-dot ${on ? '' : 'off'}" title="${on ? 'Online' : 'Offline'}"></i></span><span><span class="nm-line"><b>${esc(p.display_name)}</b>${dn(p) ? ` <span class="dn">(DN: ${esc(dn(p))})</span>` : ''}${p.is_owner ? ' <span title="Owner">👑</span>' : ''}</span></span></button></td>
         <td data-label="Rang">${rk ? `<span class="rank-pill" style="--c:${rk.color}"><i></i>${esc(rk.name)} (${rk.number})</span>` : '–'}</td>
+        <td data-label="TG">${p.tg ? `<span class="tg-tag">${esc(p.tg)}</span>` : '<span class="muted">–</span>'}</td>
         <td data-label="Einstellung">${fmt(p.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
         <td data-label="Rollen">${roles.length ? `<span class="chips">${roles.map(roleChip).join('')}</span>` : '<span class="muted">–</span>'}</td>
         <td class="right"><button type="button" class="button ghost sm-btn" data-member="${p.id}">Akte</button></td></tr>`;
-    }).join('') || '<tr><td colspan="5" class="empty-cell">Keine Mitglieder gefunden.</td></tr>';
+    }).join('') || '<tr><td colspan="6" class="empty-cell">Keine Mitglieder gefunden.</td></tr>';
   }
 
 
@@ -587,7 +592,7 @@
     modal({
       eyebrow: 'MITGLIED', title: p.display_name, submit: manage ? 'Verwalten' : null,
       body: `<div class="member-sheet">${avatar(p, 'profile-avatar')}<div>${roleTag(p)}${rolesChips(p)}<p class="muted">${on ? '● Gerade online' : (can('members_lastseen') && p.last_seen_at ? 'Zuletzt gesehen ' + rel(p.last_seen_at) : 'Offline')}</p></div></div>
-        <dl class="detail-list">${p.discord_name ? `<dt>Discord</dt><dd>${esc(p.discord_name)}</dd>` : ''}<dt>Dabei seit</dt><dd>${fmt(p.created_at, { day: '2-digit', month: 'long', year: 'numeric' })}</dd></dl>
+        <dl class="detail-list">${p.tg ? `<dt>TG-Nummer</dt><dd><b>${esc(p.tg)}</b></dd>` : ''}${p.discord_name ? `<dt>Discord</dt><dd>${esc(p.discord_name)}</dd>` : ''}<dt>Dabei seit</dt><dd>${fmt(p.created_at, { day: '2-digit', month: 'long', year: 'numeric' })}</dd></dl>
         ${p.bio ? `<p class="sheet-bio">${esc(p.bio)}</p>` : ''}${toInfo(p)}
         ${can('warns_view') && activeWarns(p.id).length ? `<div class="wlist"><small class="muted">Verwarnungen (${activeWarns(p.id).length}${warnLimit() ? ' von ' + warnLimit() + ' bis Timeout' : ''})</small>${activeWarns(p.id).map(w => `<div class="wrow"><span>⚠️ ${esc(w.reason)}<small>${fmt(w.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })} · von ${esc(nameOf(w.by_id))}</small></span></div>`).join('')}</div>` : ''}
         ${modButtons(p) ? `<div class="item-actions modal-extra">${modButtons(p)}</div>` : ''}`,
@@ -683,6 +688,7 @@
     $('#profile-name').value = me.display_name || '';
     $('#profile-email').value = S.user?.email || 'Vorschau-Modus';
     $('#profile-discord').value = me.discord_name || '';
+    $('#profile-tg').value = me.tg || '';
     $('#profile-bio').value = me.bio || '';
     $('#member-since').textContent = fmt(me.created_at, { day: '2-digit', month: 'long', year: 'numeric' });
     $('#profile-role').innerHTML = (me.is_owner ? `👑 Owner · ${esc(roleLabel(me))}` : esc(roleLabel(me))) + rolesChips(me);
@@ -967,7 +973,7 @@
     el.classList.toggle('hidden', !show); if (!show) return;
     const edit = can('resp_edit'), all = respSorted();
     const groups = [...new Set(all.map(r => r.grp))];
-    const person = line => { const [n, ...role] = line.split(/\s+[–-]\s+/); const p = S.profiles.find(x => x.status === 'active' && x.display_name.toLowerCase().replace(/^dr\.\s*/, '') === n.trim().toLowerCase().replace(/^dr\.\s*/, '')); return `<div class="resp-person">${p ? avatar(p) : `<div class="avatar avatar-sm resp-av">${esc(initials(n))}</div>`}<span>${p ? `<button type="button" class="link-name" data-member="${p.id}">${esc(n.trim())}</button>` : `<b>${esc(n.trim())}</b>`}${role.length ? `<small>${esc(role.join(' – '))}</small>` : ''}</span></div>`; };
+    const person = line => { const [n, ...role] = line.split(/\s+[–-]\s+/); const p = S.profiles.find(x => x.status === 'active' && x.display_name.toLowerCase().replace(/^dr\.\s*/, '') === n.trim().toLowerCase().replace(/^dr\.\s*/, '')); return `<div class="resp-person">${p ? avatar(p) : `<div class="avatar avatar-sm resp-av">${esc(initials(n))}</div>`}<span>${p ? `<button type="button" class="link-name" data-member="${p.id}">${esc(n.trim())}</button>` : `<b>${esc(n.trim())}</b>`}${role.length || p?.tg ? `<small>${esc(role.join(' – '))}${p?.tg ? (role.length ? ' · ' : '') + 'TG ' + esc(p.tg) : ''}</small>` : ''}</span></div>`; };
     el.innerHTML = `<div class="panel-head"><div><p class="eyebrow">WER IST WOFÜR ZUSTÄNDIG?</p><h3>Zuständigkeiten</h3></div>${edit ? '<button type="button" class="button ghost sm-btn" data-resp-new>＋ Eintrag</button>' : ''}</div>
       ${groups.length ? `<div class="resp-groups">${groups.map(g => { const list = all.filter(r => r.grp === g); return `<div class="resp-group"><p class="resp-group-title">${esc(g)}</p><div class="resp-cards">${list.map((r, i) => `<div class="resp-card"><div class="resp-card-head"><b>${esc(r.title)}</b>${edit ? `<span class="resp-actions"><button type="button" class="mvb" data-rs-move="-1" data-rs-id="${r.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rs-move="1" data-rs-id="${r.id}" aria-label="Nach unten" ${i === list.length - 1 ? 'disabled' : ''}>▼</button><button type="button" class="mvb" data-resp-edit="${r.id}" aria-label="Bearbeiten" title="Bearbeiten">✎</button><button type="button" class="mvb danger" data-resp-del="${r.id}" aria-label="Löschen" title="Löschen">🗑</button></span>` : ''}</div>${(r.people || '').split('\n').filter(x => x.trim()).map(person).join('') || '<p class="muted">Noch niemand eingetragen.</p>'}</div>`).join('')}</div></div>`; }).join('')}</div>` : '<p class="muted empty-line">Noch keine Zuständigkeiten eingetragen.</p>'}`;
   }
@@ -1257,7 +1263,7 @@
     const keys = Object.keys(groups).sort((a, b) => (order.get(a) ?? 999) - (order.get(b) ?? 999) || groups[a].name.localeCompare(groups[b].name, 'de'));
     const mine = myDuty();
     el.innerHTML = `<div class="panel-head"><div><p class="eyebrow">LIVE</p><h3>Im Dienst</h3></div><span class="pill ${rows.length ? 'duty-count' : 'muted-pill'}">${rows.length} im Dienst</span></div>
-      ${keys.length ? `<div class="duty-cities">${keys.map(k => { const g = groups[k]; g.list.sort((a, b) => new Date(a.started_at) - new Date(b.started_at)); return `<div class="duty-city"><div class="duty-city-head"><b>${esc(g.name)}</b><span>${g.list.length}</span></div>${g.list.map(x => `<button type="button" class="duty-person" data-member="${x.user_id}">${avatar(profileById(x.user_id))}<span><b>${esc(nameOf(x.user_id))}${x.user_id === S.me.id ? ' (du)' : ''}</b><small>seit ${fmt(x.started_at, { hour: '2-digit', minute: '2-digit' })} Uhr · ${durTxt(Date.now() - new Date(x.started_at))}</small></span></button>`).join('')}</div>`; }).join('')}</div>`
+      ${keys.length ? `<div class="duty-cities">${keys.map(k => { const g = groups[k]; g.list.sort((a, b) => new Date(a.started_at) - new Date(b.started_at)); return `<div class="duty-city"><div class="duty-city-head"><b>${esc(g.name)}</b><span>${g.list.length}</span></div>${g.list.map(x => `<button type="button" class="duty-person" data-member="${x.user_id}">${avatar(profileById(x.user_id))}<span><b>${esc(nameOf(x.user_id))}${x.user_id === S.me.id ? ' (du)' : ''}</b><small>seit ${fmt(x.started_at, { hour: '2-digit', minute: '2-digit' })} Uhr · ${durTxt(Date.now() - new Date(x.started_at))}${tgOf(x.user_id) ? ' · TG ' + esc(tgOf(x.user_id)) : ''}</small></span></button>`).join('')}</div>`; }).join('')}</div>`
         : `<p class="muted empty-line">Gerade ist niemand im Dienst.${mine ? '' : ' Melde dich links unter deinem Profil an.'}</p>`}`;
   }
 
@@ -1372,7 +1378,7 @@
       const rk = p.status === 'active' ? rankOfP(p) : null; const pr = (p.role_ids || []).map(roleById).filter(Boolean);
       const statusLabel = p.status === 'active' ? 'Aktiv' : p.status === 'blocked' ? 'Archiviert' : p.status === 'invited' ? (p.open_link && new Date(p.open_link.expires_at) > new Date() ? 'Eingeladen' : 'Link abgelaufen') : 'Wartet';
       const linkBtn = p.status === 'invited' ? (can('invite') ? `<button class="icon-button small-icon" data-user-link="${p.id}" aria-label="Einladungslink erzeugen" title="Neuen Einladungslink erzeugen">🔗</button>` : '') : (p.status === 'active' && can('password_links') && !p.is_owner && p.id !== S.me.id && outranks(p) ? `<button class="icon-button small-icon" data-user-link="${p.id}" aria-label="Passwort-Link erzeugen" title="Passwort vergessen: Link zum Zurücksetzen erzeugen">🔑</button>` : '');
-      return `<tr><td><button class="admin-user-identity" data-user-view="${p.id}">${avatar(p)}<span><b>${esc(p.display_name)}</b><small>${p.username ? '@' + esc(p.username) : '–'}${p.email ? ' · ' + esc(p.email) : ''}</small></span></button></td>
+      return `<tr><td><button class="admin-user-identity" data-user-view="${p.id}">${avatar(p)}<span><b>${esc(p.display_name)}</b><small>${p.username ? '@' + esc(p.username) : '–'}${tgOf(p.id) ? ' · TG ' + esc(tgOf(p.id)) : ''}${p.email ? ' · ' + esc(p.email) : ''}</small></span></button></td>
         <td>${esc(p.service_number || '–')}</td><td>${p.created_at ? fmt(p.created_at,{day:'2-digit',month:'2-digit',year:'numeric'}) : '–'}</td>
         <td>${p.birthday ? fmt(p.birthday,{day:'2-digit',month:'2-digit',year:'numeric'}) : '–'}</td><td>${esc(p.requested_department || '–')}</td>
         <td>${rk ? `<span class="rank-pill" style="--c:${rk.color}"><i></i>${esc(rk.name)} · ${rk.number}</span>` : '–'}</td><td>${pr.length ? `<span class="chips">${pr.map(roleChip).join('')}</span>` : '<span class="muted">–</span>'}</td>
@@ -1401,6 +1407,7 @@
         <label class="field">Charaktername<input name="display_name" id="ue-name" maxlength="60" required value="${esc(p?.display_name || '')}" placeholder="z. B. Arthur Morgan"></label>
         <div class="form-grid"><label class="field">Benutzername (für die Anmeldung)<input name="username" id="ue-user" ${uid ? 'data-fixed="1"' : ''} maxlength="30" required pattern="[a-z0-9._\\-]{3,30}" autocapitalize="none" spellcheck="false" value="${esc(p?.username || '')}" placeholder="z. B. arthur.morgan"></label><label class="field">E-Mail-Adresse (optional)<input name="email" type="email" maxlength="254" autocomplete="off" value="${esc(p?.email || '')}" placeholder="Leer lassen = nur Benutzername"></label></div>
         <p class="muted admin-hint field-hint">Benutzername: 3–30 Zeichen, nur Kleinbuchstaben, Zahlen, Punkt, Bindestrich, Unterstrich.</p>
+        <label class="field">TG-Nummer (Telegramm)<input name="tg" inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}" value="${esc(uid ? tgOf(uid) : '')}" placeholder="Optional, z. B. 14212"></label>
         <div class="form-grid"><label class="field">Dienstnummer<input name="service_number" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" value="${esc(p?.service_number || '')}" placeholder="Optional"></label><label class="field">Geburtstag<input name="birthday" type="date" value="${esc(p?.birthday || '')}"></label></div>
         <label class="field">Wunschabteilung<input name="requested_department" maxlength="80" value="${esc(p?.requested_department || '')}" placeholder="Optional"></label>
         ${invitedU ? '<p class="muted admin-hint">Rang und Rollen kannst du ändern, sobald der Benutzer seinen Zugang über den Einladungslink aktiviert hat.</p>' : `<label class="field">Rang<select class="select-box" name="rank_id" ${okRanks.length ? '' : 'disabled'}>${uid && pending ? '<option value="">Nicht freigeschaltet</option>' : ''}${rankOpts}</select></label>`}
@@ -1411,9 +1418,12 @@
         const roleIds = [...new Set([...fd.getAll('role').map(String), ...[...have].filter(id => !(canRoles && roleGrantable(roleById(id) || { perms: [] })))])];
         if (!row.display_name) { toast('Bitte einen Charakternamen angeben.'); return false; }
         if (!/^[a-z0-9._-]{3,30}$/.test(row.username)) { toast('Der Benutzername muss 3–30 Zeichen haben (Kleinbuchstaben, Zahlen, . _ -).'); return false; }
+        const tgNew = String(fd.get('tg') || '').replace(/\s/g, '');
+        if (tgNew && !/^\d{1,8}$/.test(tgNew)) { toast('Die TG-Nummer darf nur aus 1 bis 8 Ziffern bestehen.'); return false; }
         if (uid) {
           const saved = await guarded(() => api.updateAdminDetails(uid, row), 'Benutzerdaten gespeichert ✓');
           if (!saved) return false;
+          if (tgNew !== tgOf(uid) && !await guarded(() => api.setTg(uid, tgNew))) return false;
           if (!invitedU && p.status !== 'blocked' && rankId !== curRank && fd.get('rank_id') !== null) {
             if (!await guarded(() => rankId ? api.setMember(uid, 'active', rankId) : api.setMember(uid, 'pending', null), rankId ? 'Rang aktualisiert ✓' : 'Freischaltung entzogen.')) return false;
           }
@@ -1424,6 +1434,7 @@
         } else {
           const res = await guarded(() => api.inviteMember({ ...row, rank_id: rankId, role_ids: canRoles ? roleIds : [] }), 'Benutzer angelegt ✓');
           if (!res) return false;
+          if (tgNew && res.user_id) await guarded(() => api.setTg(res.user_id, tgNew));
           await reload(); loadAdminUsers();
           setTimeout(() => showLinkModal(row.display_name, res), 50);
           return true;
@@ -1795,7 +1806,11 @@
     e.preventDefault();
     const patch = { display_name: $('#profile-name').value.trim(), discord_name: $('#profile-discord').value.trim() || null, bio: $('#profile-bio').value.trim() || null };
     if (!patch.display_name) { toast('Bitte einen Charakternamen angeben.'); return; }
-    if (await guarded(() => api.updateMe(patch), 'Profil gespeichert.')) { Object.assign(S.me, patch); renderIdentity(); await reload(); }
+    const tg = $('#profile-tg').value.replace(/\s/g, '');
+    if (tg && !/^\d{1,8}$/.test(tg)) { toast('Die TG-Nummer darf nur aus 1 bis 8 Ziffern bestehen.'); return; }
+    if (!await guarded(() => api.updateMe(patch))) return;
+    if ((S.me.tg || '') !== tg && !await guarded(() => api.setTg(S.me.id, tg))) return;
+    toast('Profil gespeichert.'); Object.assign(S.me, patch, { tg: tg || null }); renderIdentity(); await reload();
   });
   $('#presence-setting').addEventListener('change', async e => {
     const on = e.target.checked;
