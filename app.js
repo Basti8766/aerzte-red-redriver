@@ -25,7 +25,7 @@
     remove_members: 'Mitglieder entfernen', manage_ranks: 'Ränge bearbeiten', manage_roles: 'Rollen bearbeiten',
     users_view: 'Benutzerübersicht sehen', users_edit: 'Benutzerdaten bearbeiten', invite: 'Einladungen erstellen',
     warn_settings: 'Verwarnungs-Regeln ändern', view_log: 'Protokoll sehen', broadcast: 'Rundschreiben senden',
-    manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen'
+    manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen'
   };
   const PGROUPS = [
     ['Forum', ['forum_read', 'forum_new', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'announce']],
@@ -33,7 +33,7 @@
     ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
     ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'warn_settings', 'view_log', 'broadcast']],
-    ['Dienst', ['manage_cities', 'duty_log']]
+    ['Dienst', ['manage_cities', 'duty_log', 'duty_edit', 'duty_delete_log']]
   ];
   const BASIC = ['forum_read', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'events_view', 'events_rsvp', 'events_rsvp_view', 'members_view', 'members_lastseen', 'profile_edit'];
   const WRITE_P = ['forum_new', 'forum_reply', 'events_create'];
@@ -182,6 +182,9 @@
     async pin(id, on) { return run(db.rpc('arr_pin', { p_post: id, p_pinned: on })); },
     async dutyStart(cityId) { return run(db.rpc('arr_duty_start', { p_city: cityId })); },
     async dutyEnd() { return run(db.rpc('arr_duty_end')); },
+    async dutyUpdate(id, cityId, start, end) { return run(db.rpc('arr_duty_update', { p_id: id, p_city: cityId || null, p_start: start, p_end: end || null })); },
+    async dutyDelete(id) { return run(db.rpc('arr_duty_delete', { p_id: id })); },
+    async dutyClear(from, user, city) { return run(db.rpc('arr_duty_clear', { p_from: from || null, p_user: user || null, p_city: city || null })); },
     async dutyPing() { return run(db.rpc('arr_duty_ping')); },
     async saveDutySettings(on, min) { return run(db.rpc('arr_save_duty_settings', { p_on: on, p_minutes: min })); },
     async saveCity(c) { return run(db.rpc('arr_save_city', { p_id: c.id || null, p_name: c.name })); },
@@ -267,6 +270,9 @@
       async join() { return clone(me()); },
       async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at) }); },
       async dutyStart(cid) { const c = cities.find(x => x.id === cid); if (!c) throw new Error('Diese Stadt gibt es nicht mehr – bitte neu laden.'); duty.forEach(x => { if (x.user_id === ME && !x.ended_at) x.ended_at = iso(Date.now()); }); duty.unshift({ id: id(), user_id: ME, city_id: c.id, city_name: c.name, started_at: iso(Date.now()), ended_at: null }); },
+      async dutyUpdate(did, cid, start, end) { const x = duty.find(d => d.id === did); if (!x) throw new Error('Dieser Eintrag existiert nicht mehr.'); if (end && end < start) throw new Error('Das Ende liegt vor dem Beginn.'); const c = cid && cities.find(k => k.id === cid); Object.assign(x, { started_at: start, ended_at: end || null, auto_ended: end === x.ended_at ? x.auto_ended : false }, c ? { city_id: c.id, city_name: c.name } : {}); },
+      async dutyDelete(did) { duty.splice(duty.findIndex(d => d.id === did), 1); },
+      async dutyClear(from, user, city) { const keep = duty.filter(d => !d.ended_at || (from && d.started_at < from) || (user && d.user_id !== user) || (city && d.city_name !== city)); const n = duty.length - keep.length; duty.splice(0, duty.length, ...keep); return n; },
       async dutyPing() { return duty.some(x => x.user_id === ME && !x.ended_at); },
       async saveDutySettings(on, min) { Object.assign(settings, { duty_auto_off: on, duty_timeout_min: min }); },
       async dutyEnd() { duty.forEach(x => { if (x.user_id === ME && !x.ended_at) x.ended_at = iso(Date.now()); }); },
@@ -859,18 +865,124 @@
     try { S.dutyLog = await api.loadDutyLog(); renderDutyLog(); }
     catch (e) { const el = $('#duty-log-panel'); if (el) el.innerHTML = `<p class="muted">Dienstprotokoll konnte nicht geladen werden: ${esc(errMsg(e))}</p>`; }
   }
+  const DUTY_RANGES = [['1', 'Letzte 24 Stunden'], ['7', 'Letzte 7 Tage'], ['30', 'Letzte 30 Tage'], ['all', 'Alles']];
+  // Aktueller Filter des Dienstprotokolls (gilt auch für PDF und Löschen)
+  function dutyFilter() {
+    const user = S['duty-user'] || '', city = S['duty-city'] || '', range = S['duty-range'] || '30';
+    const from = range === 'all' ? null : new Date(Date.now() - Number(range) * 864e5).toISOString();
+    const rows = (S.dutyLog || []).filter(x => (!user || x.user_id === user) && (!city || x.city_name === city) && (!from || new Date(x.started_at) >= new Date(from)));
+    const label = [DUTY_RANGES.find(r => r[0] === range)?.[1] || 'Alles', user ? nameOf(user) : 'alle Mitglieder', city || 'alle Städte'].join(' · ');
+    return { user, city, range, from, rows, label };
+  }
+  const dutyMs = x => (x.ended_at ? new Date(x.ended_at) : new Date()) - new Date(x.started_at);
+  const dtShort = d => `${fmt(d, { day: '2-digit', month: '2-digit', year: '2-digit' })}, ${fmt(d, { hour: '2-digit', minute: '2-digit' })}`;
   function renderDutyLog() {
     const el = $('#duty-log-panel'); if (!el || !S.dutyLog) return;
-    const fu = S['duty-user'] || '', fc = S['duty-city'] || '', fr = S['duty-range'] || '30';
-    const min = fr === 'all' ? 0 : Date.now() - Number(fr) * 864e5;
-    const rows = S.dutyLog.filter(x => (!fu || x.user_id === fu) && (!fc || x.city_name === fc) && new Date(x.started_at).getTime() >= min);
-    const total = rows.reduce((a, x) => a + ((x.ended_at ? new Date(x.ended_at) : new Date()) - new Date(x.started_at)), 0);
+    const f = dutyFilter(), rows = f.rows, edit = can('duty_edit');
+    const total = rows.reduce((a, x) => a + dutyMs(x), 0);
     const users = [...new Set(S.dutyLog.map(x => x.user_id))].map(id => [id, nameOf(id)]).sort((a, b) => a[1].localeCompare(b[1], 'de'));
     const cityNames = [...new Set([...S.cities.map(c => c.name), ...S.dutyLog.map(x => x.city_name)])];
-    const dt = d => `${fmt(d, { day: '2-digit', month: '2-digit', year: '2-digit' })}, ${fmt(d, { hour: '2-digit', minute: '2-digit' })}`;
     el.innerHTML = `<div class="panel-head"><div><p class="eyebrow">PROTOKOLL</p><h3>Dienstprotokoll</h3></div><span class="pill muted-pill">${rows.length} · ${durTxt(total)}</span></div>
-      <div class="toolbar admin-toolbar wrap-tools"><select class="select-box" id="duty-user" aria-label="Mitglied"><option value="">Alle Mitglieder</option>${users.map(([id, n]) => `<option value="${id}" ${id === fu ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><select class="select-box" id="duty-city" aria-label="Stadt"><option value="">Alle Städte</option>${cityNames.map(n => `<option ${n === fc ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><select class="select-box" id="duty-range" aria-label="Zeitraum">${[['1', 'Letzte 24 Stunden'], ['7', 'Letzte 7 Tage'], ['30', 'Letzte 30 Tage'], ['all', 'Alles']].map(([v, l]) => `<option value="${v}" ${v === fr ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      <div class="table-wrap"><table class="data-table duty-table"><thead><tr><th>Mitglied</th><th>Stadt</th><th>Im Dienst</th><th>Außer Dienst</th><th>Dauer</th></tr></thead><tbody>${rows.map(x => `<tr><td data-l="Mitglied"><button type="button" class="link-name" data-member="${x.user_id}">${esc(nameOf(x.user_id))}</button></td><td data-l="Stadt">${esc(x.city_name)}</td><td data-l="Im Dienst">${dt(x.started_at)}</td><td data-l="Außer Dienst">${x.ended_at ? dt(x.ended_at) + (x.auto_ended ? ' <span class="duty-chip auto" title="Automatisch abgemeldet – Seite war geschlossen">automatisch</span>' : '') : '<span class="duty-chip on">läuft</span>'}</td><td data-l="Dauer">${durTxt((x.ended_at ? new Date(x.ended_at) : new Date()) - new Date(x.started_at))}</td></tr>`).join('') || '<tr><td colspan="5" class="empty-cell">Keine Einträge in diesem Zeitraum.</td></tr>'}</tbody></table></div>`;
+      <div class="toolbar admin-toolbar wrap-tools"><select class="select-box" id="duty-user" aria-label="Mitglied"><option value="">Alle Mitglieder</option>${users.map(([id, n]) => `<option value="${id}" ${id === f.user ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><select class="select-box" id="duty-city" aria-label="Stadt"><option value="">Alle Städte</option>${cityNames.map(n => `<option ${n === f.city ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><select class="select-box" id="duty-range" aria-label="Zeitraum">${DUTY_RANGES.map(([v, l]) => `<option value="${v}" ${v === f.range ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <span class="tool-gap"></span><button type="button" class="button secondary sm-btn" data-duty-pdf ${rows.length ? '' : 'disabled'}>⤓ PDF herunterladen</button>${can('duty_delete_log') ? `<button type="button" class="button ghost danger sm-btn" data-duty-clear ${rows.some(x => x.ended_at) ? '' : 'disabled'}>Protokoll löschen</button>` : ''}</div>
+      <p class="muted admin-hint">PDF und Löschen gelten für den eingestellten Filter: <b>${esc(f.label)}</b>.</p>
+      <div class="table-wrap"><table class="data-table duty-table"><thead><tr><th>Mitglied</th><th>Stadt</th><th>Im Dienst</th><th>Außer Dienst</th><th>Dauer</th>${edit ? '<th class="right">Aktionen</th>' : ''}</tr></thead><tbody>${rows.map(x => `<tr><td data-l="Mitglied"><button type="button" class="link-name" data-member="${x.user_id}">${esc(nameOf(x.user_id))}</button></td><td data-l="Stadt">${esc(x.city_name)}</td><td data-l="Im Dienst">${dtShort(x.started_at)}</td><td data-l="Außer Dienst">${x.ended_at ? dtShort(x.ended_at) + (x.auto_ended ? ' <span class="duty-chip auto" title="Automatisch abgemeldet – Seite war geschlossen">automatisch</span>' : '') : '<span class="duty-chip on">läuft</span>'}</td><td data-l="Dauer">${durTxt(dutyMs(x))}</td>${edit ? `<td class="right" data-l=""><div class="row-actions"><button type="button" class="icon-button small-icon" data-duty-edit="${x.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-duty-del="${x.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`).join('') || `<tr><td colspan="${edit ? 6 : 5}" class="empty-cell">Keine Einträge in diesem Zeitraum.</td></tr>`}</tbody></table></div>`;
+  }
+  // datetime-local <-> ISO (Ortszeit)
+  const fromLocalInput = v => v ? new Date(v).toISOString() : null;
+  function openDutyEditor(did) {
+    const x = (S.dutyLog || []).find(d => d.id === did); if (!x) return;
+    const known = S.cities.some(c => c.id === x.city_id);
+    modal({
+      eyebrow: 'DIENSTZEIT BEARBEITEN', title: nameOf(x.user_id), submit: 'Speichern',
+      body: `<label class="field">Stadt<select class="select-box" name="city">${known ? '' : `<option value="" selected>${esc(x.city_name)} (gelöscht)</option>`}${S.cities.map(c => `<option value="${c.id}" ${c.id === x.city_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+        <label class="field">Im Dienst (Beginn)<input type="datetime-local" name="start" required value="${toLocalInput(x.started_at)}" max="${toLocalInput(new Date())}"></label>
+        <label class="field">Außer Dienst (Ende)<input type="datetime-local" name="end" ${x.ended_at ? 'required' : ''} value="${x.ended_at ? toLocalInput(x.ended_at) : ''}" max="${toLocalInput(new Date())}"></label>
+        ${x.ended_at ? '' : '<p class="muted admin-hint">Dieser Dienst läuft noch. Lass das Ende leer, damit er weiterläuft – oder trage ein Ende ein, um ihn zu beenden.</p>'}`,
+      onSubmit: async fd => {
+        const start = fromLocalInput(fd.get('start')), end = fromLocalInput(fd.get('end'));
+        if (!start) { toast('Bitte einen Beginn angeben.'); return false; }
+        if (x.ended_at && !end) { toast('Bitte ein Ende angeben.'); return false; }
+        if (end && new Date(end) < new Date(start)) { toast('Das Ende liegt vor dem Beginn.'); return false; }
+        const ok = await guarded(() => api.dutyUpdate(x.id, String(fd.get('city') || '') || null, start, end), 'Dienstzeit gespeichert ✓');
+        if (ok) { S.dutyLog = null; await reload(); }
+        return ok;
+      }
+    });
+  }
+  function askDutyClear(afterPdf) {
+    const f = dutyFilter(), n = f.rows.filter(x => x.ended_at).length, open = f.rows.length - n;
+    if (!n) { if (!afterPdf) toast('Im eingestellten Zeitraum gibt es nichts zu löschen.'); return; }
+    modal({
+      eyebrow: afterPdf ? 'PDF HERUNTERGELADEN' : 'BITTE BESTÄTIGEN', title: 'Dienstprotokoll löschen?', submit: `Ja, ${n} ${n === 1 ? 'Eintrag' : 'Einträge'} löschen`, danger: true,
+      body: `<p class="muted">${afterPdf ? 'Das PDF wurde heruntergeladen. ' : ''}Sollen die <b>${n} abgeschlossenen ${n === 1 ? 'Eintrag' : 'Einträge'}</b> im Filter <b>${esc(f.label)}</b> jetzt endgültig gelöscht werden?${open ? ` Laufende Dienste (${open}) bleiben erhalten.` : ''}</p><p class="muted admin-hint">Das kann nicht rückgängig gemacht werden.</p>`,
+      onSubmit: async () => {
+        const res = await guarded(() => api.dutyClear(f.from, f.user, f.city));
+        if (res === false) return false;
+        toast(`Dienstprotokoll gelöscht (${typeof res === 'number' ? res : n} Einträge).`);
+        S.dutyLog = null; await reload();
+        return true;
+      }
+    });
+    $('#modal-cancel').textContent = afterPdf ? 'Nein, behalten' : 'Abbrechen';
+  }
+  // ───────────── PDF-Export ─────────────
+  function loadScript(src) { return new Promise((ok, fail) => { const t = document.createElement('script'); t.src = src; t.onload = ok; t.onerror = () => fail(new Error('PDF-Bibliothek konnte nicht geladen werden.')); document.head.appendChild(t); }); }
+  async function pdfLib() {
+    if (!window.jspdf?.jsPDF) await loadScript('https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js');
+    if (!window.jspdf?.jsPDF?.API?.autoTable) await loadScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.min.js');
+    return window.jspdf.jsPDF;
+  }
+  async function exportDutyPdf(btn) {
+    const f = dutyFilter(); if (!f.rows.length) return;
+    if (btn) { btn.disabled = true; btn.textContent = 'PDF wird erstellt …'; }
+    try {
+      const JsPDF = await pdfLib();
+      const doc = new JsPDF({ unit: 'mm', format: 'a4' });
+      const W = doc.internal.pageSize.getWidth(), now = new Date();
+      const green = [38, 92, 72], gold = [150, 115, 40], ink = [30, 40, 36];
+      const sum = list => list.reduce((a, x) => a + dutyMs(x), 0);
+      const table = opts => (doc.autoTable ? doc.autoTable(opts) : window.jspdf.autoTable(doc, opts));
+      const byCity = {}; f.rows.forEach(x => { (byCity[x.city_name] = byCity[x.city_name] || []).push(x); });
+      const cities = Object.entries(byCity).map(([n, l]) => [n, l.length, sum(l)]).sort((a, b) => b[2] - a[2]);
+      const byUser = {}; f.rows.forEach(x => { (byUser[x.user_id] = byUser[x.user_id] || []).push(x); });
+      const people = Object.entries(byUser).map(([id, l]) => ({ id, name: nameOf(id), list: l, total: sum(l) }));
+      const total = sum(f.rows);
+      doc.setFillColor(...green); doc.rect(0, 0, W, 30, 'F');
+      doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text('Ärzte Red River – Dienstprotokoll', 14, 14);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+      doc.text(`Filter: ${f.label}`, 14, 21);
+      doc.text(`Erstellt am ${fmt(now, { day: '2-digit', month: '2-digit', year: 'numeric' })} um ${fmt(now, { hour: '2-digit', minute: '2-digit' })} Uhr von ${S.me.display_name}`, 14, 26);
+      doc.setTextColor(...ink); doc.setFontSize(10);
+      doc.text(`${f.rows.length} Dienste · ${people.length} Mitarbeiter · Gesamtdienstzeit ${durTxt(total)}`, 14, 38);
+      const base = { theme: 'striped', headStyles: { fillColor: green, textColor: 255, fontStyle: 'bold' }, styles: { fontSize: 9, cellPadding: 2, textColor: ink }, alternateRowStyles: { fillColor: [241, 246, 243] }, margin: { left: 14, right: 14 } };
+      const h2 = (t, y) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...green); doc.text(t, 14, y); doc.setFont('helvetica', 'normal'); doc.setTextColor(...ink); };
+      const sumCols = { 0: { cellWidth: 10 }, 2: { halign: 'right', cellWidth: 22 }, 3: { halign: 'right', cellWidth: 40 } };
+      h2('Städte nach Dienstzeit', 48);
+      table({ ...base, startY: 51, head: [['#', 'Stadt', 'Dienste', 'Gesamtdienstzeit']], body: cities.map((c, i) => [i + 1, c[0], c[1], durTxt(c[2])]), columnStyles: sumCols });
+      let y = doc.lastAutoTable.finalY + 12;
+      if (y > 250) { doc.addPage(); y = 18; }
+      h2('Mitarbeiter nach Gesamtdienstzeit', y);
+      table({ ...base, startY: y + 3, head: [['#', 'Mitarbeiter', 'Dienste', 'Gesamtdienstzeit']], body: people.slice().sort((a, b) => b.total - a.total).map((p, i) => [i + 1, p.name, p.list.length, durTxt(p.total)]), columnStyles: sumCols });
+      doc.addPage(); y = 18; h2('Ein- und Ausstempelzeiten je Mitarbeiter', y); y += 4;
+      const dtl = d => `${fmt(d, { day: '2-digit', month: '2-digit', year: 'numeric' })}, ${fmt(d, { hour: '2-digit', minute: '2-digit' })} Uhr`;
+      people.sort((a, b) => a.name.localeCompare(b.name, 'de')).forEach(p => {
+        if (y > 255) { doc.addPage(); y = 12; }
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...ink); doc.text(p.name, 14, y + 6);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...gold); doc.text(`${p.list.length} ${p.list.length === 1 ? 'Dienst' : 'Dienste'} · gesamt ${durTxt(p.total)}`, W - 14, y + 6, { align: 'right' });
+        table({ ...base, startY: y + 8, head: [['Stadt', 'Eingestempelt', 'Ausgestempelt', 'Dauer']],
+          body: p.list.slice().sort((a, b) => new Date(a.started_at) - new Date(b.started_at)).map(x => [x.city_name, dtl(x.started_at), x.ended_at ? dtl(x.ended_at) + (x.auto_ended ? ' (autom.)' : '') : 'läuft noch', durTxt(dutyMs(x))]),
+          columnStyles: { 0: { cellWidth: 42 }, 1: { cellWidth: 52 }, 2: { cellWidth: 58 }, 3: { halign: 'right' } } });
+        y = doc.lastAutoTable.finalY + 8;
+      });
+      const pages = doc.getNumberOfPages();
+      for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(130); doc.text(`Ärzte Red River · Dienstprotokoll · Seite ${i} von ${pages}`, W / 2, 290, { align: 'center' }); }
+      const fn = `Dienstprotokoll_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}.pdf`;
+      doc.save(fn);
+      toast('PDF heruntergeladen ✓');
+      if (can('duty_delete_log')) setTimeout(() => askDutyClear(true), 700);
+    } catch (e) { console.warn(e); toast(errMsg(e), 4500); }
+    finally { if (btn?.isConnected) { btn.disabled = false; btn.textContent = '⤓ PDF herunterladen'; } }
   }
 
   function renderDutyBoard() {
@@ -1192,6 +1304,10 @@
       return applyRankOrder(ids, list[i].name);
     }
     if (t.id === 'duty-btn') return toggleDuty();
+    if (d.dutyPdf !== undefined) return exportDutyPdf(t);
+    if (d.dutyClear !== undefined) return askDutyClear(false);
+    if (d.dutyEdit) return openDutyEditor(d.dutyEdit);
+    if (d.dutyDel) { if (!armed(t, '✓?')) return; if (await guarded(() => api.dutyDelete(d.dutyDel), 'Dienstzeit gelöscht.')) { S.dutyLog = null; await reload(); } return; }
     if (d.cityNew !== undefined) return openCityEditor(null);
     if (d.cityEdit) return openCityEditor(d.cityEdit);
     if (d.cityDel) { if (!armed(t, '✓?')) return; const c = S.cities.find(x => x.id === d.cityDel); if (await guarded(() => api.deleteCity(d.cityDel), `Stadt „${c?.name}“ gelöscht.`)) await reload(); return; }

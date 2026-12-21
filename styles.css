@@ -218,3 +218,7 @@ body.light .city-opt:has(input:checked){background:#dcf5e6}
 body.light .duty-city{background:#f7faf7}
 .auto-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px}
 .duty-chip.auto{background:#33291a;color:#e3c27e;border:1px solid #8a6d35}
+.tool-gap{flex:1}
+@media (max-width:760px){.duty-table td.right{grid-column:1/-1}.duty-table td.right::before{display:none}.tool-gap{display:none}}
+.tool-gap{flex:1}
+@media (max-width:760px){.duty-table td.right{grid-column:1/-1}.duty-table td.right::before{display:none}.tool-gap{display:none}}
