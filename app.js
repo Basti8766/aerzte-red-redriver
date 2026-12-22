@@ -2009,8 +2009,12 @@
   function applyNavOrder() {
     const { links, end } = collabLinks(); if (!links.length || !end) return;
     if (!NAV_DEFAULT) NAV_DEFAULT = links.map(l => l.dataset.page);
+    const want = navOrder().filter(k => links.some(l => l.dataset.page === k));
+    if (want.join() === links.map(l => l.dataset.page).join()) return;
+    const nav = end.closest('.navigation'), top = nav ? nav.scrollTop : 0;
     const by = Object.fromEntries(links.map(l => [l.dataset.page, l]));
-    navOrder().forEach(k => by[k] && end.parentNode.insertBefore(by[k], end));
+    want.forEach(k => end.parentNode.insertBefore(by[k], end));
+    if (nav) nav.scrollTop = top;
   }
   const navLabel = k => { const l = document.querySelector(`.navigation .nav-link[data-page="${k}"]`); if (!l) return { icon: '', name: k }; const c = l.cloneNode(true); c.querySelectorAll('.nav-count').forEach(x => x.remove()); const icon = c.querySelector('.nav-icon')?.textContent || ''; c.querySelector('.nav-icon')?.remove(); return { icon, name: c.textContent.trim() }; };
   function renderAdminNav(body) {
