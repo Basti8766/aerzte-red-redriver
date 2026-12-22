@@ -226,6 +226,10 @@
     async produce(rid, n, force) { return run(db.rpc('arr_produce', { p_recipe: rid, p_times: n, p_force: !!force })); },
     async sell(o) { return run(db.rpc('arr_sell', { p_price: o.price, p_qty: o.qty, p_buyer: o.buyer || null, p_stock: o.stock || null, p_cash: !!o.cash })); },
     async dutyStats(from, to) { return run(db.rpc('arr_duty_stats', { p_from: from, p_to: to })); },
+    async saveNote(b) { return run(db.rpc('arr_save_note', { p_body: b })); },
+    async loadNote() { const r = await run(db.from('arr_notes').select('body').eq('user_id', S.user.id).maybeSingle()); return r?.body || ''; },
+    async birthdays() { return run(db.rpc('arr_birthdays')); },
+    async recentProduction(n) { return run(db.rpc('arr_recent_production', { p_limit: n })); },
     async saveDashboard(l) { return run(db.rpc('arr_save_dashboard', { p: l })); },
     async saveNavOrder(order) { return run(db.rpc('arr_save_nav_order', { p_order: order })); },
     async saveAlertSettings(st, ab, min) { return run(db.rpc('arr_save_alert_settings', { p_stock: st, p_absence: ab, p_staff_min: min })); },
@@ -347,7 +351,7 @@
       { id: 'r2', grp: 'Fachbereiche', title: 'Pharmazie', people: 'Rosie Bolt\nJax Carter', sort: 2 },
       { id: 'r3', grp: 'Praxisleitung', title: 'Saint Denis', people: 'Percival Harrington – Oberarzt', sort: 3 }
     ];
-    let mockDash = null;
+    let mockDash = null, mockNote = '';
     const absences = [{ id: 'ab1', user_id: 'u2', date_from: iso(now - D).slice(0, 10), date_until: iso(now + 5 * D).slice(0, 10), reason: 'Urlaub', created_at: iso(now) }, { id: 'ab2', user_id: 'u4', date_from: iso(now + 10 * D).slice(0, 10), date_until: iso(now + 14 * D).slice(0, 10), reason: 'Familie', created_at: iso(now) }];
     const records = [
       ['contact', { group: 'Army of the United States', sub: 'Fort Wallace', rank: 'Colonel', name: 'Josie Roberts', tg: '13038', prio: true }],
@@ -406,6 +410,9 @@
       async dutyPing() { return duty.some(x => x.user_id === ME && !x.ended_at); },
       async saveNavOrder(order) { settings.nav_order = order; },
       async saveDashboard(l) { mockDash = l; },
+      async saveNote(b) { mockNote = b; }, async loadNote() { return mockNote; },
+      async birthdays() { const d = new Date(Date.now() + 3 * D); return [{ user_id: 'u2', day: d.getDate(), month: d.getMonth() + 1 }]; },
+      async recentProduction() { return [{ created_at: iso(Date.now() - 2 * H), actor: 'Rosie Bolt', detail: '10× Hustensaft' }]; },
       async produce(rid, n, force) { const r = records.find(x => x.id === rid), norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, ''), st = x => records.find(y => y.kind === 'pharma_stock' && norm(y.data.name) === norm(x)); const short = [], used = [];
         (r.data.ingredients || []).forEach(i => { const s = st(i.item), have = s ? parseFloat(s.data.amount) : NaN; if (!isNaN(have) && have < i.qty * n) short.push(`${i.item} (${have} von ${i.qty * n})`); });
         if (short.length && !force) return { ok: false, short };
@@ -1599,9 +1606,10 @@
   }
 
   // ───────────── Übersicht: eigene Kacheln ─────────────
-  const TILES = { duty: 'Im Dienst', resp: 'Zuständigkeiten', hero: 'Begrüßung', stats: 'Kennzahlen', news: 'Neuigkeiten', upcoming: 'Demnächst', online: 'Gerade im Portal', mytime: 'Meine Dienstzeit', absent: 'Abgemeldet', lowstock: 'Lager unter Soll', staffing: 'Praxis-Besetzung', myequip: 'Meine Ausrüstung' };
+  const TILES = { duty: 'Im Dienst', resp: 'Zuständigkeiten', hero: 'Begrüßung', stats: 'Kennzahlen', news: 'Neuigkeiten', upcoming: 'Demnächst', online: 'Gerade im Portal', mytime: 'Meine Dienstzeit', absent: 'Abgemeldet', lowstock: 'Lager unter Soll', staffing: 'Praxis-Besetzung', myequip: 'Meine Ausrüstung', cash: 'Kassenstand', pharmalog: 'Verkäufe & Herstellungen', orders: 'Offene Bestellungen', applicants: 'Neue Bewerbungen', ranking: 'Dienst-Rangliste', dates: 'Geburtstage & Jubiläen', note: 'Notizzettel', quick: 'Schnellzugriff' };
   const DEF_LAYOUT = [{ id: 'duty', w: 12 }, { id: 'resp', w: 12 }, { id: 'hero', w: 12 }, { id: 'stats', w: 12 }, { id: 'news', w: 8, t: 1 }, { id: 'upcoming', w: 4 }, { id: 'online', w: 4 },
-    { id: 'mytime', w: 4, h: 1 }, { id: 'absent', w: 4, h: 1 }, { id: 'lowstock', w: 4, h: 1 }, { id: 'staffing', w: 4, h: 1 }, { id: 'myequip', w: 4, h: 1 }];
+    { id: 'mytime', w: 4, h: 1 }, { id: 'absent', w: 4, h: 1 }, { id: 'lowstock', w: 4, h: 1 }, { id: 'staffing', w: 4, h: 1 }, { id: 'myequip', w: 4, h: 1 },
+    { id: 'quick', w: 12, h: 1 }, { id: 'cash', w: 4, h: 1 }, { id: 'orders', w: 4, h: 1 }, { id: 'pharmalog', w: 4, h: 1 }, { id: 'applicants', w: 4, h: 1 }, { id: 'ranking', w: 4, h: 1 }, { id: 'dates', w: 4, h: 1 }, { id: 'note', w: 4, h: 1 }];
   const W_OPTS = [[3, '¼'], [4, '⅓'], [6, '½'], [8, '⅔'], [12, 'voll']];
   function layoutOf(src) {
     const saved = (Array.isArray(src) ? src : []).filter(x => TILES[x?.id]).map(x => ({ id: x.id, w: [3, 4, 6, 8, 12].includes(x.w) ? x.w : 4, t: x.t ? 1 : 0, h: x.h ? 1 : 0 }));
@@ -1646,8 +1654,80 @@
     document.addEventListener('drop', e => { if (drag) e.preventDefault(); });
     document.addEventListener('dragend', () => { if (!drag) return; drag.classList.remove('dragging'); drag = null; const order = $$('#ov-grid .ov-tile').map(t => t.dataset.tile); S.ovDraft.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)); applyLayout(); });
   })();
+  function ovAsync(key, loader) { S.ovCache = S.ovCache || {}; const c = S.ovCache[key]; if (c && Date.now() - c.t < 60000) return c.v; if (!c?.p) { S.ovCache[key] = { ...(c || {}), p: true, t: c?.t || 0 }; loader().then(v => { S.ovCache[key] = { v, t: Date.now() }; if (S.page === 'overview') renderOvExtras(); }).catch(() => { S.ovCache[key] = { v: null, t: Date.now(), err: true }; if (S.page === 'overview') renderOvExtras(); }); } return c?.v; }
+  function renderOvMore() {
+    const now = new Date(), key = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+    const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+    const tileOn = id => { const l = curLayout().find(x => x.id === id); return S.ovEdit || (l && !l.h); };
+    // 1 Kassenstand
+    if ($('#ov-cash')) {
+      const all = recsOf('pharma_cash'), sum = (l, k) => l.reduce((s, r) => s + (Number(r.data[k]) || 0), 0), mon = all.filter(r => monthOfText(r.data.date || r.data.order_date, r.created_at) === key);
+      const saldo = sum(all, 'income') - sum(all, 'expense'), mi = sum(mon, 'income'), me = sum(mon, 'expense');
+      set('#ov-cash', `<div class="ov-big ${saldo >= 0 ? 'pos' : 'neg'}">${money(saldo)}</div><p class="muted ov-sub">Saldo gesamt</p><div class="ov-kv"><span>Einnahmen ${now.toLocaleDateString('de-DE', { month: 'long' })}</span><b class="pos">${money(mi)}</b></div><div class="ov-kv"><span>Ausgaben ${now.toLocaleDateString('de-DE', { month: 'long' })}</span><b class="neg">${money(me)}</b></div><div class="ov-kv"><span>Saldo Monat</span><b class="${mi - me >= 0 ? 'pos' : 'neg'}">${money(mi - me)}</b></div>`);
+    }
+    // 2 Verkäufe & Herstellungen
+    if ($('#ov-pharmalog')) {
+      const sales = recCan('pharma_sale', false) ? recsOf('pharma_sale').slice(-5).reverse() : [];
+      const prod = tileOn('pharmalog') && (can('pstock_view') || can('pharma_produce')) ? ovAsync('prod', () => api.recentProduction(5)) : null;
+      set('#ov-pharmalog', `${recCan('pharma_sale', false) ? `<p class="eyebrow ov-mini-cap">LETZTE VERKÄUFE</p>${sales.length ? sales.map(r => `<div class="ov-kv"><span>${esc(r.data.date || '')} · ${esc(r.data.buyer || '–')}</span><b>${esc(r.data.qty || '')}× ${esc(r.data.product || '')}</b></div>`).join('') : '<p class="muted empty-line">Noch keine Verkäufe.</p>'}` : ''}
+        ${(can('pstock_view') || can('pharma_produce')) ? `<p class="eyebrow ov-mini-cap">LETZTE HERSTELLUNGEN</p>${prod === undefined || prod === null ? `<p class="muted empty-line">${S.ovCache?.prod?.err ? 'Wird nach dem nächsten Datenbank-Update angezeigt.' : 'Lade …'}</p>` : prod.length ? prod.map(x => `<div class="ov-kv"><span>${rel(x.created_at)} · ${esc(x.actor)}</span><b>${esc(x.detail)}</b></div>`).join('') : '<p class="muted empty-line">Noch nichts hergestellt.</p>'}` : ''}`);
+    }
+    // 3 Offene Bestellungen
+    if ($('#ov-orders')) {
+      const open = recsOf('pharma_cash').filter(r => r.data.ordered && !r.data.delivered);
+      set('#ov-orders', open.length ? open.slice(-8).reverse().map(r => `<div class="ov-kv"><span>${esc(r.data.order_date || r.data.date || '')}${r.data.party ? ' · ' + esc(r.data.party) : ''}</span><b>${esc(String(r.data.item || '').slice(0, 70))}</b></div>`).join('') + (recCan('pharma_cash', true) ? '<p class="muted ov-sub">Geliefert? Im Kassenbuch das Häkchen „Geliefert“ setzen.</p>' : '') : '<p class="muted empty-line">Keine offenen Bestellungen.</p>');
+    }
+    // 4 Neue Bewerbungen
+    if ($('#ov-applicants')) {
+      const open = recsOf('applicant').filter(r => !r.data.hired);
+      set('#ov-applicants', open.length ? open.slice(0, 8).map(r => `<div class="ov-kv"><span>${esc(r.data.name)}${r.data.tg ? ` <small class="muted">TG ${esc(r.data.tg)}</small>` : ''}</span><b>${r.data.interview_date ? `Gespräch ${esc(r.data.interview_date)}` : r.data.interview ? 'Gespräch geführt' : r.data.reminded ? 'erinnert' : 'neu'}</b></div>`).join('') + (can('applicants_view') ? '<button type="button" class="button ghost wide" data-page="admin" data-ov-admin-tab="applicants">Alle Bewerbungen</button>' : '') : '<p class="muted empty-line">Keine offenen Bewerbungen.</p>');
+    }
+    // 5 Dienst-Rangliste
+    if ($('#ov-ranking')) {
+      const mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+      const st = tileOn('ranking') && can('duty_stats') ? ovAsync('rank', () => api.dutyStats(mon.toISOString(), now.toISOString())) : null;
+      const top = (st || []).filter(x => x.seconds > 0 && profileById(x.user_id)).sort((a, b) => b.seconds - a.seconds).slice(0, 5);
+      const medal = ['🥇', '🥈', '🥉', '4.', '5.'];
+      set('#ov-ranking', st == null ? '<p class="muted empty-line">Lade …</p>' : top.length ? top.map((x, i) => `<button type="button" class="ov-kv ov-rank" data-member="${x.user_id}"><span>${medal[i]} ${esc(nameOf(x.user_id))}</span><b>${durTxt(x.seconds * 1000)}</b></button>`).join('') + '<p class="muted ov-sub">diese Woche</p>' : '<p class="muted empty-line">Diese Woche war noch niemand im Dienst.</p>');
+    }
+    // 6 Geburtstage & Jubiläen
+    if ($('#ov-dates')) {
+      const bd = tileOn('dates') ? ovAsync('bd', () => api.birthdays()) : null, today0 = new Date(now); today0.setHours(0, 0, 0, 0);
+      const inDays = (m, d) => { let x = new Date(now.getFullYear(), m - 1, d); if (x < today0) x = new Date(now.getFullYear() + 1, m - 1, d); return Math.round((x - today0) / 864e5); };
+      const ev = [];
+      (bd || []).forEach(b => { const n = inDays(b.month, b.day); if (n <= 30) ev.push({ n, uid: b.user_id, txt: `🎂 Geburtstag ${pad(b.day)}.${pad(b.month)}.` }); });
+      activeMembers().forEach(p => { const c = new Date(p.created_at), yrs = now.getFullYear() - c.getFullYear() + (inDays(c.getMonth() + 1, c.getDate()) < (now.getMonth() === c.getMonth() && now.getDate() === c.getDate() ? 1 : 0) ? 0 : 0); const n = inDays(c.getMonth() + 1, c.getDate()), next = new Date(now.getFullYear() + (new Date(now.getFullYear(), c.getMonth(), c.getDate()) < today0 ? 1 : 0), c.getMonth(), c.getDate()), y = next.getFullYear() - c.getFullYear(); if (y >= 1 && n <= 30) ev.push({ n, uid: p.id, txt: `🏅 ${y} ${y === 1 ? 'Jahr' : 'Jahre'} dabei` }); });
+      ev.sort((a, b) => a.n - b.n);
+      set('#ov-dates', ev.length ? ev.slice(0, 8).map(e => `<button type="button" class="duty-person" data-member="${e.uid}">${avatar(profileById(e.uid))}<span><b>${esc(nameOf(e.uid))}</b><small>${e.txt} · ${e.n === 0 ? '<b class="pos">heute</b>' : e.n === 1 ? 'morgen' : `in ${e.n} Tagen`}</small></span></button>`).join('') : `<p class="muted empty-line">In den nächsten 30 Tagen nichts.${S.ovCache?.bd?.err ? ' Geburtstage folgen nach dem nächsten Datenbank-Update.' : ''}</p>`);
+    }
+    // 7 Notizzettel
+    if ($('#ov-note') && !$('#ov-note-text')?.matches(':focus')) {
+      const v = tileOn('note') ? ovAsync('note', () => api.loadNote()) : null, err = S.ovCache?.note?.err;
+      set('#ov-note', err ? '<p class="muted empty-line">Der Notizzettel wird nach dem nächsten Datenbank-Update freigeschaltet.</p>' : `<textarea id="ov-note-text" class="ov-note" maxlength="4000" placeholder="Nur für dich sichtbar – z. B. To-dos, Telegramm-Nummern, Erinnerungen …">${esc(v ?? '')}</textarea><p class="muted ov-sub" id="ov-note-state">Wird automatisch gespeichert.</p>`);
+    }
+    // 8 Schnellzugriff
+    if ($('#ov-quick')) {
+      const b = [];
+      if (can('duty_clock') || myDuty()) b.push(`<button type="button" class="quick-btn" data-quick="duty">${myDuty() ? '⏹ Dienst beenden' : '▶ In den Dienst'}</button>`);
+      if (can('psale_edit') && recsOf('price').length) b.push('<button type="button" class="quick-btn" data-sell-new>＄ Verkauf buchen</button>');
+      if (can('precipe_view')) b.push('<button type="button" class="quick-btn" data-quick="produce">⚗ Herstellen</button>');
+      if (can('pstock_view')) b.push('<button type="button" class="quick-btn" data-order-list>🧾 Bestellliste</button>');
+      if (can('absence_self')) b.push('<button type="button" class="quick-btn" data-abs-new>⏏ Abmeldung eintragen</button>');
+      if (can('forum_new')) b.push('<button type="button" class="quick-btn" data-action="new-post">✎ Neuer Beitrag</button>');
+      if (can('events_create')) b.push('<button type="button" class="quick-btn" data-action="new-event">▦ Termin planen</button>');
+      if (can('invite')) b.push('<button type="button" class="quick-btn" data-user-new>＋ Benutzer anlegen</button>');
+      set('#ov-quick', b.length ? `<div class="quick-grid">${b.join('')}</div>` : '<p class="muted empty-line">Keine Schnellaktionen verfügbar.</p>');
+    }
+  }
+  let noteTimer = null;
+  function noteChanged(el) {
+    clearTimeout(noteTimer); const st = $('#ov-note-state'); if (st) st.textContent = 'Speichert gleich …';
+    noteTimer = setTimeout(async () => { try { await api.saveNote(el.value); S.ovCache.note = { v: el.value, t: Date.now() }; if ($('#ov-note-state')) $('#ov-note-state').textContent = 'Gespeichert ✓'; } catch (e) { if ($('#ov-note-state')) $('#ov-note-state').textContent = 'Nicht gespeichert: ' + errMsg(e); } }, 800);
+  }
+
   function renderOvExtras() {
     const t = todayStr();
+    renderOvMore();
     // Meine Dienstzeit
     const md = $('#ov-mytime');
     if (md) {
@@ -2357,6 +2437,7 @@
     const t = e.target.closest('button, [data-day], [data-med-view], [data-book-toggle]'); if (!t) return;
     const d = t.dataset;
     if (t.closest('#auth-view, #pending-view')) return;
+    if (d.ovAdminTab) S.adminTab = d.ovAdminTab;
     if (d.page) { if (d.filter) { $('#member-filter').value = d.filter; } if ($('#modal').open) $('#modal').close(); go(d.page); return; }
     if (d.action === 'new-post') return openPostEditor();
     if (d.action === 'new-event') return openEventEditor();
@@ -2411,6 +2492,8 @@
     if (d.qualUser) return toggleQual(d.qualUser, d.qualKey);
     if (d.absNew !== undefined) return openAbsenceEditor();
     if (d.ovEdit !== undefined) return ovStartEdit();
+    if (d.quick === 'duty') return $('#duty-btn')?.click();
+    if (d.quick === 'produce') { S.sub.pharma = 'recipe'; return go('pharma'); }
     if (d.ovDone !== undefined) return ovDone();
     if (d.ovReset !== undefined) return ovReset();
     if (d.ovW) { ovItem(d.ovId).w = Number(d.ovW); return applyLayout(); }
@@ -2604,6 +2687,7 @@
     if (t.id === 'log-search') { S.logQ = t.value; renderLog(); }
     if (t.id === 'med-search') { S.medQ = t.value; renderMedRows(); }
     if (t.id === 'gsearch') renderSearch();
+    if (t.id === 'ov-note-text') noteChanged(t);
     if (t.dataset.recipeN) { S.recipeN = S.recipeN || {}; S.recipeN[t.dataset.recipeN] = Math.max(0, Math.min(9999, Math.floor(Number(t.value) || 0))); const id = t.dataset.recipeN, pos = t.selectionStart; renderPage(S.page); const i = $(`[data-recipe-n="${id}"]`); i?.focus(); try { i?.setSelectionRange(pos, pos); } catch {} return; }
     if (t.dataset.priceQty) {
       const r = S.records.find(x => x.id === t.dataset.priceQty); if (!r) return;

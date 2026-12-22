@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=202612222154">
+  <link rel="stylesheet" href="styles.css?v=202612222201">
 </head>
 <body>
   <div id="boot" class="boot"><div class="brand-mark large-mark"><span class="brand-star">✦</span><span>ÄRR</span></div></div>
@@ -118,6 +118,14 @@
             <div class="ov-tile" data-tile="lowstock" data-tile-need="pstock_view"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">PHARMAZIE</p><h3>Lager unter Soll</h3></div><button class="icon-button small-icon" data-page="pharma" aria-label="Pharmazie öffnen">↗</button></div><div id="ov-lowstock"></div></article></div>
             <div class="ov-tile" data-tile="staffing" data-tile-need="duty_board"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">DIENST</p><h3>Praxis-Besetzung</h3></div></div><div id="ov-staffing"></div></article></div>
             <div class="ov-tile" data-tile="myequip" data-tile-need="horses_view|carriages_view|weapons_view"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">AUSRÜSTUNG</p><h3>Meine Ausrüstung</h3></div><button class="icon-button small-icon" data-page="equip" aria-label="Ausrüstung öffnen">↗</button></div><div id="ov-myequip"></div></article></div>
+            <div class="ov-tile" data-tile="quick"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">AKTIONEN</p><h3>Schnellzugriff</h3></div></div><div id="ov-quick"></div></article></div>
+            <div class="ov-tile" data-tile="cash" data-tile-need="pcash_view"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">PHARMAZIE</p><h3>Kassenstand</h3></div><button class="icon-button small-icon" data-page="pharma" aria-label="Pharmazie öffnen">↗</button></div><div id="ov-cash"></div></article></div>
+            <div class="ov-tile" data-tile="orders" data-tile-need="pcash_view"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">PHARMAZIE</p><h3>Offene Bestellungen</h3></div><button class="icon-button small-icon" data-page="pharma" aria-label="Pharmazie öffnen">↗</button></div><div id="ov-orders"></div></article></div>
+            <div class="ov-tile" data-tile="pharmalog" data-tile-need="psale_view|pstock_view|pharma_produce"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">PHARMAZIE</p><h3>Verkäufe &amp; Herstellungen</h3></div><button class="icon-button small-icon" data-page="pharma" aria-label="Pharmazie öffnen">↗</button></div><div id="ov-pharmalog"></div></article></div>
+            <div class="ov-tile" data-tile="applicants" data-tile-need="applicants_view"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">PERSONAL</p><h3>Neue Bewerbungen</h3></div></div><div id="ov-applicants"></div></article></div>
+            <div class="ov-tile" data-tile="ranking" data-tile-need="duty_stats"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">DIESE WOCHE</p><h3>Dienst-Rangliste</h3></div><button class="icon-button small-icon" data-page="dstats" aria-label="Dienststatistik öffnen">↗</button></div><div id="ov-ranking"></div></article></div>
+            <div class="ov-tile" data-tile="dates" data-tile-need="members_view"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">DEMNÄCHST</p><h3>Geburtstage &amp; Jubiläen</h3></div></div><div id="ov-dates"></div></article></div>
+            <div class="ov-tile" data-tile="note"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">NUR FÜR DICH</p><h3>Notizzettel</h3></div></div><div id="ov-note"></div></article></div>
           </div>
         </section>
 
@@ -155,7 +163,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="modal" class="modal"><form method="dialog" id="modal-form"><div class="modal-head"><div><p class="eyebrow" id="modal-eyebrow">ÄRR PORTAL</p><h2 id="modal-title">Neuer Eintrag</h2></div><button class="icon-button" value="cancel" formnovalidate aria-label="Schließen">×</button></div><div id="modal-fields"></div><div class="modal-actions" id="modal-actions"><button class="button ghost" value="cancel" formnovalidate id="modal-cancel">Abbrechen</button><button class="button primary" id="modal-submit" value="default">Speichern</button></div></form></dialog>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
-  <script src="config.js?v=202612222154"></script>
-  <script src="app.js?v=202612222154"></script>
+  <script src="config.js?v=202612222201"></script>
+  <script src="app.js?v=202612222201"></script>
 </body>
 </html>

@@ -550,3 +550,8 @@ body.light .price-hint{background:#fbf1dc;color:#7a5410}
 @media (max-width:1200px){.ov-tile[data-w="3"],.ov-tile[data-w="4"]{grid-column:span 6!important}.ov-tile[data-w="8"]{grid-column:span 12!important;grid-row:auto!important}}
 @media (max-width:760px){.ov-grid{grid-template-columns:1fr}.ov-tile{grid-column:1/-1!important;grid-row:auto!important}.ov-ctrl .ov-sizes{display:none}.ov-editbar{font-size:11px}.ov-head-actions .button{padding:9px;font-size:10px}}
 .ov-panel>.panel-head{margin-bottom:12px}
+.ov-note{width:100%;min-height:150px;resize:vertical;border:1px solid var(--line);border-radius:10px;background:var(--surface-2,#0f1a17);color:var(--text);font:inherit;font-size:13px;padding:10px;box-sizing:border-box}
+.quick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.quick-btn{padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.quick-btn:hover{border-color:#2f9a63;background:#123a2744}
+.ov-rank{width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--text);font:inherit;cursor:pointer;text-align:left}
