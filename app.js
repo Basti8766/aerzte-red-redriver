@@ -28,7 +28,7 @@
     duty_clock: 'Ein- und ausstempeln', duty_board: 'Sehen, wer im Dienst ist', duty_settings: 'Automatische Abmeldung einstellen', manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
     meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
     book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
-    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', quals_edit: 'Fachbereiche & Eid vergeben',
+    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', alerts_receive: 'Automatische Hinweise erhalten', alerts_settings: 'Hinweise einstellen', report_pdf: 'Monatsbericht erstellen', quals_edit: 'Fachbereiche & Eid vergeben',
     contacts_view: 'Kontakte ansehen', contacts_edit: 'Kontakte bearbeiten', partners_view: 'Kooperationen ansehen', partners_edit: 'Kooperationen bearbeiten',
     applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_view: 'Kündigungen ansehen', resign_edit: 'Kündigungen bearbeiten',
     pstock_view: 'Bestand ansehen', pstock_edit: 'Bestand bearbeiten', psale_view: 'Verkäufe ansehen', psale_edit: 'Verkäufe eintragen & bearbeiten',
@@ -44,7 +44,7 @@
     ['Fachbereiche', ['quals_view', 'quals_edit']],
     ['Preisliste', ['prices_view', 'prices_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
-    ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'users_delete', 'warn_settings', 'view_log', 'broadcast', 'manage_nav']],
+    ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'users_delete', 'warn_settings', 'view_log', 'broadcast', 'manage_nav', 'alerts_receive', 'alerts_settings', 'report_pdf']],
     ['Medikamente', ['meds_view', 'meds_edit']],
     ['Lehrbuch', ['book_view', 'book_edit']],
     ['Adressbuch', ['contacts_view', 'contacts_edit', 'partners_view', 'partners_edit']],
@@ -225,6 +225,8 @@
     async sell(o) { return run(db.rpc('arr_sell', { p_price: o.price, p_qty: o.qty, p_buyer: o.buyer || null, p_stock: o.stock || null, p_cash: !!o.cash })); },
     async dutyStats(from, to) { return run(db.rpc('arr_duty_stats', { p_from: from, p_to: to })); },
     async saveNavOrder(order) { return run(db.rpc('arr_save_nav_order', { p_order: order })); },
+    async saveAlertSettings(st, ab, min) { return run(db.rpc('arr_save_alert_settings', { p_stock: st, p_absence: ab, p_staff_min: min })); },
+    async reportProduction(from, to) { return run(db.rpc('arr_report_production', { p_from: from, p_to: to })); },
     async saveDutySettings(on, min) { return run(db.rpc('arr_save_duty_settings', { p_on: on, p_minutes: min })); },
     async saveMed(m) { const { id, ...p } = m; return run(db.rpc('arr_save_med', { p_id: id || null, p })); },
     async saveBookChapter(c) { return run(db.rpc('arr_save_book_chapter', { p_id: c.id || null, p_name: c.name, p_intro: c.intro || null })); },
@@ -298,7 +300,7 @@
       { id: 'p4', title: 'Wer kann am Sonntag die Schicht übernehmen?', body: 'Ich suche noch Unterstützung für den Bereitschaftsdienst ab 14 Uhr in Saint Denis.', category: 'questions', author_id: 'u3', pinned: false, created_at: iso(now - 2 * H), updated_at: iso(now - 2 * H) }
     ];
     const warnings = [{ id: 'w1', target: 'u5', by_id: 'u1', reason: 'Dienst ohne Abmeldung verlassen', created_at: iso(now - 3 * D) }];
-    const settings = { id: 1, warn_limit: 3, warn_timeout_hours: 24, warn_days: 90, duty_auto_off: true, duty_timeout_min: 10 };
+    const settings = { id: 1, warn_limit: 3, warn_timeout_hours: 24, warn_days: 90, duty_auto_off: true, duty_timeout_min: 10, alert_stock: true, alert_absence: true, alert_staff_min: 30 };
     const log = [
       { id: 'l1', actor: 'u1', action: 'hat freigeschaltet:', target: 'u6', detail: '→ Sanitäter', created_at: iso(now - 2 * D) },
       { id: 'l2', actor: ME, action: 'hat verwarnt:', target: 'u5', detail: 'Dienst ohne Abmeldung verlassen', created_at: iso(now - 3 * D) }
@@ -411,6 +413,8 @@
         if (o.cash && total) records.push({ id: id(), kind: 'pharma_cash', data: { date: dd, staff: me, party: o.buyer, item: `${o.qty}x ${pr.data.name} (Verkauf)`, delivered: true, paid: true, income: total }, sort: 999, created_at: iso(Date.now()) });
         return { total, stock: st?.data.name, new_amount: st?.data.amount }; },
       async dutyStats(from, to) { const f = new Date(from), t = new Date(to); return profiles.filter(p => p.status === 'active').map(p => { const mine = duty.filter(x => x.user_id === p.id); let sec = 0, n = 0; mine.forEach(x => { const a = new Date(x.started_at), b = x.ended_at ? new Date(x.ended_at) : new Date(); if (a < t && b > f) { n++; sec += (Math.min(b, t) - Math.max(a, f)) / 1000; } }); return { user_id: p.id, seconds: Math.round(sec), shifts: n, last_duty: mine.length ? mine.map(x => x.ended_at || iso(Date.now())).sort().pop() : null }; }); },
+      async saveAlertSettings(st, ab, min) { Object.assign(settings, { alert_stock: st, alert_absence: ab, alert_staff_min: min }); },
+      async reportProduction() { return [{ created_at: iso(Date.now() - 3 * H), actor: 'Rosie Bolt', detail: '10× Hustensaft' }]; },
       async saveDutySettings(on, min) { Object.assign(settings, { duty_auto_off: on, duty_timeout_min: min }); },
       async dutyEnd() { duty.forEach(x => { if (x.user_id === ME && !x.ended_at) x.ended_at = iso(Date.now()); }); },
       async setCityMin(cid, n) { cities.find(x => x.id === cid).min_staff = n; },
@@ -760,7 +764,7 @@
     });
   }
 
-  function notifIcon(kind) { return ({ post: '▤', reply: '◌', event: '▦', member: '♙', broadcast: '✦' })[kind] || '♧'; }
+  function notifIcon(kind) { return ({ alert: '⚠', post: '▤', reply: '◌', event: '▦', member: '♙', broadcast: '✦' })[kind] || '♧'; }
   function renderNotifications() {
     $('#notification-list').innerHTML = S.notifications.map(n => `<div class="notification-item ${!n.read ? 'unread' : ''}"><button class="notification-main" data-notif="${n.id}"><div class="notification-icon">${notifIcon(n.kind)}</div><div><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p><small>${rel(n.created_at)}</small></div></button><button class="icon-button small-icon notif-delete" data-notif-delete="${n.id}" aria-label="Löschen">×</button></div>`).join('')
       || '<p class="muted empty-line pad">Keine Benachrichtigungen. Alles erledigt!</p>';
@@ -804,6 +808,8 @@
     if (can('applicants_view')) t.push('applicants');
     if (can('resign_view')) t.push('resign');
     if (can('manage_nav')) t.push('nav');
+    if (can('alerts_settings')) t.push('alerts');
+    if (can('report_pdf')) t.push('report');
     return t;
   }
   const outranks = p => !!p && p.id !== S.me.id && rankOf(p) < rankOf(S.me);
@@ -874,6 +880,8 @@
     else if (S.adminTab === 'applicants') renderAdminRecords(body, 'applicant');
     else if (S.adminTab === 'resign') renderAdminRecords(body, 'resignation');
     else if (S.adminTab === 'nav') renderAdminNav(body);
+    else if (S.adminTab === 'alerts') renderAdminAlerts(body);
+    else if (S.adminTab === 'report') renderAdminReport(body);
     else if (S.adminTab === 'log') { if (!S.log) body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Protokoll wird geladen …</p></div>'; loadLog(body); }
     else if (S.adminTab === 'broadcast') {
       body.innerHTML = `<form class="panel admin-panel" id="broadcast-form"><div class="panel-head"><div><p class="eyebrow">RUNDSCHREIBEN</p><h3>Nachricht an alle Mitglieder</h3></div></div><p class="muted admin-hint">Erscheint bei allen aktiven Mitgliedern unter Benachrichtigungen – auch bei denen, die allgemeine Hinweise ausgeschaltet haben.</p><label class="field">Titel<input name="title" maxlength="120" required placeholder="Zum Beispiel: Dienstplan geändert"></label><label class="field">Nachricht<textarea name="body" rows="4" maxlength="1000" placeholder="Was sollen alle wissen?"></textarea></label><button class="button primary" type="submit">An alle senden</button></form>`;
@@ -1582,6 +1590,137 @@
     loadAdminUsers();
   }
 
+  // ───────────── Automatische Hinweise (Einstellungen) ─────────────
+  function renderAdminAlerts(body) {
+    const st = S.settings || {};
+    body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">HINWEISE</p><h3>Automatische Hinweise</h3></div></div>
+      <p class="muted admin-hint">Alle mit dem Recht „Automatische Hinweise erhalten“ bekommen eine Benachrichtigung im Portal (Glocke oben rechts).</p>
+      <form id="alert-form" class="alert-form">
+        <label class="check-row"><input type="checkbox" name="stock" ${st.alert_stock !== false ? 'checked' : ''}>Lagerartikel fällt unter den Soll-Bestand</label>
+        <label class="check-row"><input type="checkbox" name="absence" ${st.alert_absence !== false ? 'checked' : ''}>Jemand trägt eine Abmeldung ein</label>
+        <label class="field">Praxis unterbesetzt – Hinweis nach<select class="select-box" name="staff">${[[0, 'aus'], [15, '15 Minuten'], [30, '30 Minuten'], [60, '1 Stunde'], [120, '2 Stunden']].map(([v, l]) => `<option value="${v}" ${Number(st.alert_staff_min ?? 30) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <p class="muted admin-hint">Gilt nur für Städte mit Mindestbesetzung (Verwaltung → Dienst). Pro Unterbesetzung gibt es nur einen Hinweis, bis die Praxis wieder ausreichend besetzt ist.</p>
+        <button type="submit" class="button primary">Speichern</button></form></div>`;
+    $('#alert-form').addEventListener('submit', async e => {
+      e.preventDefault(); const fd = new FormData(e.target);
+      const v = [fd.get('stock') === 'on', fd.get('absence') === 'on', Number(fd.get('staff')) || 0];
+      if (await guarded(() => api.saveAlertSettings(...v), 'Hinweise gespeichert ✓')) { Object.assign(S.settings, { alert_stock: v[0], alert_absence: v[1], alert_staff_min: v[2] }); }
+    });
+  }
+
+  // ───────────── Bestellliste ─────────────
+  function openOrderList() {
+    const numOf = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(n) ? null : n; };
+    const normN = x => String(x || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
+    const buy = recsOf('price').filter(r => r.data.section === 'Einkauf');
+    const priceFor = name => { const n = normN(name); const r = buy.find(x => normN(x.data.name) === n) || buy.find(x => n.includes(normN(x.data.name)) || normN(x.data.name).includes(n)); return r ? Number(r.data.price) || 0 : null; };
+    const low = recsOf('pharma_stock').map(r => ({ r, a: numOf(r.data.amount), t: numOf(r.data.target) })).filter(x => x.a !== null && x.t !== null && x.a < x.t);
+    if (!low.length) return toast('Nichts unter Soll – keine Bestellung nötig.');
+    const canCash = can('pcash_edit');
+    modal({
+      eyebrow: 'PHARMAZIE', title: 'Bestellliste', submit: canCash ? 'Als Bestellung ins Kassenbuch' : 'Schließen',
+      body: `<p class="muted">Alle Artikel unter Soll-Bestand. Mengen kannst du anpassen; 0 = nicht bestellen.</p>
+        <div class="table-wrap"><table class="data-table order-table"><thead><tr><th>Artikel</th><th class="right">Bestand</th><th class="right">Soll</th><th class="right">Bestellen</th><th class="right">EK</th><th class="right">Summe</th></tr></thead><tbody>${low.map(x => { const pr = priceFor(x.r.data.name), q = Math.ceil(x.t - x.a); return `<tr><td><b>${esc(x.r.data.name)}</b></td><td class="right">${x.a}</td><td class="right">${x.t}</td><td class="right"><input class="qty-input" type="number" min="0" step="1" name="q_${x.r.id}" data-order-q data-p="${pr ?? ''}" value="${q}"></td><td class="right nowrap">${pr !== null ? money(pr) : '<span class="muted">–</span>'}</td><td class="right nowrap" data-order-sum>${pr !== null ? money(pr * q) : '–'}</td></tr>`; }).join('')}</tbody></table></div>
+        <p class="sell-total">Gesamt: <b id="order-total">–</b></p>
+        ${canCash ? '<label class="field">Lieferant / Geschäftspartner (optional)<input name="party" maxlength="80" placeholder="z. B. Garcia Farm"></label>' : ''}
+        <button type="button" class="button ghost" id="order-copy">Liste kopieren</button>`,
+      onSubmit: async fd => {
+        if (!canCash) return true;
+        const items = low.map(x => ({ name: x.r.data.name, q: Math.max(0, Math.floor(Number(fd.get('q_' + x.r.id)) || 0)), p: priceFor(x.r.data.name) })).filter(x => x.q > 0);
+        if (!items.length) { toast('Keine Mengen eingetragen.'); return false; }
+        const d = new Date(), dd = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`, total = Math.round(items.reduce((s, x) => s + (x.p || 0) * x.q, 0) * 100) / 100;
+        const data = { date: dd, staff: S.me.display_name, accepted: S.me.display_name, item: 'Bestellung: ' + items.map(x => `${x.q}x ${x.name}`).join(', '), ordered: true, order_date: dd };
+        const party = String(fd.get('party') || '').trim(); if (party) data.party = party; if (total) data.expense = total;
+        const ok = await guarded(() => api.saveRecord('pharma_cash', null, data), 'Bestellung im Kassenbuch eingetragen ✓'); if (ok) await reload(); return !!ok;
+      }
+    });
+    const upd = () => { let t = 0; $$('[data-order-q]').forEach(i => { const p = i.dataset.p === '' ? null : Number(i.dataset.p), q = Math.max(0, Number(i.value) || 0), c = i.closest('tr').querySelector('[data-order-sum]'); if (p !== null) { t += p * q; c.textContent = money(p * q); } }); $('#order-total').textContent = money(t); };
+    $$('[data-order-q]').forEach(i => i.addEventListener('input', upd)); upd();
+    $('#order-copy')?.addEventListener('click', () => { const txt = low.map(x => { const q = Math.max(0, Number($(`[name="q_${x.r.id}"]`)?.value) || 0); return q ? `${q}x ${x.r.data.name}` : ''; }).filter(Boolean).join('\n'); (navigator.clipboard?.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Bestellliste kopiert ✓'), () => toast('Kopieren nicht möglich – bitte markieren.')); });
+  }
+
+  // ───────────── Monatsbericht (PDF) ─────────────
+  function renderAdminReport(body) {
+    const now = new Date(), months = Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - i, 1));
+    const sel = S.reportMonth || `${months[0].getFullYear()}-${pad(months[0].getMonth() + 1)}`;
+    body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">AUSWERTUNG</p><h3>Monatsbericht</h3></div></div>
+      <p class="muted admin-hint">Ein PDF für die Direktion: Dienstzeiten je Mitarbeiter${can('pcash_view') ? ', Kassenbuch (Einnahmen, Ausgaben, Saldo)' : ''}${can('psale_view') ? ', Verkäufe' : ''} und Herstellungen des gewählten Monats.</p>
+      <div class="toolbar wrap-tools"><select class="select-box" id="report-month">${months.map(m => { const k = `${m.getFullYear()}-${pad(m.getMonth() + 1)}`; return `<option value="${k}" ${k === sel ? 'selected' : ''}>${m.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</option>`; }).join('')}</select><button type="button" class="button primary" data-report-pdf>PDF erstellen</button></div></div>`;
+  }
+  const monthOfText = (txt, created) => { const m = String(txt || '').match(/^(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?/); if (!m) return null; const y = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : new Date(created).getFullYear(); return `${y}-${pad(Number(m[2]))}`; };
+  async function exportMonthPdf(btn) {
+    const key = $('#report-month')?.value || S.reportMonth; if (!key) return; S.reportMonth = key;
+    const [y, m] = key.split('-').map(Number), from = new Date(y, m - 1, 1), to = new Date(y, m, 1), label = from.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+    if (btn) { btn.disabled = true; btn.textContent = 'PDF wird erstellt …'; }
+    try {
+      const [stats, prod] = await Promise.all([api.dutyStats(from.toISOString(), to.toISOString()).catch(() => []), api.reportProduction(from.toISOString(), to.toISOString()).catch(() => [])]);
+      const JsPDF = await pdfLib(), doc = new JsPDF({ unit: 'mm', format: 'a4' }), W = doc.internal.pageSize.getWidth(), now = new Date();
+      const green = [38, 92, 72], ink = [30, 40, 36], table = o => (doc.autoTable ? doc.autoTable(o) : window.jspdf.autoTable(doc, o));
+      const base = { theme: 'striped', headStyles: { fillColor: green, textColor: 255, fontStyle: 'bold' }, styles: { fontSize: 9, cellPadding: 2, textColor: ink }, alternateRowStyles: { fillColor: [241, 246, 243] }, margin: { left: 14, right: 14 } };
+      const eur = n => (Number(n) || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+      const hrs = sec => { const mm = Math.round(sec / 60); return `${Math.floor(mm / 60)} Std. ${pad(mm % 60)} Min.`; };
+      let yy = 40;
+      const h2 = t => { if (yy > 255) { doc.addPage(); yy = 18; } doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...green); doc.text(t, 14, yy); doc.setFont('helvetica', 'normal'); doc.setTextColor(...ink); yy += 3; };
+      const after = () => { yy = doc.lastAutoTable.finalY + 11; };
+      doc.setFillColor(...green); doc.rect(0, 0, W, 30, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text(`Ärzte Red River – Monatsbericht ${label}`, 14, 14);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text(`Erstellt am ${fmt(now, { day: '2-digit', month: '2-digit', year: 'numeric' })} um ${fmt(now, { hour: '2-digit', minute: '2-digit' })} Uhr von ${S.me.display_name}`, 14, 22);
+      // Dienst
+      const st = (stats || []).filter(x => profileById(x.user_id)).sort((a, b) => b.seconds - a.seconds);
+      const tot = st.reduce((s, x) => s + Number(x.seconds), 0);
+      h2(`Dienstzeiten (gesamt ${hrs(tot)}, ${st.reduce((s, x) => s + x.shifts, 0)} Schichten)`);
+      table({ ...base, startY: yy, head: [['#', 'Mitarbeiter', 'Rang', 'Schichten', 'Dienstzeit']], body: st.length ? st.map((x, i) => [i + 1, nameOf(x.user_id), rankOfP(profileById(x.user_id))?.name || '–', x.shifts, hrs(x.seconds)]) : [['', 'Keine Daten', '', '', '']], columnStyles: { 0: { cellWidth: 10 }, 3: { halign: 'right' }, 4: { halign: 'right' } } }); after();
+      // Kasse
+      if (can('pcash_view')) {
+        const cash = recsOf('pharma_cash').filter(r => monthOfText(r.data.date || r.data.order_date, r.created_at) === key);
+        const inc = cash.reduce((s, r) => s + (Number(r.data.income) || 0), 0), exp = cash.reduce((s, r) => s + (Number(r.data.expense) || 0), 0);
+        h2(`Kassenbuch – Einnahmen ${eur(inc)} · Ausgaben ${eur(exp)} · Saldo ${eur(inc - exp)}`);
+        table({ ...base, startY: yy, head: [['Datum', 'Mitarbeiter', 'Partner', 'Ware / Leistung', 'Einnahme', 'Ausgabe']], body: cash.length ? cash.map(r => [r.data.date || '', r.data.staff || '', r.data.party || '', r.data.item || '', r.data.income ? eur(r.data.income) : '', r.data.expense ? eur(r.data.expense) : '']) : [['', '', '', 'Keine Einträge', '', '']], columnStyles: { 4: { halign: 'right' }, 5: { halign: 'right' } }, styles: { ...base.styles, fontSize: 8 } }); after();
+      }
+      if (can('psale_view')) {
+        const sales = recsOf('pharma_sale').filter(r => monthOfText(r.data.date, r.created_at) === key);
+        h2(`Verkäufe (${sales.length})`);
+        table({ ...base, startY: yy, head: [['Datum', 'Produkt', 'Menge', 'Käufer', 'Verkäufer', 'Betrag']], body: sales.length ? sales.map(r => [r.data.date || '', r.data.product || '', r.data.qty || '', r.data.buyer || '', r.data.doctor || '', r.data.total ? eur(r.data.total) : '']) : [['', 'Keine Verkäufe', '', '', '', '']], columnStyles: { 2: { halign: 'right' }, 5: { halign: 'right' } } }); after();
+      }
+      h2(`Herstellungen (${(prod || []).length})`);
+      table({ ...base, startY: yy, head: [['Datum', 'Wer', 'Was']], body: (prod || []).length ? prod.map(x => [`${fmt(x.created_at, { day: '2-digit', month: '2-digit' })} ${fmt(x.created_at, { hour: '2-digit', minute: '2-digit' })}`, x.actor, x.detail]) : [['', '', 'Keine Herstellungen erfasst']] }); after();
+      const pages = doc.getNumberOfPages(); for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(120); doc.text(`Seite ${i} von ${pages}`, W - 14, 290, { align: 'right' }); }
+      doc.save(`Monatsbericht_${key}.pdf`); toast('Monatsbericht erstellt ✓');
+    } catch (e) { toast('PDF konnte nicht erstellt werden: ' + errMsg(e)); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = 'PDF erstellen'; } }
+  }
+
+  // ───────────── Schnellsuche ─────────────
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { const i = $('#gsearch'); if (i) { e.preventDefault(); i.focus(); i.select(); } return; }
+    if (e.target?.id !== 'gsearch') return;
+    const items = $$('.gs-item');
+    if (e.key === 'Escape') { closeSearch(); return; }
+    if (e.key === 'Enter') { e.preventDefault(); pickSearch(S.gsSel || 0); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!items.length) return; S.gsSel = ((S.gsSel || 0) + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items.forEach((x, i) => x.classList.toggle('sel', i === S.gsSel)); items[S.gsSel].scrollIntoView({ block: 'nearest' }); }
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.gsearch-wrap')) $('#gsearch-results')?.classList.add('hidden'); });
+  const goQ = (page, fn) => { show(page, null); fn(); renderPage(page); if (location.hash !== '#' + page) history.pushState(null, '', '#' + page); };
+  function searchAll(q) {
+    q = q.trim().toLowerCase(); if (q.length < 2) return [];
+    const hit = (...xs) => xs.filter(Boolean).join(' ').toLowerCase().includes(q), out = [];
+    if (can('members_view')) S.profiles.filter(p => ['active', 'invited'].includes(p.status) && hit(p.display_name, p.tg, p.username)).slice(0, 6).forEach(p => out.push({ g: 'Mitglieder', t: p.display_name, s: [rankOfP(p)?.name, p.tg ? 'TG ' + p.tg : ''].filter(Boolean).join(' · '), go: () => openMember(p.id) }));
+    if (can('meds_view')) S.meds.filter(m => hit(m.name, m.category, m.effect, m.use)).slice(0, 5).forEach(m => out.push({ g: 'Medikamente', t: m.name, s: m.category || '', go: () => goQ('meds', () => { S.medQ = m.name; }) }));
+    if (can('book_view')) S.bookEn.filter(e => hit(e.title, e.treatment, e.symptoms)).slice(0, 5).forEach(e => out.push({ g: 'Lehrbuch', t: e.title, s: S.bookCh.find(c => c.id === e.chapter_id)?.name || '', go: () => goQ('book', () => { S.bookQ = e.title; }) }));
+    const recG = [['contact', 'Adressbuch', 'contacts', r => [r.data.rank, r.data.tg ? 'TG ' + r.data.tg : ''].filter(Boolean).join(' · ')], ['partner', 'Adressbuch', 'contacts', r => r.data.contact || ''], ['price', 'Preisliste', 'prices', r => money(r.data.price)], ['pharma_stock', 'Pharmazie-Bestand', 'pharma', r => `${r.data.amount ?? '?'} im Lager`], ['recipe', 'Rezepte', 'pharma', r => 'Rezept'], ['horse', 'Ausrüstung', 'equip', r => r.data.status || ''], ['carriage', 'Ausrüstung', 'equip', r => r.data.status || ''], ['weapon', 'Ausrüstung', 'equip', r => r.data.status || '']];
+    recG.forEach(([kind, g, page, sub]) => { if (!recCan(kind, false)) return; recsOf(kind).filter(r => hit(...Object.values(r.data).filter(v => typeof v !== 'object'))).slice(0, 4).forEach(r => out.push({ g, t: REC[kind].title(r.data) || REC[kind].name, s: sub(r), go: () => goQ(page, () => { const t = REC[kind].title(r.data) || ''; S.recQ = { ...S.recQ, [kind]: t }; if (S.sub[page] !== undefined || ['contacts', 'pharma', 'equip'].includes(page)) S.sub[page] = kind; }) })); });
+    return out.slice(0, 24);
+  }
+  function renderSearch() {
+    const box = $('#gsearch-results'), q = $('#gsearch')?.value || ''; if (!box) return;
+    const res = searchAll(q); S.gsRes = res; S.gsSel = 0;
+    if (q.trim().length < 2) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    let last = '';
+    box.innerHTML = res.length ? res.map((r, i) => { const head = r.g !== last ? `<div class="gs-group">${esc(r.g)}</div>` : ''; last = r.g; return `${head}<button type="button" class="gs-item ${i === 0 ? 'sel' : ''}" data-gs="${i}"><b>${esc(r.t)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ''}</button>`; }).join('') : '<p class="gs-empty">Nichts gefunden.</p>';
+    box.classList.remove('hidden');
+  }
+  function pickSearch(i) { const r = S.gsRes?.[i]; if (!r) return; closeSearch(); r.go(); }
+  function closeSearch() { const i = $('#gsearch'); if (i) { i.value = ''; i.blur(); } $('#gsearch-results')?.classList.add('hidden'); }
+
   // ───────────── Ausrüstung: Ausgabe / Rückgabe mit Verlauf ─────────────
   const EQUIP = ['horse', 'carriage', 'weapon'];
   const homeStatus = kind => kind === 'horse' ? 'Im Stall' : 'Im Lager';
@@ -1914,7 +2053,7 @@
       const low = r => { const a = parseFloat(String(r.data.amount || '').replace(',', '.')), t = parseFloat(String(r.data.target || '').replace(',', '.')); return !isNaN(t) && !isNaN(a) && a < t; };
       const onlyLow = !!S.recLow, list = recSearch(tab, recsOf(tab)).filter(r => !onlyLow || low(r));
       const nLow = recsOf(tab).filter(low).length;
-      html = recTools(tab, `<label class="check-row inline-check"><input type="checkbox" id="rec-low" ${onlyLow ? 'checked' : ''}>Nur unter Soll (${nLow})</label>`) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q || onlyLow, rowCls: r => low(r) ? 'row-low' : '' })}</div><p class="muted admin-hint">Rot markiert = Bestand liegt unter dem Soll-Bestand.</p>`;
+      html = recTools(tab, `<label class="check-row inline-check"><input type="checkbox" id="rec-low" ${onlyLow ? 'checked' : ''}>Nur unter Soll (${nLow})</label>${nLow ? '<button type="button" class="button ghost" data-order-list>🧾 Bestellliste</button>' : ''}`) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q || onlyLow, rowCls: r => low(r) ? 'row-low' : '' })}</div><p class="muted admin-hint">Rot markiert = Bestand liegt unter dem Soll-Bestand.</p>`;
     } else if (tab === 'pharma_cash') {
       const all = recsOf(tab), inc = all.reduce((s, r) => s + (Number(r.data.income) || 0), 0), exp = all.reduce((s, r) => s + (Number(r.data.expense) || 0), 0);
       const open = all.filter(r => r.data.ordered && !r.data.delivered).length, unpaid = all.filter(r => (r.data.expense || r.data.income) && !r.data.paid).length;
@@ -2176,6 +2315,9 @@
     if (d.qualUser) return toggleQual(d.qualUser, d.qualKey);
     if (d.absNew !== undefined) return openAbsenceEditor();
     if (d.eqOut) return openEquipOut(d.eqOut);
+    if (d.orderList !== undefined) return openOrderList();
+    if (d.reportPdf !== undefined) return exportMonthPdf(t);
+    if (d.gs) return pickSearch(Number(d.gs));
     if (d.eqBack) return equipBack(d.eqBack);
     if (d.eqHist) return showEquipHist(d.eqHist);
     if (d.produce) return doProduce(d.produce);
@@ -2358,6 +2500,7 @@
     if (t.id === 'w-search') { S.wQ = t.value; renderAdmin(); }
     if (t.id === 'log-search') { S.logQ = t.value; renderLog(); }
     if (t.id === 'med-search') { S.medQ = t.value; renderMedRows(); }
+    if (t.id === 'gsearch') renderSearch();
     if (t.dataset.recipeN) { S.recipeN = S.recipeN || {}; S.recipeN[t.dataset.recipeN] = Math.max(0, Math.min(9999, Math.floor(Number(t.value) || 0))); const id = t.dataset.recipeN, pos = t.selectionStart; renderPage(S.page); const i = $(`[data-recipe-n="${id}"]`); i?.focus(); try { i?.setSelectionRange(pos, pos); } catch {} return; }
     if (t.dataset.priceQty) {
       const r = S.records.find(x => x.id === t.dataset.priceQty); if (!r) return;

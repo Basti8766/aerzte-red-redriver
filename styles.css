@@ -497,3 +497,18 @@ body.light .price-hint{background:#fbf1dc;color:#7a5410}
 .stat-bar i{display:block;height:100%;background:#2f9a63;border-radius:4px}
 .idle-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
 .rec-table .row-actions .sm-btn{padding:4px 9px;font-size:11px}
+/* Schnellsuche */
+.gsearch-wrap{position:relative;flex:1;max-width:420px;margin:0 16px}
+.gsearch{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--surface)}
+.gsearch span{color:var(--muted)}
+.gsearch input{border:0;background:none;color:var(--text);font:inherit;font-size:13px;width:100%;outline:none}
+.gsearch-results{position:absolute;top:calc(100% + 6px);left:0;right:0;max-height:60vh;overflow:auto;background:var(--surface-2,#14201c);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px #0008;padding:6px;z-index:50}
+.gs-group{font-size:9.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);padding:8px 8px 4px}
+.gs-item{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;padding:7px 9px;border-radius:8px;border:0;background:none;color:var(--text);cursor:pointer;font:inherit;font-size:13px}
+.gs-item small{color:var(--muted);font-size:11px}
+.gs-item.sel,.gs-item:hover{background:#2f9a6322}
+.gs-empty{padding:10px;color:var(--muted);font-size:12px;margin:0}
+.alert-form{display:grid;gap:12px;max-width:520px}
+.order-table td,.order-table th{font-size:12px}
+@media (max-width:760px){.gsearch-wrap{margin:0 8px;max-width:none}.top-date{display:none}.gsearch input::placeholder{font-size:12px}}
+@media (max-width:760px){.gsearch-results{position:fixed;top:64px;left:12px;right:12px}}
