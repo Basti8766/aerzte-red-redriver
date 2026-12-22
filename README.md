@@ -89,3 +89,4 @@ Nach Änderungen an `app.js`, `styles.css` oder `config.js` die Versionsnummer `
 - **Menü sortieren:** Verwaltung → Menü, Reihenfolge von „Zusammenarbeit“ per Maus (Ziehen) oder ▲▼. Recht „Menü „Zusammenarbeit“ sortieren“.
 - **Pharmazie-Rezepte:** Zutaten, Einkaufskosten, Herstellungsrechner mit Lagerabgleich. Rechte „Rezepte ansehen“ / „bearbeiten“.
 - **Mindestbesetzung:** je Stadt in Verwaltung → Dienst; Übersicht zeigt „x von y“ und unterbesetzte Praxen.
+- **v22:** Standardrolle beim Aktivieren eines Einladungslinks; Herstellen-Knopf bei Rezepten (Lager-Buchung, Recht „Herstellen“); Verkauf mit Preisliste (Lager + Kassenbuch); Dienststatistik (Recht „Dienststatistik ansehen“); Ausrüstung Ausgabe/Rückgabe mit Verlauf; Indizes & Rechte-Härtung.

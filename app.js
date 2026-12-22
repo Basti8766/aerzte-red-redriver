@@ -28,7 +28,7 @@
     duty_clock: 'Ein- und ausstempeln', duty_board: 'Sehen, wer im Dienst ist', duty_settings: 'Automatische Abmeldung einstellen', manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
     meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
     book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
-    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
+    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', quals_edit: 'Fachbereiche & Eid vergeben',
     contacts_view: 'Kontakte ansehen', contacts_edit: 'Kontakte bearbeiten', partners_view: 'Kooperationen ansehen', partners_edit: 'Kooperationen bearbeiten',
     applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_view: 'Kündigungen ansehen', resign_edit: 'Kündigungen bearbeiten',
     pstock_view: 'Bestand ansehen', pstock_edit: 'Bestand bearbeiten', psale_view: 'Verkäufe ansehen', psale_edit: 'Verkäufe eintragen & bearbeiten',
@@ -40,7 +40,7 @@
     ['Kalender', ['events_view', 'events_create', 'events_edit_own', 'events_rsvp', 'events_rsvp_view']],
     ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit']],
     ['Abmeldungen', ['absence_view', 'absence_self', 'absence_others']],
-    ['Dienst', ['duty_clock', 'duty_board', 'duty_settings', 'manage_cities', 'duty_log', 'duty_edit', 'duty_delete_log']],
+    ['Dienst', ['duty_clock', 'duty_board', 'duty_stats', 'duty_settings', 'manage_cities', 'duty_log', 'duty_edit', 'duty_delete_log']],
     ['Fachbereiche', ['quals_view', 'quals_edit']],
     ['Preisliste', ['prices_view', 'prices_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
@@ -48,7 +48,7 @@
     ['Medikamente', ['meds_view', 'meds_edit']],
     ['Lehrbuch', ['book_view', 'book_edit']],
     ['Adressbuch', ['contacts_view', 'contacts_edit', 'partners_view', 'partners_edit']],
-    ['Pharmazie', ['pstock_view', 'pstock_edit', 'precipe_view', 'precipe_edit', 'psale_view', 'psale_edit', 'pcash_view', 'pcash_edit', 'pcollect_view', 'pcollect_edit']],
+    ['Pharmazie', ['pstock_view', 'pstock_edit', 'precipe_view', 'precipe_edit', 'pharma_produce', 'psale_view', 'psale_edit', 'pcash_view', 'pcash_edit', 'pcollect_view', 'pcollect_edit']],
     ['Ausrüstung', ['horses_view', 'horses_edit', 'carriages_view', 'carriages_edit', 'weapons_view', 'weapons_edit']],
     ['Personal', ['applicants_view', 'applicants_edit', 'resign_view', 'resign_edit']],
     ['Übersicht', ['resp_view', 'resp_edit']]
@@ -60,7 +60,7 @@
     general: { tag: 'ALLGEMEINES', cls: 'tag-green', label: 'Allgemeines' },
     questions: { tag: 'FRAGE', cls: 'tag-blue', label: 'Fragen & Hilfe' }
   };
-  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', contacts: 'Adressbuch', quals: 'Fachbereiche', absences: 'Abmeldungen', prices: 'Preisliste', pharma: 'Pharmazie', equip: 'Ausrüstung', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
+  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', contacts: 'Adressbuch', quals: 'Fachbereiche', absences: 'Abmeldungen', dstats: 'Dienststatistik', prices: 'Preisliste', pharma: 'Pharmazie', equip: 'Ausrüstung', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
   const RSVP = { yes: 'Zusage', maybe: 'Vielleicht', no: 'Absage' };
 
   // ───────────── Zustand ─────────────
@@ -221,6 +221,9 @@
     async dutyDelete(id) { return run(db.rpc('arr_duty_delete', { p_id: id })); },
     async dutyClear(from, user, city) { return run(db.rpc('arr_duty_clear', { p_from: from || null, p_user: user || null, p_city: city || null })); },
     async dutyPing() { return run(db.rpc('arr_duty_ping')); },
+    async produce(rid, n, force) { return run(db.rpc('arr_produce', { p_recipe: rid, p_times: n, p_force: !!force })); },
+    async sell(o) { return run(db.rpc('arr_sell', { p_price: o.price, p_qty: o.qty, p_buyer: o.buyer || null, p_stock: o.stock || null, p_cash: !!o.cash })); },
+    async dutyStats(from, to) { return run(db.rpc('arr_duty_stats', { p_from: from, p_to: to })); },
     async saveNavOrder(order) { return run(db.rpc('arr_save_nav_order', { p_order: order })); },
     async saveDutySettings(on, min) { return run(db.rpc('arr_save_duty_settings', { p_on: on, p_minutes: min })); },
     async saveMed(m) { const { id, ...p } = m; return run(db.rpc('arr_save_med', { p_id: id || null, p })); },
@@ -396,6 +399,18 @@
       async dutyClear(from, user, city) { const keep = duty.filter(d => !d.ended_at || (from && d.started_at < from) || (user && d.user_id !== user) || (city && d.city_name !== city)); const n = duty.length - keep.length; duty.splice(0, duty.length, ...keep); return n; },
       async dutyPing() { return duty.some(x => x.user_id === ME && !x.ended_at); },
       async saveNavOrder(order) { settings.nav_order = order; },
+      async produce(rid, n, force) { const r = records.find(x => x.id === rid), norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, ''), st = x => records.find(y => y.kind === 'pharma_stock' && norm(y.data.name) === norm(x)); const short = [], used = [];
+        (r.data.ingredients || []).forEach(i => { const s = st(i.item), have = s ? parseFloat(s.data.amount) : NaN; if (!isNaN(have) && have < i.qty * n) short.push(`${i.item} (${have} von ${i.qty * n})`); });
+        if (short.length && !force) return { ok: false, short };
+        (r.data.ingredients || []).forEach(i => { const s = st(i.item); if (s && !isNaN(parseFloat(s.data.amount))) { s.data.amount = String(Math.max(0, parseFloat(s.data.amount) - i.qty * n)); used.push(`${i.qty * n}× ${i.item}`); } });
+        const made = (r.data.yield || 1) * n, pr = st(r.data.name); if (pr) pr.data.amount = String((parseFloat(pr.data.amount) || 0) + made); else records.push({ id: id(), kind: 'pharma_stock', data: { name: r.data.name, amount: String(made) }, sort: 999, created_at: iso(Date.now()) });
+        return { ok: true, made, used, skipped: [], short }; },
+      async sell(o) { const pr = records.find(x => x.id === o.price), total = Math.round((pr.data.price || 0) * o.qty * 100) / 100, d = new Date(), dd = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`, me = profiles.find(p => p.id === ME)?.display_name;
+        records.push({ id: id(), kind: 'pharma_sale', data: { date: dd, product: pr.data.name, qty: String(o.qty), buyer: o.buyer, doctor: me, total }, sort: 999, created_at: iso(Date.now()) });
+        let st = null; if (o.stock) { st = records.find(x => x.id === o.stock); st.data.amount = String(Math.max(0, (parseFloat(st.data.amount) || 0) - o.qty)); }
+        if (o.cash && total) records.push({ id: id(), kind: 'pharma_cash', data: { date: dd, staff: me, party: o.buyer, item: `${o.qty}x ${pr.data.name} (Verkauf)`, delivered: true, paid: true, income: total }, sort: 999, created_at: iso(Date.now()) });
+        return { total, stock: st?.data.name, new_amount: st?.data.amount }; },
+      async dutyStats(from, to) { const f = new Date(from), t = new Date(to); return profiles.filter(p => p.status === 'active').map(p => { const mine = duty.filter(x => x.user_id === p.id); let sec = 0, n = 0; mine.forEach(x => { const a = new Date(x.started_at), b = x.ended_at ? new Date(x.ended_at) : new Date(); if (a < t && b > f) { n++; sec += (Math.min(b, t) - Math.max(a, f)) / 1000; } }); return { user_id: p.id, seconds: Math.round(sec), shifts: n, last_duty: mine.length ? mine.map(x => x.ended_at || iso(Date.now())).sort().pop() : null }; }); },
       async saveDutySettings(on, min) { Object.assign(settings, { duty_auto_off: on, duty_timeout_min: min }); },
       async dutyEnd() { duty.forEach(x => { if (x.user_id === ME && !x.ended_at) x.ended_at = iso(Date.now()); }); },
       async setCityMin(cid, n) { cities.find(x => x.id === cid).min_staff = n; },
@@ -513,7 +528,7 @@
   async function show(page, arg) {
     if (!S.entered) return;
     if (page === 'admin' && !adminTabs().length) page = 'overview';
-    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view|partners_view', quals: 'quals_view', absences: 'absence_view|absence_self|absence_others', prices: 'prices_view', pharma: 'pstock_view|precipe_view|psale_view|pcash_view|pcollect_view', equip: 'horses_view|carriages_view|weapons_view' };
+    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view|partners_view', quals: 'quals_view', dstats: 'duty_stats', absences: 'absence_view|absence_self|absence_others', prices: 'prices_view', pharma: 'pstock_view|precipe_view|psale_view|pcash_view|pcollect_view', equip: 'horses_view|carriages_view|weapons_view' };
     if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
     if (S.page !== page) clearSearches(S.page);
@@ -546,7 +561,7 @@
   // ───────────── Rendering ─────────────
   function renderAll() { renderIdentity(); renderBadges(); renderPresence(); renderPage(S.page); }
   function renderPage(page) {
-    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, contacts: renderContacts, quals: renderQuals, absences: renderAbsences, prices: renderPrices, pharma: renderPharma, equip: renderEquip, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
+    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, contacts: renderContacts, quals: renderQuals, dstats: renderDutyStats, absences: renderAbsences, prices: renderPrices, pharma: renderPharma, equip: renderEquip, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
     $$('.needs-post').forEach(el => el.classList.toggle('hidden', !can('forum_new')));
     $$('.needs-reply').forEach(el => el.classList.toggle('hidden', !can('forum_reply')));
     $$('.needs-calendar').forEach(el => el.classList.toggle('hidden', !can('events_create')));
@@ -1567,6 +1582,111 @@
     loadAdminUsers();
   }
 
+  // ───────────── Ausrüstung: Ausgabe / Rückgabe mit Verlauf ─────────────
+  const EQUIP = ['horse', 'carriage', 'weapon'];
+  const homeStatus = kind => kind === 'horse' ? 'Im Stall' : 'Im Lager';
+  const dayStr = () => { const d = new Date(); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+  function pushHist(data, entry) { const h = Array.isArray(data.history) ? data.history.slice(-29) : []; h.push(entry); return h; }
+  function openEquipOut(rid) {
+    const r = S.records.find(x => x.id === rid); if (!r) return;
+    const people = S.profiles.filter(p => ['active', 'invited'].includes(p.status)).sort((a, b) => a.display_name.localeCompare(b.display_name, 'de'));
+    modal({
+      eyebrow: 'AUSGABE', title: `${REC[r.kind].title(r.data)} ausgeben`, submit: 'Ausgeben',
+      body: `<div class="form-grid"><label class="field full-field">An wen?<input name="who" required maxlength="80" list="dl-eq-people" placeholder="Name eintippen oder auswählen"><datalist id="dl-eq-people">${people.map(p => `<option value="${esc(p.display_name)}">`).join('')}</datalist></label>
+        <label class="field full-field">Notiz (optional)<input name="note" maxlength="150" placeholder="z. B. für Patrouille Blackwater"></label></div>`,
+      onSubmit: async fd => {
+        const who = String(fd.get('who') || '').trim(), note = String(fd.get('note') || '').trim(); if (!who) { toast('Bitte angeben, an wen.'); return false; }
+        const me = S.me.display_name, data = { ...r.data, status: 'Im Einsatz', recipient: who, issued_at: dayStr() };
+        data[r.kind === 'weapon' ? 'approved_by' : 'issued_by'] = me;
+        data.history = pushHist(r.data, { t: 'out', who, by: me, at: new Date().toISOString(), note: note || undefined });
+        const ok = await guarded(() => api.saveRecord(r.kind, r.id, data), `Ausgegeben an ${who} ✓`); if (ok) await reload(); return !!ok;
+      }
+    });
+  }
+  async function equipBack(rid) {
+    const r = S.records.find(x => x.id === rid); if (!r) return;
+    const who = r.data.recipient || '', data = { ...r.data, status: homeStatus(r.kind) };
+    delete data.recipient; delete data.issued_at; delete data.issued_by; delete data.approved_by;
+    data.history = pushHist(r.data, { t: 'back', who, by: S.me.display_name, at: new Date().toISOString() });
+    if (await guarded(() => api.saveRecord(r.kind, r.id, data), `${REC[r.kind].title(r.data)} zurückgenommen ✓`)) await reload();
+  }
+  function showEquipHist(rid) {
+    const r = S.records.find(x => x.id === rid); if (!r) return;
+    const h = (r.data.history || []).slice().reverse();
+    modal({ eyebrow: 'VERLAUF', title: REC[r.kind].title(r.data), submit: 'Schließen', body: h.length ? `<ul class="eq-hist">${h.map(e => `<li><span class="eq-hist-t ${e.t}">${e.t === 'out' ? 'Ausgegeben' : 'Zurück'}</span><span><b>${esc(e.who || '–')}</b>${e.note ? ` · ${esc(e.note)}` : ''}<br><small class="muted">${fmt(e.at, { day: '2-digit', month: '2-digit', year: 'numeric' })} ${fmt(e.at, { hour: '2-digit', minute: '2-digit' })} Uhr · von ${esc(e.by || '–')}</small></span></li>`).join('')}</ul>` : '<p class="muted">Noch kein Verlauf. Er wird ab jetzt bei jeder Ausgabe und Rückgabe geführt.</p>', onSubmit: () => true });
+  }
+
+  // ───────────── Pharmazie: Herstellen & Verkauf ─────────────
+  async function doProduce(rid, force = false) {
+    const r = S.records.find(x => x.id === rid); if (!r) return;
+    const n = Math.max(1, Number(S.recipeN?.[rid]) || 1);
+    const res = await guarded(() => api.produce(rid, n, force)); if (!res || res === true) return;
+    if (!res.ok) {
+      modal({ eyebrow: 'HERSTELLEN', title: 'Nicht genug im Lager', submit: 'Trotzdem herstellen', danger: true,
+        body: `<p>Für ${n}× ${esc(r.data.name)} reicht der Bestand nicht:</p><ul class="short-list">${(res.short || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="muted">„Trotzdem herstellen“ setzt fehlende Zutaten auf 0 und bucht das Produkt trotzdem dazu.</p>`,
+        onSubmit: async () => { await doProduce(rid, true); return true; } });
+      return;
+    }
+    toast(`${res.made}× ${r.data.name} hergestellt ✓${res.skipped?.length ? ` (nicht im Lager: ${res.skipped.join(', ')})` : ''}`);
+    S.recipeN = { ...(S.recipeN || {}), [rid]: 0 }; await reload();
+  }
+  function openSell() {
+    const prices = recsOf('price').filter(r => (r.data.section || 'Verkauf') !== 'Einkauf');
+    const stock = recsOf('pharma_stock'), canStock = can('pstock_edit'), canCash = can('pcash_edit');
+    const norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
+    const guess = pid => { const n = norm(S.records.find(x => x.id === pid)?.data.name); return stock.find(s => norm(s.data.name) === n) || stock.find(s => n && (norm(s.data.name).includes(n) || n.includes(norm(s.data.name)))) || null; };
+    const groups = [...new Set(prices.map(r => r.data.section || 'Verkauf'))];
+    modal({
+      eyebrow: 'VERKAUF', title: 'Verkauf mit Preisliste', submit: 'Verkauf buchen',
+      body: `<div class="form-grid"><label class="field full-field">Produkt / Leistung<select class="select-box" name="price" id="sell-price">${groups.map(g => `<optgroup label="${esc(g)}">${prices.filter(r => (r.data.section || 'Verkauf') === g).map(r => `<option value="${r.id}" data-p="${Number(r.data.price) || 0}">${esc(r.data.name)} – ${money(r.data.price)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+        <label class="field">Menge<input name="qty" id="sell-qty" type="number" min="1" max="10000" step="1" value="1" required></label>
+        <label class="field">Käufer<input name="buyer" maxlength="80" placeholder="z. B. Sheriff Valentine"></label>
+        ${canStock ? `<label class="field full-field">Vom Lager abziehen<select class="select-box" name="stock" id="sell-stock"><option value="">– nichts abziehen –</option>${stock.map(s => `<option value="${s.id}">${esc(s.data.name)} (${esc(s.data.amount ?? '?')} im Lager)</option>`).join('')}</select></label>` : ''}
+        ${canCash ? '<label class="check-row full-field"><input type="checkbox" name="cash" checked>Als Einnahme ins Kassenbuch buchen</label>' : ''}</div>
+        <p class="sell-total">Gesamt: <b id="sell-total">–</b></p>`,
+      onSubmit: async fd => {
+        const o = { price: String(fd.get('price') || ''), qty: Math.floor(Number(fd.get('qty')) || 0), buyer: String(fd.get('buyer') || '').trim(), stock: String(fd.get('stock') || '') || null, cash: fd.get('cash') === 'on' };
+        if (!o.price || o.qty < 1) { toast('Bitte Produkt und Menge angeben.'); return false; }
+        const res = await guarded(() => api.sell(o)); if (!res) return false;
+        toast(`Verkauf gebucht: ${money(res.total)}${res.stock ? ` · ${res.stock}: noch ${res.new_amount}` : ''} ✓`); await reload(); return true;
+      }
+    });
+    const upd = () => { const sel = $('#sell-price'), o = sel?.selectedOptions[0], q = Math.max(0, Number($('#sell-qty')?.value) || 0); if ($('#sell-total')) $('#sell-total').textContent = o ? money(Number(o.dataset.p) * q) : '–'; };
+    const setStock = () => { const st = $('#sell-stock'); if (!st) return; const g = guess($('#sell-price').value); st.value = g ? g.id : ''; };
+    $('#sell-price')?.addEventListener('change', () => { setStock(); upd(); }); $('#sell-qty')?.addEventListener('input', upd); setStock(); upd();
+  }
+
+  // ───────────── Dienststatistik ─────────────
+  const statRange = () => {
+    const now = new Date(), r = S.statRange || 'week', sod = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+    if (r === 'custom') { const f = S.statFrom ? new Date(S.statFrom + 'T00:00') : sod(now), t = S.statTo ? new Date(S.statTo + 'T23:59:59') : now; return [f, t]; }
+    if (r === 'week' || r === 'lastweek') { const m = sod(now); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); if (r === 'week') return [m, now]; const f = new Date(m); f.setDate(f.getDate() - 7); return [f, m]; }
+    if (r === 'month') return [new Date(now.getFullYear(), now.getMonth(), 1), now];
+    if (r === 'lastmonth') return [new Date(now.getFullYear(), now.getMonth() - 1, 1), new Date(now.getFullYear(), now.getMonth(), 1)];
+    const f = sod(now); f.setDate(f.getDate() - 29); return [f, now];
+  };
+  async function loadDutyStats() {
+    const [f, t] = statRange(), key = f.toISOString() + t.toISOString();
+    S.statKey = key; S.dstats = null; renderDutyStats(true);
+    try { const rows = await api.dutyStats(f.toISOString(), t.toISOString()); if (S.statKey === key) { S.dstats = rows || []; renderDutyStats(true); } }
+    catch (e) { const el = $('#dstats-body'); if (el) el.innerHTML = `<div class="panel"><p class="muted">Statistik konnte nicht geladen werden: ${esc(errMsg(e))}</p></div>`; }
+  }
+  function renderDutyStats(fromLoad = false) {
+    const el = $('#dstats-body'); if (!el) return;
+    if (!fromLoad) return loadDutyStats();
+    const r = S.statRange || 'week', days = Number(S.statIdle || 14), [f, t] = statRange();
+    const opts = [['week', 'Diese Woche'], ['lastweek', 'Letzte Woche'], ['month', 'Dieser Monat'], ['lastmonth', 'Letzter Monat'], ['30', 'Letzte 30 Tage'], ['custom', 'Eigener Zeitraum']];
+    const head = `<div class="toolbar wrap-tools rec-tools"><select class="select-box" id="stat-range">${opts.map(([k, l]) => `<option value="${k}" ${k === r ? 'selected' : ''}>${l}</option>`).join('')}</select>${r === 'custom' ? `<input type="date" class="select-box" id="stat-from" value="${esc(S.statFrom || '')}"><input type="date" class="select-box" id="stat-to" value="${esc(S.statTo || '')}">` : ''}<span class="pill muted-pill">${fmt(f.toISOString(), { day: '2-digit', month: '2-digit' })} – ${fmt(new Date(t - 1).toISOString(), { day: '2-digit', month: '2-digit' })}</span></div>`;
+    if (!S.dstats) { el.innerHTML = head + '<div class="panel"><p class="muted empty-line">Lade Statistik …</p></div>'; return; }
+    const rows = S.dstats.filter(x => profileById(x.user_id)).sort((a, b) => b.seconds - a.seconds || nameOf(a.user_id).localeCompare(nameOf(b.user_id), 'de'));
+    const total = rows.reduce((s, x) => s + Number(x.seconds), 0), active = rows.filter(x => x.seconds > 0).length, max = Math.max(1, ...rows.map(x => Number(x.seconds)));
+    const h = sec => { const m = Math.round(sec / 60); return `${Math.floor(m / 60)} Std. ${pad(m % 60)} Min.`; };
+    const now = Date.now(), idle = rows.filter(x => !isAbsent(profileById(x.user_id)) && (!x.last_duty || now - new Date(x.last_duty) > days * 864e5)).sort((a, b) => (a.last_duty ? new Date(a.last_duty) : 0) - (b.last_duty ? new Date(b.last_duty) : 0));
+    el.innerHTML = head + `<div class="admin-user-stats cash-stats"><article class="panel admin-user-stat"><span>Dienstzeit gesamt</span><b>${h(total)}</b></article><article class="panel admin-user-stat"><span>Im Dienst gewesen</span><b>${active} von ${rows.length}</b></article><article class="panel admin-user-stat"><span>Schichten</span><b>${rows.reduce((s, x) => s + x.shifts, 0)}</b></article><article class="panel admin-user-stat"><span>Inaktiv (> ${days} Tage)</span><b class="${idle.length ? 'neg' : ''}">${idle.length}</b></article></div>
+      <div class="panel table-panel med-group"><div class="med-group-head"><h3>Dienstzeiten</h3></div><div class="table-wrap"><table class="data-table rec-table stat-table"><thead><tr><th>Mitglied</th><th>Dienstzeit</th><th>Schichten</th><th>Ø je Schicht</th><th>Zuletzt im Dienst</th></tr></thead><tbody>${rows.map(x => { const p = profileById(x.user_id); return `<tr class="${x.seconds ? '' : 'row-done'}"><td data-l=""><button type="button" class="member-name" data-member="${p.id}">${avatar(p)}<span><b>${esc(p.display_name)}</b>${absentHint(p)}</span></button></td><td data-l="Dienstzeit"><div class="stat-bar"><i style="width:${Math.round(Number(x.seconds) / max * 100)}%"></i></div><b>${h(x.seconds)}</b></td><td data-l="Schichten">${x.shifts}</td><td data-l="Ø je Schicht">${x.shifts ? h(x.seconds / x.shifts) : '–'}</td><td data-l="Zuletzt">${x.last_duty ? rel(x.last_duty) : '<span class="muted">noch nie</span>'}</td></tr>`; }).join('') || '<tr><td colspan="5" class="empty-cell">Keine Mitglieder.</td></tr>'}</tbody></table></div></div>
+      <div class="panel table-panel med-group"><div class="med-group-head"><h3>Länger nicht im Dienst</h3><select class="select-box" id="stat-idle">${[7, 14, 21, 30].map(n => `<option value="${n}" ${n === days ? 'selected' : ''}>mehr als ${n} Tage</option>`).join('')}</select></div>${idle.length ? `<div class="idle-list">${idle.map(x => { const p = profileById(x.user_id); return `<button type="button" class="duty-person" data-member="${p.id}">${avatar(p)}<span><b>${esc(p.display_name)}</b><small>${x.last_duty ? `zuletzt ${rel(x.last_duty)}` : 'noch nie im Dienst'}${p.tg ? ' · TG ' + esc(p.tg) : ''}</small></span></button>`; }).join('')}</div>` : '<p class="muted empty-line">Alle waren in diesem Zeitraum im Dienst. 👍</p>'}<p class="muted admin-hint">Abgemeldete Mitglieder werden hier nicht aufgeführt.</p></div>`;
+  }
+
   // ───────────── Menü „Zusammenarbeit“ sortieren ─────────────
   const collabLinks = () => { const cap = [...document.querySelectorAll('.navigation .nav-caption')]; const a = cap.find(c => /ZUSAMMENARBEIT/.test(c.textContent)), b = cap[cap.indexOf(a) + 1]; const out = []; let n = a?.nextElementSibling; while (n && n !== b) { if (n.matches('.nav-link[data-page]')) out.push(n); n = n.nextElementSibling; } return { links: out, end: b }; };
   let NAV_DEFAULT = null;
@@ -1659,7 +1779,7 @@
     applicant: { name: 'Bewerbung', view: 'applicants_view', edit: 'applicants_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('by', 'Angenommen von (Kürzel)', 'text', { ph: 'z. B. K.B.' }), F('tg', 'TG', 'tg'), F('info', 'Infos', 'area'), F('reminded', 'Erinnerung geschickt', 'bool'), F('record', 'Führungszeugnis da', 'bool'), F('interview_date', 'Gesprächstermin', 'text', { ph: 'z. B. 22.12. 20:00' }), F('interview', 'Gespräch geführt', 'bool'), F('hired', 'Eingestellt', 'bool')], cols: ['name', 'date', 'by', 'tg', 'info', 'reminded', 'record', 'interview', 'hired'] },
     resignation: { name: 'Kündigung', view: 'resign_view', edit: 'resign_edit', title: r => r.name, fields: [F('date', 'Wann', 'text', { ph: 'z. B. 21.12.' }), F('name', 'Wer', 'text', { req: true }), F('rank', 'Rang'), F('reason', 'Grund', 'area')], cols: ['date', 'name', 'rank', 'reason'] },
     pharma_stock: { name: 'Lagerartikel', view: 'pstock_view', edit: 'pstock_edit', title: r => r.name, fields: [F('name', 'Artikel', 'text', { req: true }), F('amount', 'Bestand', 'text', { ph: 'z. B. 120' }), F('target', 'Soll-Bestand', 'text', { ph: 'Optional' }), F('note', 'Notiz', 'area')], cols: ['name', 'amount', 'target', 'note'] },
-    pharma_sale: { name: 'Verkauf', view: 'psale_view', edit: 'psale_edit', title: r => r.product, fields: [F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('product', 'Produkt', 'text', { req: true }), F('qty', 'Stückzahl'), F('buyer', 'Käufer'), F('doctor', 'Arzt / Verkäufer')], cols: ['date', 'product', 'qty', 'buyer', 'doctor'] },
+    pharma_sale: { name: 'Verkauf', view: 'psale_view', edit: 'psale_edit', title: r => r.product, fields: [F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('product', 'Produkt', 'text', { req: true }), F('qty', 'Stückzahl'), F('buyer', 'Käufer'), F('doctor', 'Arzt / Verkäufer'), F('total', 'Betrag ($)', 'money')], cols: ['date', 'product', 'qty', 'buyer', 'doctor', 'total'] },
     pharma_cash: { name: 'Kassenbuch-Eintrag', view: 'pcash_view', edit: 'pcash_edit', title: r => r.item || r.party, fields: [F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('staff', 'Mitarbeiter'), F('party', 'Geschäftspartner'), F('accepted', 'Angenommen von'), F('item', 'Ware / Leistung', 'area'), F('income', 'Einnahme ($)', 'money'), F('expense', 'Ausgabe ($)', 'money'), F('ordered', 'Bestellt', 'bool'), F('order_date', 'Bestelldatum'), F('delivered', 'Geliefert', 'bool'), F('delivery_date', 'Lieferdatum'), F('stored', 'Eingelagert', 'bool'), F('paid', 'Bezahlt', 'bool')], cols: ['date', 'staff', 'party', 'item', 'ordered', 'delivered', 'stored', 'paid', 'income', 'expense'] },
     pharma_collect: { name: 'Sammelauftrag', view: 'pcollect_view', edit: 'pcollect_edit', title: r => r.item, fields: [F('item', 'Was', 'text', { req: true }), F('amount', 'Menge'), F('who', 'Wer sammelt'), F('done', 'Erledigt', 'bool')], cols: ['item', 'amount', 'who', 'done'] },
     horse: { name: 'Pferd', view: 'horses_view', edit: 'horses_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('sex', 'Geschlecht', 'select', { opts: ['Stute', 'Hengst', 'Wallach'] }), F('stall', 'Stall-ID'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von'), F('info', 'Infos', 'area')], cols: ['name', 'sex', 'stall', 'status', 'recipient', 'issued_at', 'issued_by', 'info'] },
@@ -1684,7 +1804,7 @@
       return recCan(kind, true) ? `<button type="button" class="rec-check ${v ? 'on' : ''} ${k === 'prio' ? 'star' : ''}" data-rec-toggle="${r.id}" data-rec-key="${k}" title="${esc(f.l)}" aria-label="${esc(f.l)}">${lab}</button>` : (v ? `<span class="rec-check on ${k === 'prio' ? 'star' : ''}">${lab}</span>` : '<span class="muted">–</span>');
     }
     if (v === undefined || v === null || v === '') return '<span class="muted">–</span>';
-    if (f.type === 'money' && kind === 'price') return `<span class="nowrap">${money(v)}</span>`;
+    if (f.type === 'money' && (kind === 'price' || kind === 'pharma_sale')) return `<span class="nowrap">${money(v)}</span>`;
     if (f.type === 'money') return `<span class="nowrap ${k === 'income' ? 'pos' : 'neg'}">${k === 'income' ? '+' : '−'} ${money(v)}</span>`;
     if (f.type === 'tg') return `<span class="tg-tag">${esc(v)}</span>`;
     if (k === 'status') return statusChip(v);
@@ -1697,7 +1817,7 @@
     if (!list.length) return `<p class="muted empty-line">${all.length ? 'Nichts gefunden.' : 'Noch keine Einträge.'}</p>`;
     return `<div class="table-wrap"><table class="data-table rec-table rec-${kind}"><thead><tr>${edit ? '<th class="mv-col"></th>' : ''}${cols.map(k => `<th class="c-${k}">${k === 'prio' ? '★' : esc(recField(kind, k).l.replace(/ \(\$\)$/, ''))}</th>`).join('')}${edit ? '<th class="right"></th>' : ''}</tr></thead><tbody>${list.map(r => {
       const i = all.indexOf(r);
-      return `<tr class="${rowCls(r)}">${edit ? `<td class="mv-col" data-l=""><span class="mv"><button type="button" class="mvb" data-rec-move="-1" data-rec-id="${r.id}" aria-label="Nach oben" ${i === 0 || filtered ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rec-move="1" data-rec-id="${r.id}" aria-label="Nach unten" ${i === all.length - 1 || filtered ? 'disabled' : ''}>▼</button></span></td>` : ''}${cols.map(k => `<td data-l="${k === 'prio' ? 'Priorität' : esc(recField(kind, k).l)}" class="c-${k} t-${recField(kind, k).type}">${recCell(kind, r, k)}</td>`).join('')}${edit ? `<td class="right" data-l=""><div class="row-actions">${kind === 'applicant' && can('invite') ? `<button type="button" class="icon-button small-icon" data-app-user="${r.id}" title="Als Benutzer anlegen" aria-label="Als Benutzer anlegen">＋</button>` : ''}<button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`;
+      return `<tr class="${rowCls(r)}">${edit ? `<td class="mv-col" data-l=""><span class="mv"><button type="button" class="mvb" data-rec-move="-1" data-rec-id="${r.id}" aria-label="Nach oben" ${i === 0 || filtered ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rec-move="1" data-rec-id="${r.id}" aria-label="Nach unten" ${i === all.length - 1 || filtered ? 'disabled' : ''}>▼</button></span></td>` : ''}${cols.map(k => `<td data-l="${k === 'prio' ? 'Priorität' : esc(recField(kind, k).l)}" class="c-${k} t-${recField(kind, k).type}">${recCell(kind, r, k)}</td>`).join('')}${edit ? `<td class="right" data-l=""><div class="row-actions">${EQUIP.includes(kind) ? `${/einsatz/i.test(r.data.status || '') ? `<button type="button" class="button ghost sm-btn" data-eq-back="${r.id}" title="Zurücknehmen">Zurück</button>` : `<button type="button" class="button ghost sm-btn" data-eq-out="${r.id}" title="An jemanden ausgeben">Ausgeben</button>`}<button type="button" class="icon-button small-icon" data-eq-hist="${r.id}" title="Verlauf" aria-label="Verlauf">⏱</button>` : ''}${kind === 'applicant' && can('invite') ? `<button type="button" class="icon-button small-icon" data-app-user="${r.id}" title="Als Benutzer anlegen" aria-label="Als Benutzer anlegen">＋</button>` : ''}<button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`;
     }).join('')}</tbody></table></div>`;
   }
   const recSearch = (kind, list) => { const q = (S.recQ[kind] || '').trim().toLowerCase(); return q ? list.filter(r => Object.values(r.data).join(' ').toLowerCase().includes(q)) : list; };
@@ -1804,7 +1924,8 @@
         + `<div class="panel table-panel">${recTable(tab, list, { filtered: q || !!ff })}</div><p class="muted admin-hint">Die Häkchen (Bestellt, Geliefert, Eingelagert, Bezahlt) lassen sich direkt in der Tabelle anklicken.</p>`;
     } else {
       const list = recSearch(tab, recsOf(tab));
-      html = recTools(tab) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q, rowCls: r => r.data.done ? 'row-done' : '' })}</div>`;
+      const sellBtn = tab === 'pharma_sale' && can('psale_edit') && recsOf('price').length ? '<button type="button" class="button primary" data-sell-new>＄ Verkauf mit Preisliste</button>' : '';
+      html = recTools(tab, sellBtn) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q, rowCls: r => r.data.done ? 'row-done' : '' })}</div>`;
     }
     el.innerHTML = tabs + html;
   }
@@ -1821,7 +1942,7 @@
     const cost = (Number(d.cost) || 0) * (n || 1);
     return `<article class="panel recipe-card"><div class="recipe-head"><div><h3>${esc(d.name)}</h3><small class="muted">${yieldN > 1 ? `ergibt ${yieldN} Stück je Herstellung · ` : ''}Einkauf ${money(d.cost)}${yieldN > 1 ? ' je Herstellung' : ''}</small></div>${edit ? `<div class="row-actions"><button type="button" class="icon-button small-icon" data-recipe-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div>` : ''}</div>
       <ul class="ing-list">${rows || '<li class="muted">Keine Zutaten eingetragen.</li>'}</ul>${d.note ? `<p class="recipe-note">${esc(d.note)}</p>` : ''}
-      <div class="recipe-calc"><label>Herstellungen <input class="qty-input" type="number" min="0" max="9999" step="1" data-recipe-n="${r.id}" value="${n || ''}" placeholder="1"></label><span class="recipe-out">${n ? `= <b>${(n * yieldN).toLocaleString('de-DE')} Stück</b> · Kosten <b>${money(cost)}</b>` : ''}</span>${canSee && ing.length && isFinite(maxBatches) ? `<small class="muted recipe-max">Mit dem Lager möglich: ${maxBatches.toLocaleString('de-DE')}×</small>` : ''}</div></article>`;
+      <div class="recipe-calc"><label>Herstellungen <input class="qty-input" type="number" min="0" max="9999" step="1" data-recipe-n="${r.id}" value="${n || ''}" placeholder="1"></label>${can('pharma_produce') ? `<button type="button" class="button primary sm-btn" data-produce="${r.id}">Herstellen${n > 1 ? ` (${n}×)` : ''}</button>` : ''}<span class="recipe-out">${n ? `= <b>${(n * yieldN).toLocaleString('de-DE')} Stück</b> · Kosten <b>${money(cost)}</b>` : ''}</span>${canSee && ing.length && isFinite(maxBatches) ? `<small class="muted recipe-max">Mit dem Lager möglich: ${maxBatches.toLocaleString('de-DE')}×</small>` : ''}</div></article>`;
   }
   function recipesHtml() {
     const q = (S.recQ.recipe || '').trim().toLowerCase();
@@ -2054,6 +2175,11 @@
     if (d.userNew !== undefined) return openAdminUserEditor();
     if (d.qualUser) return toggleQual(d.qualUser, d.qualKey);
     if (d.absNew !== undefined) return openAbsenceEditor();
+    if (d.eqOut) return openEquipOut(d.eqOut);
+    if (d.eqBack) return equipBack(d.eqBack);
+    if (d.eqHist) return showEquipHist(d.eqHist);
+    if (d.produce) return doProduce(d.produce);
+    if (d.sellNew !== undefined) return openSell();
     if (d.navMove) { const o = navOrder(), i = o.indexOf(d.navK), j = i + Number(d.navMove); if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; return saveNavOrder(o); }
     if (d.navReset !== undefined) return saveNavOrder([...NAV_DEFAULT]);
     if (d.absEdit) return openAbsenceEditor(d.absEdit);
@@ -2206,6 +2332,9 @@
     }
     if (t.id === 'mem-filter') { S.memF = t.value; return renderAdmin(); }
     if (t.dataset.cityMin) { const n = Math.max(0, Math.min(20, Math.floor(Number(t.value) || 0))); const c = S.cities.find(x => x.id === t.dataset.cityMin); if (c && (c.min_staff || 0) !== n) { guarded(() => api.setCityMin(c.id, n), `Mindestbesetzung ${c.name}: ${n || 'keine'} ✓`).then(ok => ok ? reload() : renderAdmin()); } return; }
+    if (t.id === 'stat-range') { S.statRange = t.value; return renderDutyStats(); }
+    if (t.id === 'stat-from' || t.id === 'stat-to') { S[t.id === 'stat-from' ? 'statFrom' : 'statTo'] = t.value; return renderDutyStats(); }
+    if (t.id === 'stat-idle') { S.statIdle = t.value; return renderDutyStats(true); }
     if (t.id === 'abs-past') { S.absPast = t.checked; return renderPage(S.page); }
     if (t.id === 'qual-filter') { S.qualF = t.value; return renderPage(S.page); }
     if (t.id === 'rec-group') { S.recG = t.value; return renderPage(S.page); }

@@ -485,3 +485,15 @@ body.light .price-hint{background:#fbf1dc;color:#7a5410}
 .duty-city.understaffed .duty-city-head span{color:#ff9aa6;font-weight:700}
 .under-note{margin:4px 0 6px;font-size:11px;color:#ff9aa6}
 .min-input{width:64px}
+/* v22 */
+.eq-hist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.eq-hist li{display:flex;gap:10px;align-items:flex-start;font-size:13px}
+.eq-hist-t{font-size:10px;padding:2px 8px;border-radius:6px;white-space:nowrap;border:1px solid}
+.eq-hist-t.out{background:#1f2f45;color:#8fb6e8;border-color:#33507a}
+.eq-hist-t.back{background:#123a27;color:#7ee2a8;border-color:#2f9a63}
+.short-list{margin:8px 0 10px;padding-left:18px;color:#ff9aa6;font-size:13px}
+.sell-total{margin:10px 0 0;font-size:15px}
+.stat-bar{height:5px;border-radius:4px;background:var(--line);margin-bottom:4px;max-width:180px;overflow:hidden}
+.stat-bar i{display:block;height:100%;background:#2f9a63;border-radius:4px}
+.idle-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.rec-table .row-actions .sm-btn{padding:4px 9px;font-size:11px}
