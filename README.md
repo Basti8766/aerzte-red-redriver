@@ -87,3 +87,5 @@ Nach Änderungen an `app.js`, `styles.css` oder `config.js` die Versionsnummer `
 - **Feine Rechte (v18):** Ein-/Ausstempeln, „Wer im Dienst ist“ sehen und automatische Abmeldung einstellen sind eigene Rechte; Pharmazie (Bestand, Verkäufe, Kassenbuch, Sammelliste), Ausrüstung (Pferde, Kutschen, Waffen), Adressbuch (Kontakte, Kooperationen) und Kündigungen sind einzeln steuerbar.
 - **Abmeldungen:** eigener Reiter (aktuell, geplant, vergangen; von–bis, Grund). Rechte „Abmeldungen ansehen“, „Eigene Abmeldungen erstellen & bearbeiten“, „Abmeldungen anderer bearbeiten & für andere erstellen“.
 - **Menü sortieren:** Verwaltung → Menü, Reihenfolge von „Zusammenarbeit“ per Maus (Ziehen) oder ▲▼. Recht „Menü „Zusammenarbeit“ sortieren“.
+- **Pharmazie-Rezepte:** Zutaten, Einkaufskosten, Herstellungsrechner mit Lagerabgleich. Rechte „Rezepte ansehen“ / „bearbeiten“.
+- **Mindestbesetzung:** je Stadt in Verwaltung → Dienst; Übersicht zeigt „x von y“ und unterbesetzte Praxen.

@@ -464,3 +464,24 @@ body.light .price-hint{background:#fbf1dc;color:#7a5410}
 .drag-grip{color:var(--muted);font-size:16px;cursor:grab}
 .nav-sort-pos{font-size:10px;color:var(--muted);width:16px;text-align:right}
 .abs-table .row-me td{background:#2f9a6310}
+/* Rezepte */
+.recipe-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.recipe-card{padding:16px;display:flex;flex-direction:column;gap:10px;margin:0}
+.recipe-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.recipe-head h3{margin:0 0 2px;font-size:16px}
+.ing-list{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.ing-list li{display:flex;gap:8px;align-items:baseline;font-size:12.5px}
+.ing-qty{min-width:42px;text-align:right;font-weight:700;color:var(--accent,#6fd39b)}
+.ing-have{margin-left:auto;color:var(--muted);font-size:10.5px;white-space:nowrap}
+.ing-list li.short .ing-have,.ing-list li.short .ing-qty{color:#ff9aa6;font-weight:700}
+.recipe-note{font-size:11px;color:var(--muted);margin:0}
+.recipe-calc{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-top:1px solid var(--line);padding-top:10px;margin-top:auto;font-size:12px}
+.recipe-calc label{display:flex;gap:8px;align-items:center}
+.recipe-max{width:100%}
+/* Mindestbesetzung */
+.duty-pills{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.under-pill{background:#3a151a;color:#ffb4bc;border:1px solid #8f2b36}
+.duty-city.understaffed{border-color:#8f2b36!important;background:#3a151a33}
+.duty-city.understaffed .duty-city-head span{color:#ff9aa6;font-weight:700}
+.under-note{margin:4px 0 6px;font-size:11px;color:#ff9aa6}
+.min-input{width:64px}

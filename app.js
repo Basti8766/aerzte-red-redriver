@@ -28,7 +28,7 @@
     duty_clock: 'Ein- und ausstempeln', duty_board: 'Sehen, wer im Dienst ist', duty_settings: 'Automatische Abmeldung einstellen', manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
     meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
     book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
-    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
+    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
     contacts_view: 'Kontakte ansehen', contacts_edit: 'Kontakte bearbeiten', partners_view: 'Kooperationen ansehen', partners_edit: 'Kooperationen bearbeiten',
     applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_view: 'Kündigungen ansehen', resign_edit: 'Kündigungen bearbeiten',
     pstock_view: 'Bestand ansehen', pstock_edit: 'Bestand bearbeiten', psale_view: 'Verkäufe ansehen', psale_edit: 'Verkäufe eintragen & bearbeiten',
@@ -48,7 +48,7 @@
     ['Medikamente', ['meds_view', 'meds_edit']],
     ['Lehrbuch', ['book_view', 'book_edit']],
     ['Adressbuch', ['contacts_view', 'contacts_edit', 'partners_view', 'partners_edit']],
-    ['Pharmazie', ['pstock_view', 'pstock_edit', 'psale_view', 'psale_edit', 'pcash_view', 'pcash_edit', 'pcollect_view', 'pcollect_edit']],
+    ['Pharmazie', ['pstock_view', 'pstock_edit', 'precipe_view', 'precipe_edit', 'psale_view', 'psale_edit', 'pcash_view', 'pcash_edit', 'pcollect_view', 'pcollect_edit']],
     ['Ausrüstung', ['horses_view', 'horses_edit', 'carriages_view', 'carriages_edit', 'weapons_view', 'weapons_edit']],
     ['Personal', ['applicants_view', 'applicants_edit', 'resign_view', 'resign_edit']],
     ['Übersicht', ['resp_view', 'resp_edit']]
@@ -170,7 +170,7 @@
         run(db.from('arr_ranks').select('*').order('number', { ascending: false })),
         run(db.from('arr_member_roles').select('user_id,role_id')),
         run(db.rpc('arr_service_numbers')),
-        run(db.from('arr_cities').select('id,name,sort').order('sort')),
+        run(db.from('arr_cities').select('*').order('sort')),
         run(db.from('arr_duty').select('id,user_id,city_id,city_name,started_at').is('ended_at', null)),
         run(db.from('arr_medications').select('*').order('sort')),
         run(db.from('arr_book_chapters').select('*').order('sort')).catch(() => []),
@@ -243,6 +243,7 @@
     async deleteMed(id) { return run(db.rpc('arr_delete_med', { p_id: id })); },
     async reorderMeds(ids) { return run(db.rpc('arr_reorder_meds', { p_ids: ids })); },
     async deleteUser(uid) { return adminFn({ action: 'delete', user_id: uid }); },
+    async setCityMin(id, n) { return run(db.rpc('arr_set_city_min', { p_id: id, p_min: n })); },
     async saveCity(c) { return run(db.rpc('arr_save_city', { p_id: c.id || null, p_name: c.name })); },
     async deleteCity(id) { return run(db.rpc('arr_delete_city', { p_id: id })); },
     async reorderCities(ids) { return run(db.rpc('arr_reorder_cities', { p_ids: ids })); },
@@ -353,12 +354,13 @@
       ['pharma_cash', { date: '08.11', staff: 'James Hunter', party: 'Lucky Horse Ranch', item: '50x Tierwasser, 50x Tierfutter', delivered: true, paid: true, income: 300 }],
       ['pharma_cash', { date: '12.11', staff: 'Rose Claymore', party: 'Katelyn Slade', item: '2000x Schwefel', ordered: true, expense: 1200 }],
       ['pharma_collect', { item: 'Orangen', amount: '500', who: 'Florence' }],
+      ['recipe', { name: 'Hustensaft', yield: 1, cost: 3.25, ingredients: [{ qty: 1, item: 'Sauberes Trinkwasser' }, { qty: 2, item: 'Kamille' }, { qty: 1, item: 'Fenchel' }] }], ['recipe', { name: 'Morphintabletten', yield: 5, cost: 2, ingredients: [{ qty: 2, item: 'Schlafmohn' }, { qty: 1, item: 'Bandagen' }] }],
       ['price', { section: 'Verkauf', name: 'Tabletten ASS', price: 5 }], ['price', { section: 'Verkauf', name: 'Tierverband', price: 18, note: 'Nur von Tierärzten' }], ['price', { section: 'Verkauf', name: 'Seife', price: 1.75 }], ['price', { section: 'Behandlung', name: 'Spritze & Bandage', price: 40, note: 'bei Bewusstlosigkeit' }], ['price', { section: 'Einkauf', name: 'Agave', price: 0.35 }], ['price', { section: 'Einkauf', name: 'Stoff', price: 3 }],
       ['horse', { name: 'Anis', sex: 'Hengst', stall: '46545', status: 'Im Stall', info: '11 Jahre' }], ['horse', { name: 'Henry', sex: 'Hengst', stall: '106275', status: 'Im Einsatz', recipient: 'Kate Brown', issued_at: '20.04.1899', issued_by: 'Rosie' }],
       ['carriage', { name: 'Praxis-Kutsche Rhodes', status: 'Im Einsatz', recipient: 'Jonathan Starrk', issued_at: '12.04.1899', issued_by: 'Daniel' }],
       ['weapon', { model: 'Navy', serial: '1705058675-2005', status: 'Im Lager' }], ['weapon', { model: 'LeMat', serial: '1707846487-7052', status: 'Im Einsatz', recipient: 'Judith Rembrandt', approved_by: 'Cassandra' }]
     ].map(([kind, data], i) => ({ id: 'rc' + i, kind, data, sort: i + 1, created_at: iso(now) }));
-    const cities = [{ id: 'c1', name: 'Saint Denis', sort: 1 }, { id: 'c2', name: 'Valentine', sort: 2 }, { id: 'c3', name: 'Rhodes', sort: 3 }, { id: 'c4', name: 'Strawberry', sort: 4 }, { id: 'c5', name: 'Blackwater', sort: 5 }];
+    const cities = [{ id: 'c1', name: 'Saint Denis', sort: 1 }, { id: 'c2', name: 'Valentine', sort: 2, min_staff: 2 }, { id: 'c3', name: 'Rhodes', sort: 3, min_staff: 1 }, { id: 'c4', name: 'Strawberry', sort: 4 }, { id: 'c5', name: 'Blackwater', sort: 5 }];
     const duty = [
       { id: 'd1', user_id: 'u2', city_id: 'c2', city_name: 'Valentine', started_at: iso(now - 1.5 * H), ended_at: null },
       { id: 'd2', user_id: 'u3', city_id: 'c1', city_name: 'Saint Denis', started_at: iso(now - 26 * H), ended_at: iso(now - 22.5 * H), auto_ended: true },
@@ -396,6 +398,7 @@
       async saveNavOrder(order) { settings.nav_order = order; },
       async saveDutySettings(on, min) { Object.assign(settings, { duty_auto_off: on, duty_timeout_min: min }); },
       async dutyEnd() { duty.forEach(x => { if (x.user_id === ME && !x.ended_at) x.ended_at = iso(Date.now()); }); },
+      async setCityMin(cid, n) { cities.find(x => x.id === cid).min_staff = n; },
       async saveCity(c) { const v = c.name.trim(); if (cities.some(x => x.name.toLowerCase() === v.toLowerCase() && x.id !== c.id)) throw new Error('Diese Stadt gibt es schon.'); if (c.id) { cities.find(x => x.id === c.id).name = v; duty.forEach(x => { if (x.city_id === c.id && !x.ended_at) x.city_name = v; }); } else cities.push({ id: id(), name: v, sort: Math.max(0, ...cities.map(x => x.sort)) + 1 }); },
       async deleteCity(cid) { cities.splice(cities.findIndex(x => x.id === cid), 1); duty.forEach(x => { if (x.city_id === cid) x.city_id = null; }); },
       async reorderCities(ids) { ids.forEach((cid, i) => { cities.find(x => x.id === cid).sort = i + 1; }); },
@@ -510,7 +513,7 @@
   async function show(page, arg) {
     if (!S.entered) return;
     if (page === 'admin' && !adminTabs().length) page = 'overview';
-    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view|partners_view', quals: 'quals_view', absences: 'absence_view|absence_self|absence_others', prices: 'prices_view', pharma: 'pstock_view|psale_view|pcash_view|pcollect_view', equip: 'horses_view|carriages_view|weapons_view' };
+    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view|partners_view', quals: 'quals_view', absences: 'absence_view|absence_self|absence_others', prices: 'prices_view', pharma: 'pstock_view|precipe_view|psale_view|pcash_view|pcollect_view', equip: 'horses_view|carriages_view|weapons_view' };
     if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
     if (S.page !== page) clearSearches(S.page);
@@ -1195,7 +1198,7 @@
     const list = S.cities, last = list.length - 1;
     const now = S.onDuty.slice().sort((a, b) => new Date(a.started_at) - new Date(b.started_at));
     const cityPanel = can('manage_cities') ? `<div class="panel admin-panel table-panel"><div class="panel-head"><div><p class="eyebrow">DIENST</p><h3>Städte <span class="tip" tabindex="0" title="Diese Städte stehen beim Anmelden im Dienst zur Auswahl – in der Reihenfolge, die du hier mit ▲ ▼ festlegst.">?</span></h3></div><button type="button" class="button primary" data-city-new>＋ Neue Stadt</button></div>
-      <div class="table-wrap"><table class="data-table" id="city-table"><thead><tr><th class="mv-col">Reihenfolge</th><th>Stadt</th><th>Jetzt im Dienst</th><th class="right">Aktionen</th></tr></thead><tbody>${list.map((c, i) => `<tr><td class="mv-col"><span class="mv"><button type="button" class="mvb" data-ct-move="-1" data-ct-id="${c.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-ct-move="1" data-ct-id="${c.id}" aria-label="Nach unten" ${i === last ? 'disabled' : ''}>▼</button></span></td><td><b>${esc(c.name)}</b></td><td>${S.onDuty.filter(x => x.city_id === c.id).length}</td><td class="right"><div class="row-actions"><button type="button" class="icon-button small-icon" data-city-edit="${c.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-city-del="${c.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td></tr>`).join('') || '<tr><td colspan="4" class="empty-cell">Noch keine Städte – lege z. B. „Saint Denis“ oder „Valentine“ an.</td></tr>'}</tbody></table></div></div>` : '';
+      <div class="table-wrap"><table class="data-table" id="city-table"><thead><tr><th class="mv-col">Reihenfolge</th><th>Stadt</th><th>Jetzt im Dienst</th><th>Mindestbesetzung <span class="tip" tabindex="0" title="Wie viele Ärzte mindestens im Dienst sein sollen. 0 = keine Vorgabe. Auf der Übersicht wird angezeigt, wenn eine Praxis unterbesetzt ist.">?</span></th><th class="right">Aktionen</th></tr></thead><tbody>${list.map((c, i) => `<tr><td class="mv-col"><span class="mv"><button type="button" class="mvb" data-ct-move="-1" data-ct-id="${c.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-ct-move="1" data-ct-id="${c.id}" aria-label="Nach unten" ${i === last ? 'disabled' : ''}>▼</button></span></td><td><b>${esc(c.name)}</b></td><td>${S.onDuty.filter(x => x.city_id === c.id).length}</td><td><input class="qty-input min-input" type="number" min="0" max="20" step="1" data-city-min="${c.id}" value="${c.min_staff || 0}" aria-label="Mindestbesetzung ${esc(c.name)}"></td><td class="right"><div class="row-actions"><button type="button" class="icon-button small-icon" data-city-edit="${c.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-city-del="${c.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td></tr>`).join('') || '<tr><td colspan="5" class="empty-cell">Noch keine Städte – lege z. B. „Saint Denis“ oder „Valentine“ an.</td></tr>'}</tbody></table></div></div>` : '';
     const nowPanel = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">LIVE</p><h3>Jetzt im Dienst</h3></div><span class="pill muted-pill">${now.length}</span></div>${now.length ? `<div class="duty-now">${now.map(x => { const p = profileById(x.user_id); return `<div class="arow">${avatar(p)}<div class="admin-who"><b><button type="button" class="link-name" data-member="${x.user_id}">${esc(nameOf(x.user_id))}</button></b><small>${esc(x.city_name)} · seit ${fmt(x.started_at, { hour: '2-digit', minute: '2-digit' })} Uhr (${durTxt(Date.now() - new Date(x.started_at))})</small></div><span class="duty-chip on">Im Dienst</span></div>`; }).join('')}</div>` : '<p class="muted empty-line">Gerade ist niemand im Dienst.</p>'}</div>`;
     const logPanel = can('duty_log') ? `<div class="panel admin-panel" id="duty-log-panel"><p class="muted empty-line">Dienstprotokoll wird geladen …</p></div>` : '';
     const autoPanel = can('duty_settings') ? `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">EINSTELLUNG</p><h3>Automatische Abmeldung <span class="tip" tabindex="0" title="Offene Seiten melden sich jede Minute beim Server. Kommt in der eingestellten Zeit kein Lebenszeichen (Seite geschlossen, Browser beendet, PC aus), wird man automatisch außer Dienst gesetzt. Als Dienstende gilt das letzte Lebenszeichen. Achtung: Am Handy pausiert der Browser im Hintergrund.">?</span></h3></div></div>
@@ -1333,11 +1336,13 @@
     const rows = S.onDuty.filter(x => profileById(x.user_id));
     const order = new Map(S.cities.map((c, i) => [c.id, i]));
     const groups = {};
-    rows.forEach(x => { const k = x.city_id && order.has(x.city_id) ? x.city_id : 'n:' + x.city_name; (groups[k] = groups[k] || { name: x.city_name, list: [] }).list.push(x); });
+    S.cities.filter(c => (c.min_staff || 0) > 0).forEach(c => { groups[c.id] = { name: c.name, list: [], min: c.min_staff }; });
+    rows.forEach(x => { const k = x.city_id && order.has(x.city_id) ? x.city_id : 'n:' + x.city_name; (groups[k] = groups[k] || { name: x.city_name, list: [], min: S.cities.find(c => c.id === x.city_id)?.min_staff || 0 }).list.push(x); });
+    const under = Object.values(groups).filter(g => g.min && g.list.length < g.min);
     const keys = Object.keys(groups).sort((a, b) => (order.get(a) ?? 999) - (order.get(b) ?? 999) || groups[a].name.localeCompare(groups[b].name, 'de'));
     const mine = myDuty();
-    el.innerHTML = `<div class="panel-head"><div><p class="eyebrow">LIVE</p><h3>Im Dienst</h3></div><span class="pill ${rows.length ? 'duty-count' : 'muted-pill'}">${rows.length} im Dienst</span></div>
-      ${keys.length ? `<div class="duty-cities">${keys.map(k => { const g = groups[k]; g.list.sort((a, b) => new Date(a.started_at) - new Date(b.started_at)); return `<div class="duty-city"><div class="duty-city-head"><b>${esc(g.name)}</b><span>${g.list.length}</span></div>${g.list.map(x => `<button type="button" class="duty-person" data-member="${x.user_id}">${avatar(profileById(x.user_id))}<span><b>${esc(nameOf(x.user_id))}${x.user_id === S.me.id ? ' (du)' : ''}</b><small>seit ${fmt(x.started_at, { hour: '2-digit', minute: '2-digit' })} Uhr · ${durTxt(Date.now() - new Date(x.started_at))}${tgOf(x.user_id) ? ' · TG ' + esc(tgOf(x.user_id)) : ''}</small></span></button>`).join('')}</div>`; }).join('')}</div>`
+    el.innerHTML = `<div class="panel-head"><div><p class="eyebrow">LIVE</p><h3>Im Dienst</h3></div><span class="duty-pills">${under.length ? `<span class="pill under-pill">${under.length} ${under.length === 1 ? 'Praxis' : 'Praxen'} unterbesetzt</span>` : ''}<span class="pill ${rows.length ? 'duty-count' : 'muted-pill'}">${rows.length} im Dienst</span></span></div>
+      ${keys.length ? `<div class="duty-cities">${keys.map(k => { const g = groups[k]; g.list.sort((a, b) => new Date(a.started_at) - new Date(b.started_at)); const low = g.min && g.list.length < g.min; return `<div class="duty-city ${low ? 'understaffed' : ''}"><div class="duty-city-head"><b>${esc(g.name)}</b><span title="${g.min ? `Mindestbesetzung ${g.min}` : ''}">${g.min ? `${g.list.length} von ${g.min}` : g.list.length}</span></div>${low ? `<p class="under-note">Unterbesetzt – ${g.min - g.list.length} ${g.min - g.list.length === 1 ? 'Arzt fehlt' : 'Ärzte fehlen'}</p>` : ''}${g.list.map(x => `<button type="button" class="duty-person" data-member="${x.user_id}">${avatar(profileById(x.user_id))}<span><b>${esc(nameOf(x.user_id))}${x.user_id === S.me.id ? ' (du)' : ''}</b><small>seit ${fmt(x.started_at, { hour: '2-digit', minute: '2-digit' })} Uhr · ${durTxt(Date.now() - new Date(x.started_at))}${tgOf(x.user_id) ? ' · TG ' + esc(tgOf(x.user_id)) : ''}</small></span></button>`).join('')}</div>`; }).join('')}</div>`
         : `<p class="muted empty-line">Gerade ist niemand im Dienst.${mine ? '' : ' Melde dich links unter deinem Profil an.'}</p>`}`;
   }
 
@@ -1660,6 +1665,7 @@
     horse: { name: 'Pferd', view: 'horses_view', edit: 'horses_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('sex', 'Geschlecht', 'select', { opts: ['Stute', 'Hengst', 'Wallach'] }), F('stall', 'Stall-ID'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von'), F('info', 'Infos', 'area')], cols: ['name', 'sex', 'stall', 'status', 'recipient', 'issued_at', 'issued_by', 'info'] },
     carriage: { name: 'Kutsche', view: 'carriages_view', edit: 'carriages_edit', title: r => r.name, fields: [F('name', 'Kutsche', 'text', { req: true }), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von')], cols: ['name', 'status', 'recipient', 'issued_at', 'issued_by'] },
     price: { name: 'Preis', view: 'prices_view', edit: 'prices_edit', title: r => r.name, fields: [F('section', 'Bereich', 'select', { opts: ['Verkauf', 'Behandlung', 'Einkauf'], req: true }), F('name', 'Artikel / Leistung', 'text', { req: true }), F('price', 'Preis ($)', 'money', { req: true }), F('note', 'Hinweis', 'text', { ph: 'z. B. Nur von Tierärzten' })], cols: ['name', 'price', 'note'] },
+    recipe: { name: 'Rezept', view: 'precipe_view', edit: 'precipe_edit', title: r => r.name, fields: [F('name', 'Produkt', 'text', { req: true })], cols: ['name'] },
     weapon: { name: 'Waffe', view: 'weapons_view', edit: 'weapons_edit', title: r => [r.model, r.serial].filter(Boolean).join(' · ') || 'Waffe', fields: [F('model', 'Modell', 'select', { opts: ['Navy', 'LeMat', 'Cattleman', 'Schofield', 'Volcanic', 'Mauser'], free: true }), F('serial', 'Seriennummer'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('approved_by', 'Genehmigt von')], cols: ['model', 'serial', 'status', 'recipient', 'issued_at', 'approved_by'] }
   };
   const recCan = (kind, write) => { const s = REC[kind]; return !!s && can(write ? s.edit : s.view); };
@@ -1780,9 +1786,10 @@
   // Pharmazie
   function renderPharma() {
     const el = $('#pharma-body'); if (!el) return;
-    const tabs = subTabs('pharma', [['pharma_stock', 'Bestand', can('pstock_view')], ['pharma_sale', 'Verkäufe', can('psale_view')], ['pharma_cash', 'Kassenbuch', can('pcash_view')], ['pharma_collect', 'Sammelliste', can('pcollect_view')]]);
+    const tabs = subTabs('pharma', [['pharma_stock', 'Bestand', can('pstock_view')], ['recipe', 'Rezepte', can('precipe_view')], ['pharma_sale', 'Verkäufe', can('psale_view')], ['pharma_cash', 'Kassenbuch', can('pcash_view')], ['pharma_collect', 'Sammelliste', can('pcollect_view')]]);
     const tab = S.sub.pharma, q = !!(S.recQ[tab] || '').trim();
     let html = '';
+    if (tab === 'recipe') { el.innerHTML = tabs + recipesHtml(); return; }
     if (tab === 'pharma_stock') {
       const low = r => { const a = parseFloat(String(r.data.amount || '').replace(',', '.')), t = parseFloat(String(r.data.target || '').replace(',', '.')); return !isNaN(t) && !isNaN(a) && a < t; };
       const onlyLow = !!S.recLow, list = recSearch(tab, recsOf(tab)).filter(r => !onlyLow || low(r));
@@ -1800,6 +1807,52 @@
       html = recTools(tab) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q, rowCls: r => r.data.done ? 'row-done' : '' })}</div>`;
     }
     el.innerHTML = tabs + html;
+  }
+
+  // Pharmazie-Rezepte mit Herstellungsrechner
+  const normItem = x => String(x || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+  const stockOf = item => { const k = normItem(item); const r = recsOf('pharma_stock').find(x => normItem(x.data.name) === k); if (!r) return null; const n = parseFloat(String(r.data.amount ?? '').replace(',', '.')); return isNaN(n) ? null : n; };
+  function recipeCard(r) {
+    const d = r.data, n = Math.max(0, Number(S.recipeN?.[r.id]) || 0), yieldN = Number(d.yield) || 1, edit = recCan('recipe', true);
+    const ing = Array.isArray(d.ingredients) ? d.ingredients : [];
+    const canSee = recCan('pharma_stock', false);
+    let maxBatches = Infinity;
+    const rows = ing.map(x => { const need = (Number(x.qty) || 0) * (n || 1), have = canSee ? stockOf(x.item) : null; if (have !== null && x.qty) maxBatches = Math.min(maxBatches, Math.floor(have / x.qty)); const short = n && have !== null && have < need; return `<li class="${short ? 'short' : ''}"><span class="ing-qty">${need}×</span><span>${esc(x.item)}</span>${have !== null ? `<small class="ing-have">${short ? 'nur ' : ''}${have.toLocaleString('de-DE')} im Lager</small>` : ''}</li>`; }).join('');
+    const cost = (Number(d.cost) || 0) * (n || 1);
+    return `<article class="panel recipe-card"><div class="recipe-head"><div><h3>${esc(d.name)}</h3><small class="muted">${yieldN > 1 ? `ergibt ${yieldN} Stück je Herstellung · ` : ''}Einkauf ${money(d.cost)}${yieldN > 1 ? ' je Herstellung' : ''}</small></div>${edit ? `<div class="row-actions"><button type="button" class="icon-button small-icon" data-recipe-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div>` : ''}</div>
+      <ul class="ing-list">${rows || '<li class="muted">Keine Zutaten eingetragen.</li>'}</ul>${d.note ? `<p class="recipe-note">${esc(d.note)}</p>` : ''}
+      <div class="recipe-calc"><label>Herstellungen <input class="qty-input" type="number" min="0" max="9999" step="1" data-recipe-n="${r.id}" value="${n || ''}" placeholder="1"></label><span class="recipe-out">${n ? `= <b>${(n * yieldN).toLocaleString('de-DE')} Stück</b> · Kosten <b>${money(cost)}</b>` : ''}</span>${canSee && ing.length && isFinite(maxBatches) ? `<small class="muted recipe-max">Mit dem Lager möglich: ${maxBatches.toLocaleString('de-DE')}×</small>` : ''}</div></article>`;
+  }
+  function recipesHtml() {
+    const q = (S.recQ.recipe || '').trim().toLowerCase();
+    const list = recsOf('recipe').filter(r => !q || [r.data.name, ...(r.data.ingredients || []).map(x => x.item)].join(' ').toLowerCase().includes(q));
+    return `<div class="toolbar wrap-tools rec-tools"><label class="search-box wide-search"><span>⌕</span><input data-rec-search="recipe" value="${esc(S.recQ.recipe || '')}" placeholder="Produkt oder Zutat suchen …"></label>${S.recipeN && Object.values(S.recipeN).some(Boolean) ? '<button type="button" class="button ghost" data-recipe-reset>Rechner zurücksetzen</button>' : ''}${recCan('recipe', true) ? '<button type="button" class="button primary" data-recipe-new>＋ Rezept</button>' : ''}</div>
+      <p class="muted admin-hint">Trage ein, wie oft du etwas herstellen willst – die nötigen Zutaten und Kosten werden ausgerechnet${recCan('pharma_stock', false) ? ' und mit dem Lagerbestand verglichen (rot = reicht nicht)' : ''}.</p>
+      ${list.length ? `<div class="recipe-grid">${list.map(recipeCard).join('')}</div>` : `<div class="panel"><p class="muted empty-line">${recsOf('recipe').length ? 'Nichts gefunden.' : 'Noch keine Rezepte eingetragen.'}</p></div>`}`;
+  }
+  function openRecipeEditor(rid = null) {
+    const r = rid ? S.records.find(x => x.id === rid) : null, d = r?.data || { yield: 1, ingredients: [] };
+    const stock = recsOf('pharma_stock').map(x => x.data.name).filter(Boolean);
+    modal({
+      eyebrow: 'REZEPT', title: r ? 'Rezept bearbeiten' : 'Rezept hinzufügen', submit: r ? 'Speichern' : 'Hinzufügen',
+      body: `<div class="form-grid"><label class="field full-field">Produkt<input name="name" required maxlength="80" value="${esc(d.name || '')}" placeholder="z. B. Hustensaft"></label>
+        <label class="field">Stück je Herstellung<input name="yield" type="number" min="1" max="100" step="1" value="${esc(d.yield || 1)}"></label>
+        <label class="field">Einkaufskosten je Herstellung ($)<input name="cost" type="number" min="0" step="0.01" value="${esc(d.cost ?? '')}"></label>
+        <label class="field full-field">Zutaten – eine pro Zeile, z. B. „2x Kamille“<textarea name="ing" rows="6" maxlength="1500" placeholder="1x Sauberes Trinkwasser&#10;2x Kamille">${esc((d.ingredients || []).map(x => `${x.qty}x ${x.item}`).join('\n'))}</textarea></label>
+        <label class="field full-field">Hinweis (optional)<input name="note" maxlength="200" value="${esc(d.note || '')}"></label></div>
+        ${stock.length ? `<p class="muted admin-hint">Tipp: Schreib die Zutaten so wie im Bestand (z. B. ${stock.slice(0, 4).map(esc).join(', ')}), dann wird der Lagerbestand angezeigt.</p>` : ''}`,
+      onSubmit: async fd => {
+        const name = String(fd.get('name') || '').trim(); if (!name) { toast('Bitte einen Produktnamen angeben.'); return false; }
+        const ingredients = []; let bad = '';
+        String(fd.get('ing') || '').split('\n').map(l => l.trim()).filter(Boolean).forEach(l => { const m = l.match(/^(\d+)\s*[x×]?\s+(.+)$/i); if (m) ingredients.push({ qty: Number(m[1]), item: m[2].trim() }); else if (/^\d/.test(l)) bad = l; else ingredients.push({ qty: 1, item: l }); });
+        if (bad) { toast(`Zeile „${bad}“ nicht verstanden – bitte wie „2x Kamille“ schreiben.`); return false; }
+        const data = { name, yield: Math.max(1, Math.floor(Number(fd.get('yield')) || 1)), ingredients };
+        const c = String(fd.get('cost') || '').trim(); if (c) data.cost = Math.round(Number(c.replace(',', '.')) * 100) / 100;
+        const note = String(fd.get('note') || '').trim(); if (note) data.note = note;
+        const ok = await guarded(() => api.saveRecord('recipe', r?.id || null, data), r ? 'Gespeichert ✓' : 'Hinzugefügt ✓');
+        if (ok) await reload(); return !!ok;
+      }
+    });
   }
 
   // Ausrüstung
@@ -2006,6 +2059,9 @@
     if (d.absEdit) return openAbsenceEditor(d.absEdit);
     if (d.absDel) return askDeleteAbsence(d.absDel);
     if (d.absEnd) return endAbsence(d.absEnd);
+    if (d.recipeNew !== undefined) return openRecipeEditor();
+    if (d.recipeEdit) return openRecipeEditor(d.recipeEdit);
+    if (d.recipeReset !== undefined) { S.recipeN = {}; return renderPage(S.page); }
     if (d.priceReset !== undefined) { S.priceQty = {}; return renderPrices(); }
     if (d.recNew) return openRecEditor(d.recNew);
     if (d.recEdit) { const r = S.records.find(x => x.id === d.recEdit); return r && openRecEditor(r.kind, r.id); }
@@ -2149,6 +2205,7 @@
       return;
     }
     if (t.id === 'mem-filter') { S.memF = t.value; return renderAdmin(); }
+    if (t.dataset.cityMin) { const n = Math.max(0, Math.min(20, Math.floor(Number(t.value) || 0))); const c = S.cities.find(x => x.id === t.dataset.cityMin); if (c && (c.min_staff || 0) !== n) { guarded(() => api.setCityMin(c.id, n), `Mindestbesetzung ${c.name}: ${n || 'keine'} ✓`).then(ok => ok ? reload() : renderAdmin()); } return; }
     if (t.id === 'abs-past') { S.absPast = t.checked; return renderPage(S.page); }
     if (t.id === 'qual-filter') { S.qualF = t.value; return renderPage(S.page); }
     if (t.id === 'rec-group') { S.recG = t.value; return renderPage(S.page); }
@@ -2172,6 +2229,7 @@
     if (t.id === 'w-search') { S.wQ = t.value; renderAdmin(); }
     if (t.id === 'log-search') { S.logQ = t.value; renderLog(); }
     if (t.id === 'med-search') { S.medQ = t.value; renderMedRows(); }
+    if (t.dataset.recipeN) { S.recipeN = S.recipeN || {}; S.recipeN[t.dataset.recipeN] = Math.max(0, Math.min(9999, Math.floor(Number(t.value) || 0))); const id = t.dataset.recipeN, pos = t.selectionStart; renderPage(S.page); const i = $(`[data-recipe-n="${id}"]`); i?.focus(); try { i?.setSelectionRange(pos, pos); } catch {} return; }
     if (t.dataset.priceQty) {
       const r = S.records.find(x => x.id === t.dataset.priceQty); if (!r) return;
       const n = Math.max(0, Math.floor(Number(t.value) || 0)); S.priceQty[r.id] = n || '';
