@@ -157,7 +157,7 @@
     async join(name) { return run(db.rpc('arr_join', { p_name: name || null })); },
     async loadAll() {
       const uid = S.user.id;
-      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty, meds, bookCh, bookEn, resp, records, absences] = await Promise.all([
+      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty, meds, bookCh, bookEn, resp, records, absences, myDuty, myDash] = await Promise.all([
         run(db.from('arr_roles').select('id,name,color,perms,rank,is_default,created_at').order('rank', { ascending: false })),
         run(db.from('arr_profiles').select('id,display_name,username,tg,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at,absent_until,absent_reason,qual_vet,qual_aus,qual_pha,oath')),
         run(db.from('arr_posts').select('*').order('created_at', { ascending: false }).limit(500)),
@@ -177,11 +177,13 @@
         run(db.from('arr_book_entries').select('*').order('sort')).catch(() => []),
         run(db.from('arr_responsibilities').select('*').order('sort')).catch(() => null),
         run(db.from('arr_records').select('id,kind,data,sort,created_at').order('sort')).catch(() => []),
-        run(db.from('arr_absences').select('*').order('date_from')).catch(() => [])
+        run(db.from('arr_absences').select('*').order('date_from')).catch(() => []),
+        run(db.from('arr_duty').select('id,started_at,ended_at,city_name').eq('user_id', uid).gte('started_at', new Date(Date.now() - 35 * 864e5).toISOString()).order('started_at')).catch(() => []),
+        run(db.from('arr_profiles').select('dashboard').eq('id', uid).maybeSingle()).catch(() => null)
       ]);
       const replyCounts = {}; replies.forEach(r => { replyCounts[r.post_id] = (replyCounts[r.post_id] || 0) + 1; });
       const dns = {}; (dnRows || []).forEach(x => { dns[x.user_id] = x.service_number; });
-      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns, cities, onDuty, meds, bookCh, bookEn, resp: resp || [], respReady: resp !== null, records, absences };
+      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns, cities, onDuty, meds, bookCh, bookEn, resp: resp || [], respReady: resp !== null, records, absences, myDuty, dashboard: myDash?.dashboard || null };
     },
     async loadReplies(postId) { return run(db.from('arr_replies').select('*').eq('post_id', postId).order('created_at')); },
     async updateMe(patch) { return run(db.from('arr_profiles').update(patch).eq('id', S.user.id)); },
@@ -224,6 +226,7 @@
     async produce(rid, n, force) { return run(db.rpc('arr_produce', { p_recipe: rid, p_times: n, p_force: !!force })); },
     async sell(o) { return run(db.rpc('arr_sell', { p_price: o.price, p_qty: o.qty, p_buyer: o.buyer || null, p_stock: o.stock || null, p_cash: !!o.cash })); },
     async dutyStats(from, to) { return run(db.rpc('arr_duty_stats', { p_from: from, p_to: to })); },
+    async saveDashboard(l) { return run(db.rpc('arr_save_dashboard', { p: l })); },
     async saveNavOrder(order) { return run(db.rpc('arr_save_nav_order', { p_order: order })); },
     async saveAlertSettings(st, ab, min) { return run(db.rpc('arr_save_alert_settings', { p_stock: st, p_absence: ab, p_staff_min: min })); },
     async reportProduction(from, to) { return run(db.rpc('arr_report_production', { p_from: from, p_to: to })); },
@@ -344,6 +347,7 @@
       { id: 'r2', grp: 'Fachbereiche', title: 'Pharmazie', people: 'Rosie Bolt\nJax Carter', sort: 2 },
       { id: 'r3', grp: 'Praxisleitung', title: 'Saint Denis', people: 'Percival Harrington – Oberarzt', sort: 3 }
     ];
+    let mockDash = null;
     const absences = [{ id: 'ab1', user_id: 'u2', date_from: iso(now - D).slice(0, 10), date_until: iso(now + 5 * D).slice(0, 10), reason: 'Urlaub', created_at: iso(now) }, { id: 'ab2', user_id: 'u4', date_from: iso(now + 10 * D).slice(0, 10), date_until: iso(now + 14 * D).slice(0, 10), reason: 'Familie', created_at: iso(now) }];
     const records = [
       ['contact', { group: 'Army of the United States', sub: 'Fort Wallace', rank: 'Colonel', name: 'Josie Roberts', tg: '13038', prio: true }],
@@ -374,7 +378,7 @@
     ];
     return {
       async join() { return clone(me()); },
-      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at), meds: [...meds].sort((a, b) => a.sort - b.sort), bookCh, bookEn, resp, respReady: true, records, absences }); },
+      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at), meds: [...meds].sort((a, b) => a.sort - b.sort), bookCh, bookEn, resp, respReady: true, records, absences, myDuty: duty.filter(x => x.user_id === ME), dashboard: mockDash }); },
       async saveBookChapter(c) { if (c.id) { Object.assign(bookCh.find(x => x.id === c.id), { name: c.name, intro: c.intro || null }); return c.id; } const n = { id: id(), name: c.name, intro: c.intro || null, sort: Math.max(0, ...bookCh.map(x => x.sort)) + 1 }; bookCh.push(n); return n.id; },
       async deleteBookChapter(cid) { bookCh.splice(bookCh.findIndex(x => x.id === cid), 1); for (let i = bookEn.length - 1; i >= 0; i--) if (bookEn[i].chapter_id === cid) bookEn.splice(i, 1); },
       async reorderBookChapters(ids) { ids.forEach((x, i) => { bookCh.find(c => c.id === x).sort = i + 1; }); },
@@ -401,6 +405,7 @@
       async dutyClear(from, user, city) { const keep = duty.filter(d => !d.ended_at || (from && d.started_at < from) || (user && d.user_id !== user) || (city && d.city_name !== city)); const n = duty.length - keep.length; duty.splice(0, duty.length, ...keep); return n; },
       async dutyPing() { return duty.some(x => x.user_id === ME && !x.ended_at); },
       async saveNavOrder(order) { settings.nav_order = order; },
+      async saveDashboard(l) { mockDash = l; },
       async produce(rid, n, force) { const r = records.find(x => x.id === rid), norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, ''), st = x => records.find(y => y.kind === 'pharma_stock' && norm(y.data.name) === norm(x)); const short = [], used = [];
         (r.data.ingredients || []).forEach(i => { const s = st(i.item), have = s ? parseFloat(s.data.amount) : NaN; if (!isNaN(have) && have < i.qty * n) short.push(`${i.item} (${have} von ${i.qty * n})`); });
         if (short.length && !force) return { ok: false, short };
@@ -535,7 +540,8 @@
     const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view|partners_view', quals: 'quals_view', dstats: 'duty_stats', absences: 'absence_view|absence_self|absence_others', prices: 'prices_view', pharma: 'pstock_view|precipe_view|psale_view|pcash_view|pcollect_view', equip: 'horses_view|carriages_view|weapons_view' };
     if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
-    if (S.page !== page) clearSearches(S.page);
+    if (S.page !== page) { clearSearches(S.page); if (S.ovEdit) { S.ovEdit = false; S.ovDraft = null; } }
+    document.querySelector('.page-wrap')?.classList.toggle('wide', page === 'overview');
     S.page = page; S.arg = arg;
     $$('.page-view').forEach(p => p.classList.toggle('active', p.id === `page-${page}`));
     const navPage = page === 'post' ? 'forum' : page;
@@ -618,6 +624,8 @@
   function renderOverview() {
     renderDutyBoard();
     renderRespBoard();
+    renderOvExtras();
+    applyLayout();
     const members = activeMembers();
     $('#stat-members').textContent = String(members.length);
     $('#stat-members-sub').textContent = `${S.roles.length} Rollen im Team`;
@@ -1590,6 +1598,94 @@
     loadAdminUsers();
   }
 
+  // ───────────── Übersicht: eigene Kacheln ─────────────
+  const TILES = { duty: 'Im Dienst', resp: 'Zuständigkeiten', hero: 'Begrüßung', stats: 'Kennzahlen', news: 'Neuigkeiten', upcoming: 'Demnächst', online: 'Gerade im Portal', mytime: 'Meine Dienstzeit', absent: 'Abgemeldet', lowstock: 'Lager unter Soll', staffing: 'Praxis-Besetzung', myequip: 'Meine Ausrüstung' };
+  const DEF_LAYOUT = [{ id: 'duty', w: 12 }, { id: 'resp', w: 12 }, { id: 'hero', w: 12 }, { id: 'stats', w: 12 }, { id: 'news', w: 8, t: 1 }, { id: 'upcoming', w: 4 }, { id: 'online', w: 4 },
+    { id: 'mytime', w: 4, h: 1 }, { id: 'absent', w: 4, h: 1 }, { id: 'lowstock', w: 4, h: 1 }, { id: 'staffing', w: 4, h: 1 }, { id: 'myequip', w: 4, h: 1 }];
+  const W_OPTS = [[3, '¼'], [4, '⅓'], [6, '½'], [8, '⅔'], [12, 'voll']];
+  function layoutOf(src) {
+    const saved = (Array.isArray(src) ? src : []).filter(x => TILES[x?.id]).map(x => ({ id: x.id, w: [3, 4, 6, 8, 12].includes(x.w) ? x.w : 4, t: x.t ? 1 : 0, h: x.h ? 1 : 0 }));
+    const ids = new Set(saved.map(x => x.id));
+    return [...saved, ...DEF_LAYOUT.filter(x => !ids.has(x.id)).map(x => ({ t: 0, h: 0, ...x }))];
+  }
+  const curLayout = () => S.ovEdit ? S.ovDraft : layoutOf(S.dashboard);
+  function tileEmpty(el) { const main = el.querySelector(':scope > :not(.ov-ctrl)'); return !main || main.classList.contains('hidden'); }
+  function applyLayout() {
+    const grid = $('#ov-grid'); if (!grid) return;
+    const edit = !!S.ovEdit, lay = curLayout();
+    $('#ov-editbar')?.classList.toggle('hidden', !edit); grid.classList.toggle('editing', edit);
+    $('[data-ov-edit]')?.classList.toggle('hidden', edit);
+    lay.forEach((x, i) => {
+      const el = grid.querySelector(`.ov-tile[data-tile="${x.id}"]`); if (!el) return;
+      const need = el.dataset.tileNeed, allowed = !need || can(need);
+      grid.appendChild(el);
+      el.style.gridColumn = `span ${x.w}`; el.style.gridRow = x.t ? 'span 2' : ''; el.dataset.w = x.w;
+      el.classList.toggle('ov-off', !!x.h); el.classList.toggle('ov-noperm', !allowed);
+      el.classList.toggle('ov-empty', !edit && tileEmpty(el));
+      el.draggable = edit && allowed;
+      let c = el.querySelector(':scope > .ov-ctrl');
+      if (edit && allowed) {
+        if (!c) { c = document.createElement('div'); c.className = 'ov-ctrl'; el.prepend(c); }
+        const vis = lay.filter(y => { const e = grid.querySelector(`.ov-tile[data-tile="${y.id}"]`); return e && (!e.dataset.tileNeed || can(e.dataset.tileNeed)); }), pos = vis.findIndex(y => y.id === x.id);
+        c.innerHTML = `<span class="ov-grip" title="Ziehen zum Verschieben">⠿</span><b>${esc(TILES[x.id])}</b><span class="ov-sizes">${W_OPTS.map(([w, l]) => `<button type="button" class="${x.w === w ? 'on' : ''}" data-ov-w="${w}" data-ov-id="${x.id}" title="Breite ${l}">${l}</button>`).join('')}</span><button type="button" class="${x.t ? 'on' : ''}" data-ov-tall="${x.id}" title="Doppelte Höhe">↕</button><button type="button" data-ov-move="-1" data-ov-id="${x.id}" ${pos <= 0 ? 'disabled' : ''} aria-label="Nach vorne">▲</button><button type="button" data-ov-move="1" data-ov-id="${x.id}" ${pos >= vis.length - 1 ? 'disabled' : ''} aria-label="Nach hinten">▼</button><button type="button" class="ov-eye ${x.h ? '' : 'on'}" data-ov-hide="${x.id}" title="${x.h ? 'Einblenden' : 'Ausblenden'}">${x.h ? '◌' : '👁'}</button>`;
+      } else if (c) c.remove();
+    });
+  }
+  function ovStartEdit() { S.ovEdit = true; S.ovDraft = layoutOf(S.dashboard).map(x => ({ ...x })); renderOverview(); }
+  async function ovDone() {
+    const l = S.ovDraft.map(x => { const o = { id: x.id, w: x.w }; if (x.t) o.t = 1; if (x.h) o.h = 1; return o; });
+    const ok = await guarded(() => api.saveDashboard(l), 'Übersicht gespeichert ✓'); if (!ok) return;
+    S.dashboard = l; S.ovEdit = false; S.ovDraft = null; renderOverview();
+  }
+  function ovReset() { S.ovDraft = layoutOf(null).map(x => ({ ...x })); applyLayout(); }
+  const ovItem = id => S.ovDraft.find(x => x.id === id);
+  (() => {
+    let drag = null;
+    document.addEventListener('dragstart', e => { const t = e.target.closest?.('#ov-grid.editing .ov-tile'); if (!t) return; drag = t; t.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', t.dataset.tile); } catch {} });
+    document.addEventListener('dragover', e => { if (!drag) return; const over = e.target.closest?.('#ov-grid .ov-tile'); if (!over) return; e.preventDefault(); if (over === drag) return; const r = over.getBoundingClientRect(), after = (e.clientY - r.top) / r.height > 0.5 || ((e.clientX - r.left) / r.width > 0.5 && Math.abs(e.clientY - (r.top + r.height / 2)) < r.height / 3); over.parentNode.insertBefore(drag, after ? over.nextSibling : over); });
+    document.addEventListener('drop', e => { if (drag) e.preventDefault(); });
+    document.addEventListener('dragend', () => { if (!drag) return; drag.classList.remove('dragging'); drag = null; const order = $$('#ov-grid .ov-tile').map(t => t.dataset.tile); S.ovDraft.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)); applyLayout(); });
+  })();
+  function renderOvExtras() {
+    const t = todayStr();
+    // Meine Dienstzeit
+    const md = $('#ov-mytime');
+    if (md) {
+      const now = new Date(), mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7)); const lastMon = new Date(mon); lastMon.setDate(lastMon.getDate() - 7);
+      const rows = [...(S.myDuty || [])]; const cur = myDuty(); if (cur && !rows.some(r => r.id === cur.id)) rows.push(cur);
+      const sumIn = (f, to) => rows.reduce((s, r) => { const a = new Date(r.started_at), b = r.ended_at ? new Date(r.ended_at) : now; return s + Math.max(0, Math.min(b, to) - Math.max(a, f)); }, 0);
+      const wk = sumIn(mon, now), lw = sumIn(lastMon, mon), shifts = rows.filter(r => new Date(r.started_at) >= mon).length;
+      md.innerHTML = `<div class="ov-big">${durTxt(wk) || '0 Min.'}</div><p class="muted ov-sub">diese Woche · ${shifts} ${shifts === 1 ? 'Schicht' : 'Schichten'}</p><div class="ov-kv"><span>Letzte Woche</span><b>${durTxt(lw) || '0 Min.'}</b></div>${cur ? `<div class="ov-kv"><span>Jetzt im Dienst</span><b class="pos">${esc(cur.city_name)} · ${durTxt(now - new Date(cur.started_at))}</b></div>` : ''}`;
+    }
+    // Abgemeldet
+    const ab = $('#ov-absent');
+    if (ab) {
+      const cur = S.absences.filter(a => a.date_from <= t && a.date_until >= t && profileById(a.user_id)), soon = S.absences.filter(a => a.date_from > t && profileById(a.user_id) && (new Date(a.date_from) - new Date(t)) / 864e5 <= 7);
+      const row = (a, txt) => `<button type="button" class="duty-person" data-member="${a.user_id}">${avatar(profileById(a.user_id))}<span><b>${esc(nameOf(a.user_id))}</b><small>${txt}${a.reason ? ' · ' + esc(a.reason) : ''}</small></span></button>`;
+      ab.innerHTML = (cur.length ? cur.map(a => row(a, `bis ${fmtDay(a.date_until)}`)).join('') : '<p class="muted empty-line">Gerade ist niemand abgemeldet.</p>') + (soon.length ? `<p class="eyebrow ov-mini-cap">IN DEN NÄCHSTEN 7 TAGEN</p>${soon.map(a => row(a, `${fmtDay(a.date_from)} – ${fmtDay(a.date_until)}`)).join('')}` : '');
+    }
+    // Lager unter Soll
+    const ls = $('#ov-lowstock');
+    if (ls) {
+      const n = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(x) ? null : x; };
+      const low = recsOf('pharma_stock').map(r => ({ r, a: n(r.data.amount), t: n(r.data.target) })).filter(x => x.a !== null && x.t !== null && x.a < x.t).sort((x, y) => x.a / x.t - y.a / y.t);
+      ls.innerHTML = low.length ? `<div class="ov-stock">${low.slice(0, 8).map(x => `<div class="ov-stock-row"><span>${esc(x.r.data.name)}</span><span class="ov-bar"><i style="width:${Math.round(x.a / x.t * 100)}%"></i></span><b>${x.a} / ${x.t}</b></div>`).join('')}</div>${low.length > 8 ? `<p class="muted ov-sub">… und ${low.length - 8} weitere</p>` : ''}<button type="button" class="button ghost wide" data-order-list>🧾 Bestellliste</button>` : '<p class="muted empty-line">Alles über Soll. 👍</p>';
+    }
+    // Praxis-Besetzung
+    const sf = $('#ov-staffing');
+    if (sf) {
+      sf.innerHTML = S.cities.length ? `<div class="ov-staff">${S.cities.map(c => { const k = S.onDuty.filter(x => x.city_id === c.id).length, m = c.min_staff || 0, low = m && k < m; return `<div class="ov-staff-row ${low ? 'low' : k ? 'ok' : ''}"><span>${esc(c.name)}</span><b>${m ? `${k} von ${m}` : k}</b></div>`; }).join('')}</div>` : '<p class="muted empty-line">Noch keine Städte angelegt.</p>';
+    }
+    // Meine Ausrüstung
+    const me = $('#ov-myequip');
+    if (me) {
+      const my = S.me?.display_name?.toLowerCase().trim();
+      const mine = ['horse', 'carriage', 'weapon'].filter(k => recCan(k, false)).flatMap(k => recsOf(k).filter(r => /einsatz/i.test(r.data.status || '') && String(r.data.recipient || '').toLowerCase().trim() === my));
+      const lab = { horse: 'Pferd', carriage: 'Kutsche', weapon: 'Waffe' };
+      me.innerHTML = mine.length ? mine.map(r => `<div class="ov-kv"><span>${lab[r.kind]}</span><b>${esc(REC[r.kind].title(r.data))}${r.data.issued_at ? ` <small class="muted">seit ${esc(r.data.issued_at)}</small>` : ''}</b></div>`).join('') : '<p class="muted empty-line">Dir ist gerade nichts ausgegeben.</p>';
+    }
+  }
+
   // ───────────── Automatische Hinweise (Einstellungen) ─────────────
   function renderAdminAlerts(body) {
     const st = S.settings || {};
@@ -2314,6 +2410,13 @@
     if (d.userNew !== undefined) return openAdminUserEditor();
     if (d.qualUser) return toggleQual(d.qualUser, d.qualKey);
     if (d.absNew !== undefined) return openAbsenceEditor();
+    if (d.ovEdit !== undefined) return ovStartEdit();
+    if (d.ovDone !== undefined) return ovDone();
+    if (d.ovReset !== undefined) return ovReset();
+    if (d.ovW) { ovItem(d.ovId).w = Number(d.ovW); return applyLayout(); }
+    if (d.ovTall) { const x = ovItem(d.ovTall); x.t = x.t ? 0 : 1; return applyLayout(); }
+    if (d.ovHide) { const x = ovItem(d.ovHide); x.h = x.h ? 0 : 1; return applyLayout(); }
+    if (d.ovMove) { const grid = $('#ov-grid'), vis = S.ovDraft.filter(y => { const e = grid.querySelector(`.ov-tile[data-tile="${y.id}"]`); return e && (!e.dataset.tileNeed || can(e.dataset.tileNeed)); }); const i = vis.findIndex(y => y.id === d.ovId), j = i + Number(d.ovMove); if (j < 0 || j >= vis.length) return; const a = S.ovDraft.indexOf(vis[i]), b = S.ovDraft.indexOf(vis[j]); [S.ovDraft[a], S.ovDraft[b]] = [S.ovDraft[b], S.ovDraft[a]]; return applyLayout(); }
     if (d.eqOut) return openEquipOut(d.eqOut);
     if (d.orderList !== undefined) return openOrderList();
     if (d.reportPdf !== undefined) return exportMonthPdf(t);

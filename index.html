@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=202612222146">
+  <link rel="stylesheet" href="styles.css?v=202612222154">
 </head>
 <body>
   <div id="boot" class="boot"><div class="brand-mark large-mark"><span class="brand-star">✦</span><span>ÄRR</span></div></div>
@@ -98,22 +98,26 @@
         <div class="timeout-banner hidden" id="timeout-banner"></div>
 
         <section class="page-view active" id="page-overview">
-          <div class="page-heading"><div><p class="eyebrow">NEW HANOVER TERRITORY</p><h1><span id="greeting">Guten Tag</span>, <span id="welcome-name">Doktor</span></h1><p class="muted">Willkommen zurück im Ärzteportal.</p></div><button class="button secondary needs-calendar" data-action="new-event">＋ Termin planen</button></div>
-          <div class="panel duty-board" id="duty-board"></div>
-          <div class="panel resp-board hidden" id="resp-board"></div>
-          <div class="hero-card"><div class="hero-copy"><span class="pill live-pill"><i></i> <span id="hero-pill">DIENSTBEREIT</span></span><h2 id="hero-title">Ein ruhiger Dienst<br>beginnt mit Überblick.</h2><p id="hero-text">Behalte Termine, Neuigkeiten und dein Team im Blick.</p><button class="text-action" data-page="forum">Zum Schwarzen Brett <span>↗</span></button></div><div class="hero-seal"><span>✦</span><b>ÄRR</b><small>MEDICAL SERVICE<br>EST. 1899</small></div><div class="hero-sun"></div></div>
-          <div class="stats-grid">
+          <div class="page-heading"><div><p class="eyebrow">NEW HANOVER TERRITORY</p><h1><span id="greeting">Guten Tag</span>, <span id="welcome-name">Doktor</span></h1><p class="muted">Willkommen zurück im Ärzteportal.</p></div><div class="ov-head-actions"><button type="button" class="button ghost" data-ov-edit>⚙ Übersicht anpassen</button><button class="button secondary needs-calendar" data-action="new-event">＋ Termin planen</button></div></div>
+          <div class="ov-editbar hidden" id="ov-editbar"><span><b>Übersicht anpassen</b> – Kacheln mit ⠿ ziehen oder mit ▲▼ verschieben, Größe wählen, mit 👁 ein- und ausblenden.</span><span class="ov-editbar-actions"><button type="button" class="button ghost" data-ov-reset>Standard wiederherstellen</button><button type="button" class="button primary" data-ov-done>Fertig</button></span></div>
+          <div class="ov-grid" id="ov-grid">
+            <div class="ov-tile" data-tile="duty" data-tile-need="duty_board"><div class="panel duty-board" id="duty-board"></div></div>
+            <div class="ov-tile" data-tile="resp" data-tile-need="resp_view"><div class="panel resp-board hidden" id="resp-board"></div></div>
+            <div class="ov-tile" data-tile="hero"><div class="hero-card"><div class="hero-copy"><span class="pill live-pill"><i></i> <span id="hero-pill">DIENSTBEREIT</span></span><h2 id="hero-title">Ein ruhiger Dienst<br>beginnt mit Überblick.</h2><p id="hero-text">Behalte Termine, Neuigkeiten und dein Team im Blick.</p><button class="text-action" data-page="forum">Zum Schwarzen Brett <span>↗</span></button></div><div class="hero-seal"><span>✦</span><b>ÄRR</b><small>MEDICAL SERVICE<br>EST. 1899</small></div><div class="hero-sun"></div></div></div>
+            <div class="ov-tile" data-tile="stats"><div class="stats-grid">
             <button class="stat-card" data-page="members"><div class="stat-icon green">♙</div><div><span>Teammitglieder</span><b id="stat-members">0</b><small id="stat-members-sub">Ärzte und Helfer</small></div><span class="stat-mark">↗</span></button>
             <button class="stat-card" data-page="calendar"><div class="stat-icon gold">▦</div><div><span>Nächster Termin</span><b id="next-event-stat">–</b><small id="next-event-sub">Nichts geplant</small></div><span class="stat-mark">↗</span></button>
             <button class="stat-card" data-page="forum"><div class="stat-icon blue">▤</div><div><span>Neue Beiträge</span><b id="stat-new-posts">0</b><small>seit deinem letzten Besuch</small></div><span class="stat-mark">↗</span></button>
             <button class="stat-card" data-page="members" data-filter="online"><div class="stat-icon rust">◉</div><div><span>Gerade online</span><b id="stat-online">0</b><small>Mitglieder im Portal</small></div><span class="stat-mark">●</span></button>
-          </div>
-          <div class="dashboard-grid">
-            <article class="panel news-panel" data-need="forum_read"><div class="panel-head"><div><p class="eyebrow">AUS DEM TEAM</p><h3>Neuigkeiten</h3></div><button class="text-action" data-page="forum">Alle ansehen <span>→</span></button></div><div id="news-list"></div></article>
-            <div class="right-stack">
-              <article class="panel calendar-panel" data-need="events_view"><div class="panel-head"><div><p class="eyebrow">DEIN PLAN</p><h3>Demnächst</h3></div><button class="icon-button small-icon" data-page="calendar" aria-label="Kalender öffnen">↗</button></div><div id="upcoming-list"></div><button class="button ghost wide" data-page="calendar">Kalender öffnen</button></article>
-              <article class="panel team-panel"><div class="panel-head"><div><p class="eyebrow">ÄRR MITGLIEDER</p><h3>Gerade im Portal</h3></div><span class="tiny-online"><i></i> <span id="duty-count">0 online</span></span></div><div id="duty-list"></div><button class="text-action full-action" data-page="members">Team ansehen <span>→</span></button></article>
-            </div>
+          </div></div>
+            <div class="ov-tile" data-tile="news" data-tile-need="forum_read"><article class="panel news-panel" data-need="forum_read"><div class="panel-head"><div><p class="eyebrow">AUS DEM TEAM</p><h3>Neuigkeiten</h3></div><button class="text-action" data-page="forum">Alle ansehen <span>→</span></button></div><div id="news-list"></div></article></div>
+            <div class="ov-tile" data-tile="upcoming" data-tile-need="events_view"><article class="panel calendar-panel" data-need="events_view"><div class="panel-head"><div><p class="eyebrow">DEIN PLAN</p><h3>Demnächst</h3></div><button class="icon-button small-icon" data-page="calendar" aria-label="Kalender öffnen">↗</button></div><div id="upcoming-list"></div><button class="button ghost wide" data-page="calendar">Kalender öffnen</button></article></div>
+            <div class="ov-tile" data-tile="online"><article class="panel team-panel"><div class="panel-head"><div><p class="eyebrow">ÄRR MITGLIEDER</p><h3>Gerade im Portal</h3></div><span class="tiny-online"><i></i> <span id="duty-count">0 online</span></span></div><div id="duty-list"></div><button class="text-action full-action" data-page="members">Team ansehen <span>→</span></button></article></div>
+            <div class="ov-tile" data-tile="mytime" data-tile-need="duty_clock"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">MEIN DIENST</p><h3>Meine Dienstzeit</h3></div></div><div id="ov-mytime"></div></article></div>
+            <div class="ov-tile" data-tile="absent" data-tile-need="absence_view"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">ABWESENHEIT</p><h3>Abgemeldet</h3></div><button class="icon-button small-icon" data-page="absences" aria-label="Abmeldungen öffnen">↗</button></div><div id="ov-absent"></div></article></div>
+            <div class="ov-tile" data-tile="lowstock" data-tile-need="pstock_view"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">PHARMAZIE</p><h3>Lager unter Soll</h3></div><button class="icon-button small-icon" data-page="pharma" aria-label="Pharmazie öffnen">↗</button></div><div id="ov-lowstock"></div></article></div>
+            <div class="ov-tile" data-tile="staffing" data-tile-need="duty_board"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">DIENST</p><h3>Praxis-Besetzung</h3></div></div><div id="ov-staffing"></div></article></div>
+            <div class="ov-tile" data-tile="myequip" data-tile-need="horses_view|carriages_view|weapons_view"><article class="panel ov-panel"><div class="panel-head"><div><p class="eyebrow">AUSRÜSTUNG</p><h3>Meine Ausrüstung</h3></div><button class="icon-button small-icon" data-page="equip" aria-label="Ausrüstung öffnen">↗</button></div><div id="ov-myequip"></div></article></div>
           </div>
         </section>
 
@@ -151,7 +155,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="modal" class="modal"><form method="dialog" id="modal-form"><div class="modal-head"><div><p class="eyebrow" id="modal-eyebrow">ÄRR PORTAL</p><h2 id="modal-title">Neuer Eintrag</h2></div><button class="icon-button" value="cancel" formnovalidate aria-label="Schließen">×</button></div><div id="modal-fields"></div><div class="modal-actions" id="modal-actions"><button class="button ghost" value="cancel" formnovalidate id="modal-cancel">Abbrechen</button><button class="button primary" id="modal-submit" value="default">Speichern</button></div></form></dialog>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
-  <script src="config.js?v=202612222146"></script>
-  <script src="app.js?v=202612222146"></script>
+  <script src="config.js?v=202612222154"></script>
+  <script src="app.js?v=202612222154"></script>
 </body>
 </html>

@@ -91,3 +91,4 @@ Nach Änderungen an `app.js`, `styles.css` oder `config.js` die Versionsnummer `
 - **Mindestbesetzung:** je Stadt in Verwaltung → Dienst; Übersicht zeigt „x von y“ und unterbesetzte Praxen.
 - **v22:** Standardrolle beim Aktivieren eines Einladungslinks; Herstellen-Knopf bei Rezepten (Lager-Buchung, Recht „Herstellen“); Verkauf mit Preisliste (Lager + Kassenbuch); Dienststatistik (Recht „Dienststatistik ansehen“); Ausrüstung Ausgabe/Rückgabe mit Verlauf; Indizes & Rechte-Härtung.
 - **v23:** Automatische Hinweise (Lager unter Soll, Abmeldung, Praxis unterbesetzt) mit Einstellungen; Bestellliste; Monatsbericht als PDF; Schnellsuche (Strg + K).
+- **v24:** Übersicht selbst einrichten (Kacheln ein-/ausblenden, Breite, doppelte Höhe, per Maus verschieben; pro Benutzer gespeichert), neue Kacheln, Übersicht in voller Bildschirmbreite.
