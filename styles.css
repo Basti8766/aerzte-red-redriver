@@ -751,3 +751,4 @@ body.light .filter-banner{background:#fff6e2;border-color:#e3c88a;color:#5c4513}
 .tag.bl-st-pending{color:#ecc77d;border-color:#8a6d34}.tag.bl-st-active{color:#9fe0bf;border-color:#3f7d63}.tag.bl-st-rejected{color:#f3a0a0;border-color:#8f3b3b}
 .bl-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0}
 @media (max-width:620px){.bl-card{flex-wrap:wrap}.bl-main{flex-basis:calc(100% - 56px)}.bl-actions{width:100%}}
+.help-steps{margin:12px 0;padding-left:20px;display:grid;gap:6px;font-size:13.5px;line-height:1.5}

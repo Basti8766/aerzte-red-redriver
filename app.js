@@ -2185,7 +2185,7 @@
   async function renderAppSettings() {
     const sw = $('#push-setting'), st = $('#push-status'), ib = $('#install-app'), is = $('#install-status'); if (!sw) return;
     if (!pushSupported()) { sw.checked = false; sw.disabled = true; st.textContent = isIOS() && !isStandalone() ? 'Auf dem iPhone geht das nur in der installierten App: zuerst in Safari über „Teilen → Zum Home-Bildschirm“ installieren und dann dort einschalten.' : 'Dieser Browser unterstützt keine Push-Mitteilungen.'; }
-    else if (Notification.permission === 'denied') { sw.checked = false; sw.disabled = true; st.textContent = 'Mitteilungen sind für diese Seite blockiert. Bitte in den Browser- bzw. Handy-Einstellungen wieder erlauben.'; }
+    else if (Notification.permission === 'denied') { sw.checked = false; sw.disabled = false; st.textContent = 'Mitteilungen sind für diese Seite blockiert. Bitte in den Browser- bzw. Handy-Einstellungen wieder erlauben.'; }
     else { const sub = await currentSub(); sw.disabled = false; sw.checked = !!sub; st.textContent = sub ? 'Eingeschaltet ✓ – du bekommst Meldungen auch, wenn das Portal geschlossen ist.' : 'Meldungen auch bekommen, wenn das Portal geschlossen ist – gilt nur für dieses Gerät.'; }
     if (isStandalone()) { ib.classList.add('hidden'); is.textContent = 'Läuft bereits als App ✓'; }
     else if (installEvt) { ib.classList.remove('hidden'); is.textContent = 'Das Portal wie eine App auf den Startbildschirm bzw. Desktop legen.'; }
@@ -2196,7 +2196,16 @@
     if (on) {
       if (preview) { toast('In der Vorschau nicht verfügbar.'); return renderAppSettings(); }
       const key = window.APP_CONFIG?.vapidPublicKey; if (!key) { toast('Push ist noch nicht eingerichtet.'); return renderAppSettings(); }
-      const perm = await Notification.requestPermission(); if (perm !== 'granted') { toast('Mitteilungen wurden nicht erlaubt.'); return renderAppSettings(); }
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') {
+        const brave = !!navigator.brave;
+        modal({ eyebrow: 'PUSH-MITTEILUNGEN', title: 'Mitteilungen sind nicht erlaubt', submit: null,
+          body: `<p class="help-text">Der Browser hat die Erlaubnis ${perm === 'denied' ? 'blockiert' : 'nicht erteilt – die Abfrage wurde geschlossen oder automatisch unterdrückt'}. So schaltest du sie frei:</p>
+            <ol class="help-steps"><li>Links neben der Adresse auf das <b>Schloss- bzw. Einstellungs-Symbol</b> klicken (am Handy: ⋮ → ⓘ / „Website-Einstellungen“).</li><li>Bei <b>Benachrichtigungen</b> „Zulassen“ wählen.</li><li>Seite neu laden und den Schalter erneut einschalten.</li></ol>
+            ${brave ? '<p class="help-text">Du nutzt <b>Brave</b>: Dort zusätzlich unter <i>brave://settings/privacy</i> „Google-Dienste für Push-Nachrichten verwenden“ einschalten und Brave neu starten.</p>' : ''}
+            <p class="muted admin-hint">Prüfe außerdem, ob Mitteilungen für den Browser im Betriebssystem erlaubt sind (Windows: Einstellungen → System → Benachrichtigungen; Handy: Einstellungen → Apps → Browser → Benachrichtigungen).</p>` });
+        return renderAppSettings();
+      }
       try {
         const reg = swReg || await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
         let sub = await reg.pushManager.getSubscription(); if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
