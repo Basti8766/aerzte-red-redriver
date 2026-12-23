@@ -731,3 +731,23 @@ body.light .file-note{background:#fff}body.light .seg input:checked+span{backgro
 .file-note-form textarea:focus{outline:none;border-color:#3f7d63;box-shadow:0 0 0 3px #3f7d6333}
 body.light .file-note-form textarea{background:#fff}
 @media (max-width:620px){.file-head{padding:16px}.file-who{flex:1 1 calc(100% - 90px)}.file-actions{width:100%;order:3}.file-head .profile-avatar{width:52px;height:52px}}
+.filter-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 18px 12px;padding:10px 14px;border-radius:10px;background:#2b2414;border:1px solid #6d5528;color:#ecd9b0;font-size:12.5px}
+body.light .filter-banner{background:#fff6e2;border-color:#e3c88a;color:#5c4513}
+/* ── Blacklist ── */
+.bl-section{display:grid;gap:10px;margin-bottom:22px}
+.bl-section>.eyebrow{margin:0 2px}
+.bl-card{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-left:4px solid #8f3b3b}
+.bl-card.bl-gold{border-left-color:#c9a75c}.bl-card.bl-blue{border-left-color:#6a86c9}
+.bl-card.bl-expired{opacity:.55;border-left-color:#4a5a5f}
+.bl-level span{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:17px;background:#3a1c22}
+.bl-gold .bl-level span{background:#3a3020}.bl-blue .bl-level span{background:#1f2a3d}
+.bl-main{flex:1;min-width:0;display:grid;gap:5px}
+.bl-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bl-top h3{margin:0;font-size:15px}
+.bl-main p{margin:0;font-size:13px;white-space:pre-wrap}
+.bl-main .bl-feat{font-size:12px}
+.bl-main small{font-size:11px}
+.tag.bl-red{color:#f3a0a0;border-color:#8f3b3b}.tag.bl-gold{color:#ecc77d;border-color:#8a6d34}.tag.bl-blue{color:#a9bdf0;border-color:#4b5f93}
+.tag.bl-st-pending{color:#ecc77d;border-color:#8a6d34}.tag.bl-st-active{color:#9fe0bf;border-color:#3f7d63}.tag.bl-st-rejected{color:#f3a0a0;border-color:#8f3b3b}
+.bl-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0}
+@media (max-width:620px){.bl-card{flex-wrap:wrap}.bl-main{flex-basis:calc(100% - 56px)}.bl-actions{width:100%}}

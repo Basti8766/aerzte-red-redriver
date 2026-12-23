@@ -112,3 +112,9 @@ Nach Änderungen an `app.js`, `styles.css` oder `config.js` die Versionsnummer `
 - Personalakte (`#file/<id>`, Rechte `file_view`/`file_edit`): Dienstzeiten, Verlauf aus dem Protokoll, Verwarnungen, Abmeldungen, Notizen (`arr_staff_notes`).
 - Termin-Erinnerungen: Cron `arr-event-remind` (jede Minute), Vorlauf in `arr_settings.event_remind_min` (Verwaltung → Einstellungen → Hinweise).
 - App: `manifest.webmanifest`, `sw.js`, `icons/`. Push: Abos in `arr_push_subs`; Trigger `arr_push_on_notify` ruft per pg_net die Edge Function `arr-push` (Quelltext in `supabase/functions/arr-push`) auf. VAPID-Schlüssel und das gemeinsame Geheimnis liegen im Supabase Vault, der öffentliche VAPID-Schlüssel steht in `config.js`.
+
+### Blacklist (v28)
+- Tabelle `arr_blacklist` (Name, Grund, Stufe `no_treat`/`prepay`/`caution`, Merkmale, gültig bis, Status `active`/`pending`/`rejected`).
+- Rechte: `blacklist_view` (ansehen), `blacklist_suggest` (vorschlagen), `blacklist_edit` (direkt eintragen, ändern, löschen, Vorschläge freigeben/ablehnen).
+- Vorschläge benachrichtigen alle mit `blacklist_edit`; die Entscheidung benachrichtigt den Vorschlagenden.
+- Mitgliederliste: Hinweis „Filter aktiv – zurücksetzen“; Filter werden beim Verlassen der Seite zurückgesetzt.

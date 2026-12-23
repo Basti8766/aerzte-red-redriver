@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=202612231859">
+  <link rel="stylesheet" href="styles.css?v=202612231917">
 </head>
 <body>
   <div id="boot" class="boot"><div class="brand-mark large-mark"><span class="brand-star">✦</span><span>ÄRR</span></div></div>
@@ -88,6 +88,7 @@
         <button class="nav-link" data-page="quals" data-need="quals_view"><span class="nav-icon">✓</span>Fachbereiche</button>
         <button class="nav-link" data-page="dstats" data-need="duty_stats"><span class="nav-icon">◷</span>Dienststatistik</button>
         <button class="nav-link" data-page="contacts" data-need="contacts_view|partners_view"><span class="nav-icon">✉</span>Adressbuch</button>
+        <button class="nav-link" data-page="blacklist" data-need="blacklist_view|blacklist_suggest|blacklist_edit"><span class="nav-icon">⛔</span>Blacklist<span class="nav-count hidden" id="nav-bl-pending"></span></button>
         </div></div>
         <div class="nav-group" data-group="wissen"><button type="button" class="nav-caption nav-gh" data-nav-group="wissen"><span>WISSEN</span><i aria-hidden="true">⌄</i></button><div class="nav-gb">
         <button class="nav-link" data-page="meds" data-need="meds_view"><span class="nav-icon">✚</span>Medikamente</button>
@@ -149,10 +150,12 @@
 
         <section class="page-view" id="page-members"><div class="page-heading"><div><p class="eyebrow">DIE ÄRR GEMEINSCHAFT</p><h1>Mitglieder</h1><p class="muted">Übersicht aller Mitglieder der Ärzte Red River.</p></div><span class="pill muted-pill" id="members-pill">0 MITGLIEDER</span></div>
           <div class="panel members-panel"><div class="members-head"><b>Übersicht</b><div class="members-filters"><label class="search-box">⌕<input id="member-search" placeholder="Name oder DN suchen …"></label><span class="filter-label">Filter</span><select class="select-box" id="member-role-filter" aria-label="Nach Rolle filtern"><option value="">Rolle: Alle</option></select><select class="select-box" id="member-rank-filter" aria-label="Nach Rang filtern"><option value="">Rang: Alle</option></select><select class="select-box" id="member-qual-filter" aria-label="Fachbereich"><option value="">Fachbereich: Alle</option><option value="qual_vet">Vet.</option><option value="qual_aus">Aus.</option><option value="qual_pha">Pha.</option><option value="oath">Eid abgelegt</option><option value="absent">Abgemeldet</option><option value="present">Nicht abgemeldet</option></select><select class="select-box" id="member-filter" aria-label="Status"><option value="all">Alle</option><option value="online">Gerade online</option></select><span class="filter-label">Sortieren</span><select class="select-box" id="member-sort" aria-label="Sortieren"><option value="rank">Rang</option><option value="name">Name</option><option value="date">Einstellungsdatum</option><option value="dn">Dienstnummer</option></select></div></div>
+          <div class="filter-banner hidden" id="member-filter-banner"></div>
           <div class="table-wrap"><table class="data-table members-table"><thead><tr><th>Name</th><th>Rang</th><th>TG</th><th>Einstellungsdatum</th><th>Rollen</th><th class="right"></th></tr></thead><tbody id="members-grid"></tbody></table></div></div></section>
 
         <section class="page-view" id="page-forum"><div class="page-heading"><div><p class="eyebrow">AUSTAUSCH &amp; ABSPRACHEN</p><h1>Schwarzes Brett</h1><p class="muted">Neuigkeiten und Gespräche aus dem Team.</p></div><button class="button primary needs-post" data-action="new-post">＋ Neuer Beitrag</button></div><div class="forum-layout"><div class="forum-categories"><p class="eyebrow">BEREICHE</p><button class="category-button active" data-category="all">Alle Beiträge <span id="count-all">0</span></button><button class="category-button" data-category="announcements">Bekanntmachungen <span id="count-announcements">0</span></button><button class="category-button" data-category="general">Allgemeines <span id="count-general">0</span></button><button class="category-button" data-category="questions">Fragen &amp; Hilfe <span id="count-questions">0</span></button></div><div class="forum-list" id="forum-list"></div></div></section>
 
+        <section class="page-view" id="page-blacklist"><div class="page-heading"><div><p class="eyebrow">NUR FÜR DAS PERSONAL</p><h1>Blacklist</h1><p class="muted">Wer nicht oder nur gegen Vorkasse behandelt wird – mit Grund und Merkmalen.</p></div><button type="button" class="button primary hidden" id="bl-add" data-bl-add>＋ Eintragen</button></div><div id="bl-body"></div></section>
         <section class="page-view" id="page-file"><button class="text-action back-action" data-page="members">← Zurück zu den Mitgliedern</button><div class="page-heading"><div><p class="eyebrow">VERTRAULICH · NUR FÜR DIE LEITUNG</p><h1><span id="file-title">Personalakte</span></h1><p class="muted">Dienstzeiten, Verlauf, Verwarnungen, Abmeldungen und Notizen auf einen Blick.</p></div></div><div id="file-body"></div></section>
         <section class="page-view" id="page-post"><button class="text-action back-action" data-page="forum">← Zurück zum Schwarzen Brett</button><article class="panel post-detail" id="post-detail"></article><div class="reply-list" id="reply-list"></div><form class="panel reply-form needs-reply" id="reply-form"><label class="field">Antworten<textarea id="reply-body" rows="3" maxlength="3000" placeholder="Schreibe eine Antwort …" required></textarea></label><button class="button primary" type="submit">Antwort senden</button></form></section>
 
@@ -182,7 +185,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="modal" class="modal"><form method="dialog" id="modal-form"><div class="modal-head"><div><p class="eyebrow" id="modal-eyebrow">ÄRR PORTAL</p><h2 id="modal-title">Neuer Eintrag</h2></div><button class="icon-button" value="cancel" formnovalidate aria-label="Schließen">×</button></div><div id="modal-fields"></div><div class="modal-actions" id="modal-actions"><button class="button ghost" value="cancel" formnovalidate id="modal-cancel">Abbrechen</button><button class="button primary" id="modal-submit" value="default">Speichern</button></div></form></dialog>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
-  <script src="config.js?v=202612231859"></script>
-  <script src="app.js?v=202612231859"></script>
+  <script src="config.js?v=202612231917"></script>
+  <script src="app.js?v=202612231917"></script>
 </body>
 </html>
