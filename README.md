@@ -107,3 +107,8 @@ Nach Änderungen an `app.js`, `styles.css` oder `config.js` die Versionsnummer `
 - Verwaltung in Bereiche gruppiert; Rechte-Editor mit Suche und „Gruppe an/aus“.
 - Tabellen: „☷ Spalten“ (pro Gerät), auf dem Handy als Karten. ⓘ-Hilfe auf jeder Seite, Einführung beim ersten Login.
 - Benachrichtigungen mit Filtern und nach Tagen gruppiert; Kalender merkt sich Monat/Liste, feste Besprechungen ausblendbar.
+
+### Personalakte, Push & Termin-Erinnerungen (v27)
+- Personalakte (`#file/<id>`, Rechte `file_view`/`file_edit`): Dienstzeiten, Verlauf aus dem Protokoll, Verwarnungen, Abmeldungen, Notizen (`arr_staff_notes`).
+- Termin-Erinnerungen: Cron `arr-event-remind` (jede Minute), Vorlauf in `arr_settings.event_remind_min` (Verwaltung → Einstellungen → Hinweise).
+- App: `manifest.webmanifest`, `sw.js`, `icons/`. Push: Abos in `arr_push_subs`; Trigger `arr_push_on_notify` ruft per pg_net die Edge Function `arr-push` (Quelltext in `supabase/functions/arr-push`) auf. VAPID-Schlüssel und das gemeinsame Geheimnis liegen im Supabase Vault, der öffentliche VAPID-Schlüssel steht in `config.js`.

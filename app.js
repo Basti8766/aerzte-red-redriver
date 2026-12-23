@@ -28,7 +28,7 @@
     duty_clock: 'Ein- und ausstempeln', duty_board: 'Sehen, wer im Dienst ist', duty_settings: 'Automatische Abmeldung einstellen', manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
     meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
     book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
-    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', alerts_receive: 'Automatische Hinweise erhalten', alerts_settings: 'Hinweise einstellen', report_pdf: 'Monatsbericht erstellen', notice_view: 'Wichtige Hinweise ansehen', notice_edit: 'Wichtige Hinweise bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
+    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', alerts_receive: 'Automatische Hinweise erhalten', alerts_settings: 'Hinweise einstellen', report_pdf: 'Monatsbericht erstellen', file_view: 'Personalakte ansehen', file_edit: 'Personalakte bearbeiten (Notizen)', notice_view: 'Wichtige Hinweise ansehen', notice_edit: 'Wichtige Hinweise bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
     contacts_view: 'Kontakte ansehen', contacts_edit: 'Kontakte bearbeiten', partners_view: 'Kooperationen ansehen', partners_edit: 'Kooperationen bearbeiten',
     applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_view: 'Kündigungen ansehen', resign_edit: 'Kündigungen bearbeiten',
     pstock_view: 'Bestand ansehen', pstock_edit: 'Bestand bearbeiten', psale_view: 'Verkäufe ansehen', psale_edit: 'Verkäufe eintragen & bearbeiten',
@@ -42,6 +42,7 @@
     ['Abmeldungen', ['absence_view', 'absence_self', 'absence_others']],
     ['Dienst', ['duty_clock', 'duty_board', 'duty_stats', 'duty_settings', 'manage_cities', 'duty_log', 'duty_edit', 'duty_delete_log']],
     ['Wichtige Hinweise', ['notice_view', 'notice_edit']],
+    ['Personalakte', ['file_view', 'file_edit']],
     ['Fachbereiche', ['quals_view', 'quals_edit']],
     ['Preisliste', ['prices_view', 'prices_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
@@ -61,7 +62,7 @@
     general: { tag: 'ALLGEMEINES', cls: 'tag-green', label: 'Allgemeines' },
     questions: { tag: 'FRAGE', cls: 'tag-blue', label: 'Fragen & Hilfe' }
   };
-  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', contacts: 'Adressbuch', quals: 'Fachbereiche', absences: 'Abmeldungen', dstats: 'Dienststatistik', prices: 'Preisliste', pharma: 'Pharmazie', equip: 'Ausrüstung', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung' };
+  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', contacts: 'Adressbuch', quals: 'Fachbereiche', absences: 'Abmeldungen', dstats: 'Dienststatistik', prices: 'Preisliste', pharma: 'Pharmazie', equip: 'Ausrüstung', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung', file: 'Personalakte' };
   const RSVP = { yes: 'Zusage', maybe: 'Vielleicht', no: 'Absage' };
 
   // ───────────── Zustand ─────────────
@@ -228,6 +229,12 @@
     async sell(o) { return run(db.rpc('arr_sell', { p_price: o.price, p_qty: o.qty, p_buyer: o.buyer || null, p_stock: o.stock || null, p_cash: !!o.cash })); },
     async dutyStats(from, to) { return run(db.rpc('arr_duty_stats', { p_from: from, p_to: to })); },
     async saveNote(b) { return run(db.rpc('arr_save_note', { p_body: b })); },
+    async staffFile(u) { return run(db.rpc('arr_staff_file', { p_user: u })); },
+    async staffNoteAdd(u, k, b) { return run(db.rpc('arr_staff_note_add', { p_user: u, p_kind: k, p_body: b })); },
+    async staffNoteDelete(id) { return run(db.rpc('arr_staff_note_delete', { p_id: id })); },
+    async saveRemind(m) { return run(db.rpc('arr_save_remind', { p_min: m })); },
+    async pushSubscribe(sub, label) { const j = sub.toJSON(); return run(db.rpc('arr_push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_label: label })); },
+    async pushUnsubscribe(endpoint) { return run(db.rpc('arr_push_unsubscribe', { p_endpoint: endpoint })); },
     async loadNote() { const r = await run(db.from('arr_notes').select('body').eq('user_id', S.user.id).maybeSingle()); return r?.body || ''; },
     async birthdays() { return run(db.rpc('arr_birthdays')); },
     async recentProduction(n) { return run(db.rpc('arr_recent_production', { p_limit: n })); },
@@ -308,7 +315,7 @@
       { id: 'p4', title: 'Wer kann am Sonntag die Schicht übernehmen?', body: 'Ich suche noch Unterstützung für den Bereitschaftsdienst ab 14 Uhr in Saint Denis.', category: 'questions', author_id: 'u3', pinned: false, created_at: iso(now - 2 * H), updated_at: iso(now - 2 * H) }
     ];
     const warnings = [{ id: 'w1', target: 'u5', by_id: 'u1', reason: 'Dienst ohne Abmeldung verlassen', created_at: iso(now - 3 * D) }];
-    const settings = { id: 1, warn_limit: 3, warn_timeout_hours: 24, warn_days: 90, duty_auto_off: true, duty_timeout_min: 10, alert_stock: true, alert_absence: true, alert_staff_min: 30 };
+    const settings = { id: 1, warn_limit: 3, warn_timeout_hours: 24, warn_days: 90, duty_auto_off: true, duty_timeout_min: 10, alert_stock: true, alert_absence: true, alert_staff_min: 30, event_remind_min: 60 };
     const log = [
       { id: 'l1', actor: 'u1', action: 'hat freigeschaltet:', target: 'u6', detail: '→ Sanitäter', created_at: iso(now - 2 * D) },
       { id: 'l2', actor: ME, action: 'hat verwarnt:', target: 'u5', detail: 'Dienst ohne Abmeldung verlassen', created_at: iso(now - 3 * D) }
@@ -354,6 +361,7 @@
       { id: 'r3', grp: 'Praxisleitung', title: 'Saint Denis', people: 'Percival Harrington – Oberarzt', sort: 3 }
     ];
     let mockDash = null, mockNote = '';
+    const mockFile = {};
     const absences = [{ id: 'ab1', user_id: 'u2', date_from: iso(now - D).slice(0, 10), date_until: iso(now + 5 * D).slice(0, 10), reason: 'Urlaub', created_at: iso(now) }, { id: 'ab2', user_id: 'u4', date_from: iso(now + 10 * D).slice(0, 10), date_until: iso(now + 14 * D).slice(0, 10), reason: 'Familie', created_at: iso(now) }];
     const records = [
       ['contact', { group: 'Army of the United States', sub: 'Fort Wallace', rank: 'Colonel', name: 'Josie Roberts', tg: '13038', prio: true }],
@@ -414,6 +422,11 @@
       async saveNavOrder(order) { settings.nav_order = order; },
       async saveDashboard(l) { mockDash = l; },
       async saveNote(b) { mockNote = b; }, async loadNote() { return mockNote; },
+      async staffFile(u) { const p = profiles.find(x => x.id === u); return clone({ joined: p?.created_at || iso(now - 120 * D), last_seen: iso(now - H), duty: { d7: 41400, d30: 152000, total: 402000, count: 37, last: iso(now - 20 * H) }, cities: [{ name: 'Valentine', secs: 250000 }, { name: 'Saint Denis', secs: 152000 }], warnings: [], absences: [{ from: '2026-12-10', until: '2026-12-14', reason: 'Urlaub' }], history: [{ at: iso(now - 30 * D), by: 'Mary-Beth', action: 'hat einen Rang zugewiesen:', detail: 'Oberarzt' }, { at: iso(now - 90 * D), by: 'Mary-Beth', action: 'hat freigeschaltet:', detail: p?.display_name }], notes: mockFile[u] || [] }); },
+      async staffNoteAdd(u, k, b) { (mockFile[u] = mockFile[u] || []).unshift({ id: id(), kind: k, body: b, by: 'Mary-Beth', by_id: ME, at: iso(Date.now()) }); },
+      async staffNoteDelete(nid) { Object.values(mockFile).forEach(l => { const i = l.findIndex(x => x.id === nid); if (i >= 0) l.splice(i, 1); }); },
+      async saveRemind(m) { settings.event_remind_min = m; },
+      async pushSubscribe() {}, async pushUnsubscribe() {},
       async birthdays() { const d = new Date(Date.now() + 3 * D); return [{ user_id: 'u2', day: d.getDate(), month: d.getMonth() + 1 }]; },
       async recentProduction() { return [{ created_at: iso(Date.now() - 2 * H), actor: 'Rosie Bolt', detail: '10× Hustensaft' }]; },
       async produce(rid, n, force) { const r = records.find(x => x.id === rid), norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, ''), st = x => records.find(y => y.kind === 'pharma_stock' && norm(y.data.name) === norm(x)); const short = [], used = [];
@@ -547,14 +560,15 @@
   async function show(page, arg) {
     if (!S.entered) return;
     if (page === 'admin' && !adminTabs().length) page = 'overview';
-    const NEED = { forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view|partners_view', quals: 'quals_view', dstats: 'duty_stats', absences: 'absence_view|absence_self|absence_others', prices: 'prices_view', pharma: 'pstock_view|precipe_view|psale_view|pcash_view|pcollect_view', equip: 'horses_view|carriages_view|weapons_view' };
+    const NEED = { file: 'file_view', forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view|partners_view', quals: 'quals_view', dstats: 'duty_stats', absences: 'absence_view|absence_self|absence_others', prices: 'prices_view', pharma: 'pstock_view|precipe_view|psale_view|pcash_view|pcollect_view', equip: 'horses_view|carriages_view|weapons_view' };
     if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
+    if (page === 'file' && !arg) page = 'members';
     if (S.page !== page) { clearSearches(S.page); if (S.ovEdit) { S.ovEdit = false; S.ovDraft = null; } }
     document.querySelector('.page-wrap')?.classList.toggle('wide', page === 'overview');
     S.page = page; S.arg = arg;
     $$('.page-view').forEach(p => p.classList.toggle('active', p.id === `page-${page}`));
-    const navPage = page === 'post' ? 'forum' : page;
+    const navPage = page === 'post' ? 'forum' : page === 'file' ? 'members' : page;
     $$('.nav-link[data-page]').forEach(n => n.classList.toggle('active', n.dataset.page === navPage));
     $('#crumb-current').textContent = PAGE_NAMES[page] || page;
     closeSidebar();
@@ -581,7 +595,7 @@
   // ───────────── Rendering ─────────────
   function renderAll() { renderIdentity(); renderBadges(); renderPresence(); renderPage(S.page); }
   function renderPage(page) {
-    ({ overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, contacts: renderContacts, quals: renderQuals, dstats: renderDutyStats, absences: renderAbsences, prices: renderPrices, pharma: renderPharma, equip: renderEquip, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
+    ({ file: renderFile, overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, contacts: renderContacts, quals: renderQuals, dstats: renderDutyStats, absences: renderAbsences, prices: renderPrices, pharma: renderPharma, equip: renderEquip, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
     $$('.needs-post').forEach(el => el.classList.toggle('hidden', !can('forum_new')));
     $$('.needs-reply').forEach(el => el.classList.toggle('hidden', !can('forum_reply')));
     $$('.needs-calendar').forEach(el => el.classList.toggle('hidden', !can('events_create')));
@@ -658,7 +672,7 @@
     $('#news-list').innerHTML = news.map((p, i) => `<button class="news-item" data-post="${p.id}"><div class="news-date ${i ? 'muted-date' : ''}"><b>${fmt(p.created_at, { day: '2-digit' })}</b><span>${fmt(p.created_at, { month: 'short' }).replace('.', '').toUpperCase()}</span></div><div><span class="tag ${CATS[p.category].cls}">${p.pinned ? '⚑ ' : ''}${CATS[p.category].tag}</span><h4>${esc(p.title)}</h4><p>${esc(p.body.length > 160 ? p.body.slice(0, 160) + ' …' : p.body)}</p><small>Von ${esc(nameOf(p.author_id))} · ${rel(p.created_at)} · ${S.replyCounts[p.id] || 0} Antworten</small></div></button>`).join('')
       || `<p class="muted empty-line">Noch keine Beiträge. ${can('forum_new') ? 'Schreib den ersten!' : ''}</p>`;
     const up = upcoming().slice(0, 3);
-    $('#upcoming-list').innerHTML = up.map((e, i) => `<button class="event-row" data-event="${e.id}"><div class="event-day"><b>${fmt(e.starts_at, { day: '2-digit' })}</b><span>${fmt(e.starts_at, { month: 'short' }).replace('.', '').toUpperCase()}</span></div><div class="event-info"><b>${esc(e.title)}${e.series_id ? ' <small class="muted" title="Fester Termin, wiederholt sich monatlich">🔁</small>' : ''}</b><span>${dayLabel(e.starts_at)} · ${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} Uhr</span><small>${esc(e.location || (e.series_id ? 'Fester Termin' : 'Ort folgt'))}</small></div><span class="event-dot ${i ? 'gold-dot' : ''}"></span></button>`).join('')
+    $('#upcoming-list').innerHTML = up.map((e, i) => `<button class="event-row" data-event="${e.id}"><div class="event-day"><b>${fmt(e.starts_at, { day: '2-digit' })}</b><span>${fmt(e.starts_at, { month: 'short' }).replace('.', '').toUpperCase()}</span></div><div class="event-info"><b>${esc(e.title)}${e.series_id ? ' <small class="muted" title="Fester Termin, wiederholt sich monatlich">🔁</small>' : ''}</b><span>${dayLabel(e.starts_at)} · ${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} Uhr</span><small>${esc(e.location || (e.series_id ? 'Fester Termin' : 'Ort folgt'))}${can('events_rsvp_view') ? ' · ' + rsvpSum(e.id) : ''}</small></div>${(() => { const m = S.rsvps.find(r => r.event_id === e.id && r.user_id === S.me.id); return m ? `<span class="tag rsvp-me ${m.status}">${RSVP[m.status]}</span>` : `<span class="event-dot ${i ? 'gold-dot' : ''}"></span>`; })()}</button>`).join('')
       || '<p class="muted empty-line">Keine anstehenden Termine.</p>';
   }
 
@@ -686,7 +700,7 @@
         <td data-label="TG">${p.tg ? `<span class="tg-tag">${esc(p.tg)}</span>` : '<span class="muted">–</span>'}</td>
         <td data-label="Einstellung">${fmt(p.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
         <td data-label="Rollen">${roles.length ? `<span class="chips">${roles.map(roleChip).join('')}</span>` : '<span class="muted">–</span>'}</td>
-        <td class="right"><button type="button" class="button ghost sm-btn" data-member="${p.id}">Akte</button></td></tr>`;
+        <td class="right"><button type="button" class="button ghost sm-btn" ${can('file_view') ? `data-file="${p.id}" title="Personalakte öffnen"` : `data-member="${p.id}"`}>Akte</button></td></tr>`;
     }).join('') || '<tr><td colspan="6" class="empty-cell">Keine Mitglieder gefunden.</td></tr>';
   }
 
@@ -701,7 +715,7 @@
         <dl class="detail-list"><dt>Fachbereiche</dt><dd class="q-line">${qualBadges(p) ? QUALS.filter(([k]) => p[k]).map(([k, s, l]) => `<span class="q-badge q-${k}">${s}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine</span>'}</dd><dt>Abmeldung</dt><dd>${(() => { const a = curAbs(p.id), n = nextAbs(p.id); return a ? `<span class="absent-tag">Abgemeldet bis ${fmtDay(a.date_until)}</span>${a.reason ? `<br><small class="muted">Grund: ${esc(a.reason)}</small>` : ''}` : n ? `<span class="muted">Geplant: ${fmtDay(n.date_from)} – ${fmtDay(n.date_until)}${n.reason ? ' · ' + esc(n.reason) : ''}</span>` : '<span class="muted">Nicht abgemeldet</span>'; })()}</dd>${p.tg ? `<dt>TG-Nummer</dt><dd><b>${esc(p.tg)}</b></dd>` : ''}${p.discord_name ? `<dt>Discord</dt><dd>${esc(p.discord_name)}</dd>` : ''}<dt>Dabei seit</dt><dd>${fmt(p.created_at, { day: '2-digit', month: 'long', year: 'numeric' })}</dd></dl>
         ${p.bio ? `<p class="sheet-bio">${esc(p.bio)}</p>` : ''}${toInfo(p)}
         ${can('warns_view') && activeWarns(p.id).length ? `<div class="wlist"><small class="muted">Verwarnungen (${activeWarns(p.id).length}${warnLimit() ? ' von ' + warnLimit() + ' bis Timeout' : ''})</small>${activeWarns(p.id).map(w => `<div class="wrow"><span>⚠️ ${esc(w.reason)}<small>${fmt(w.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })} · von ${esc(nameOf(w.by_id))}</small></span></div>`).join('')}</div>` : ''}
-        ${modButtons(p) ? `<div class="item-actions modal-extra">${modButtons(p)}</div>` : ''}`,
+        ${modButtons(p) || can('file_view') ? `<div class="item-actions modal-extra">${can('file_view') ? `<button type="button" class="button ghost sm-btn" data-file="${p.id}">🗂 Personalakte</button>` : ''}${modButtons(p)}</div>` : ''}`,
       onSubmit: () => { S.adminTab = 'members'; S.memQ = p.display_name; setTimeout(() => go('admin'), 0); return true; }
     });
   }
@@ -764,10 +778,12 @@
       const head = m !== lastMonth ? `<p class="eyebrow list-month">${m.toUpperCase()}</p>` : ''; lastMonth = m;
       const yes = S.rsvps.filter(r => r.event_id === e.id && r.status === 'yes').length;
       const mineR = S.rsvps.find(r => r.event_id === e.id && r.user_id === S.me.id);
-      return `${head}<button class="event-row list-event" data-event="${e.id}"><div class="event-day"><b>${fmt(e.starts_at, { day: '2-digit' })}</b><span>${fmt(e.starts_at, { weekday: 'short' }).replace('.', '').toUpperCase()}</span></div><div class="event-info"><b>${esc(e.title)}${e.series_id ? ' <small class="muted" title="Fester Termin">🔁</small>' : ''}</b><span>${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} Uhr${e.ends_at ? ' – ' + fmt(e.ends_at, { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : ''} · ${esc(e.location || 'Ort folgt')}</span><small>${yes} Zusagen${mineR ? ' · Du: ' + RSVP[mineR.status] : ''}</small></div><span class="event-dot"></span></button>`;
+      return `${head}<div class="list-event-wrap"><button class="event-row list-event" data-event="${e.id}"><div class="event-day"><b>${fmt(e.starts_at, { day: '2-digit' })}</b><span>${fmt(e.starts_at, { weekday: 'short' }).replace('.', '').toUpperCase()}</span></div><div class="event-info"><b>${esc(e.title)}${e.series_id ? ' <small class="muted" title="Fester Termin">🔁</small>' : ''}</b><span>${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} Uhr${e.ends_at ? ' – ' + fmt(e.ends_at, { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : ''} · ${esc(e.location || (e.series_id ? 'Fester Termin' : 'Ort folgt'))}</span><small>${rsvpSum(e.id)}${mineR ? ' · Du: ' + RSVP[mineR.status] : (can('events_rsvp') ? ' · <span class="m">noch keine Antwort von dir</span>' : '')}</small></div></button>${rsvpQuick(e)}</div>`;
     }).join('') || '<p class="muted empty-line">Keine anstehenden Termine.</p>';
   }
 
+  function rsvpSum(eid) { const rs = S.rsvps.filter(r => r.event_id === eid), c = k => rs.filter(r => r.status === k).length; return `<span class="rsvp-sum"><span class="y" title="Zusagen">✓ ${c('yes')}</span><span class="m" title="Vielleicht">? ${c('maybe')}</span><span class="n" title="Absagen">✗ ${c('no')}</span></span>`; }
+  function rsvpQuick(e) { if (!can('events_rsvp')) return ''; const m = S.rsvps.find(r => r.event_id === e.id && r.user_id === S.me.id)?.status; return `<div class="rsvp-quick">${[['yes', '✓', 'Zusagen'], ['maybe', '?', 'Vielleicht'], ['no', '✗', 'Absagen']].map(([k, ic, l]) => `<button type="button" class="${k} ${m === k ? 'on' : ''}" data-rsvp="${k}" data-rsvp-event="${e.id}" title="${l}" aria-label="${l}">${ic}</button>`).join('')}</div>`; }
   function canEditEvent(e) { return (e.created_by === S.me.id && can('events_edit_own')) || (can('events_edit') && outranks(profileById(e.created_by))); }
   function canDeleteEvent(e) { return (e.created_by === S.me.id && can('events_edit_own')) || (can('events_delete') && outranks(profileById(e.created_by))); }
   function openEvent(eid) {
@@ -781,7 +797,7 @@
       body: `<dl class="detail-list"><dt>Wann</dt><dd>${fmt(e.starts_at, { weekday: 'long', day: '2-digit', month: 'long' })}, ${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} Uhr${e.ends_at ? ' – ' + (sameDay(e.starts_at, e.ends_at) ? '' : fmt(e.ends_at, { day: '2-digit', month: 'short' }) + ', ') + fmt(e.ends_at, { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : ''}</dd>${e.location ? `<dt>Ort</dt><dd>${esc(e.location)}</dd>` : ''}<dt>Eingetragen von</dt><dd>${esc(nameOf(e.created_by))}</dd></dl>
         ${e.description ? `<p class="sheet-bio">${esc(e.description)}</p>` : ''}
         ${can('events_rsvp') ? `<p class="eyebrow">DEINE ANTWORT</p><div class="rsvp-row">${Object.entries(RSVP).map(([k, v]) => `<button type="button" class="button ${mine === k ? 'primary' : 'ghost'}" data-rsvp="${k}" data-rsvp-event="${e.id}">${v}</button>`).join('')}</div>` : ''}
-        ${can('events_rsvp_view') ? `<div class="rsvp-lists">${Object.keys(RSVP).map(k => { const g = group(k); return `<p><b>${RSVP[k]} (${g.length})</b><span>${g.join(', ') || '–'}</span></p>`; }).join('')}</div>` : ''}
+        ${can('events_rsvp_view') ? `<div class="rsvp-lists">${Object.keys(RSVP).map(k => { const g = group(k); return `<p><b>${RSVP[k]} (${g.length})</b><span>${g.join(', ') || '–'}</span></p>`; }).join('')}${(() => { const open = S.profiles.filter(p => p.status === 'active' && !rs.some(r => r.user_id === p.id)).map(p => esc(p.display_name)); return `<p><b>Noch keine Antwort (${open.length})</b><span>${open.join(', ') || '–'}</span></p>`; })()}</div>` : ''}
         ${editable || canDeleteEvent(e) ? `<div class="item-actions modal-extra">${editable ? `<button type="button" class="text-action" data-event-edit="${e.id}">Bearbeiten</button>` : ''}${canDeleteEvent(e) ? `<button type="button" class="text-action danger-text" data-event-delete="${e.id}">Löschen</button>` : ''}</div>` : ''}`
     });
   }
@@ -821,6 +837,7 @@
     $('#presence-setting').checked = !!S.me.show_online;
     $('#notify-setting').checked = !!S.me.notify_enabled;
     setModeLabel();
+    renderAppSettings();
   }
 
   // ───────────── Verwaltung (aufgebaut wie Squad Hub) ─────────────
@@ -1802,7 +1819,15 @@
         <label class="check-row"><input type="checkbox" name="absence" ${st.alert_absence !== false ? 'checked' : ''}>Jemand trägt eine Abmeldung ein</label>
         <label class="field">Praxis unterbesetzt – Hinweis nach<select class="select-box" name="staff">${[[0, 'aus'], [15, '15 Minuten'], [30, '30 Minuten'], [60, '1 Stunde'], [120, '2 Stunden']].map(([v, l]) => `<option value="${v}" ${Number(st.alert_staff_min ?? 30) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <p class="muted admin-hint">Gilt nur für Städte mit Mindestbesetzung (Verwaltung → Dienst). Pro Unterbesetzung gibt es nur einen Hinweis, bis die Praxis wieder ausreichend besetzt ist.</p>
-        <button type="submit" class="button primary">Speichern</button></form></div>`;
+        <button type="submit" class="button primary">Speichern</button></form></div>
+      <div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">KALENDER</p><h3>Erinnerung an Termine</h3></div></div>
+      <p class="muted admin-hint">Alle, die Termine sehen dürfen und nicht abgesagt haben, bekommen vorher eine Meldung – auch als Push-Mitteilung aufs Handy, wenn sie das eingeschaltet haben. Wer noch nicht geantwortet hat, wird zusätzlich ans Zu- oder Absagen erinnert.</p>
+      <form id="remind-form" class="alert-form"><label class="field">Erinnern<select class="select-box" name="min">${[[0, 'aus'], [15, '15 Minuten vorher'], [30, '30 Minuten vorher'], [60, '1 Stunde vorher'], [120, '2 Stunden vorher'], [180, '3 Stunden vorher'], [1440, '1 Tag vorher']].map(([v, l]) => `<option value="${v}" ${Number(st.event_remind_min ?? 60) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <button type="submit" class="button primary">Speichern</button></form></div>`;
+    $('#remind-form').addEventListener('submit', async e => {
+      e.preventDefault(); const m = Number(new FormData(e.target).get('min')) || 0;
+      if (await guarded(() => api.saveRemind(m), m ? 'Erinnerung gespeichert ✓' : 'Erinnerung ausgeschaltet')) S.settings.event_remind_min = m;
+    });
     $('#alert-form').addEventListener('submit', async e => {
       e.preventDefault(); const fd = new FormData(e.target);
       const v = [fd.get('stock') === 'on', fd.get('absence') === 'on', Number(fd.get('staff')) || 0];
@@ -2029,6 +2054,91 @@
   }
 
   // ───────────── Menü „Zusammenarbeit“ sortieren ─────────────
+  // ───────────── Personalakte ─────────────
+  const FILE_KINDS = { note: ['📝', 'Notiz'], praise: ['👍', 'Lob'], criticism: ['⚠', 'Kritik'], promotion: ['⬆', 'Beförderung'], talk: ['💬', 'Gespräch'] };
+  const hrs = sec => { const h = Math.floor((sec || 0) / 3600), m = Math.round(((sec || 0) % 3600) / 60); return h ? `${h} Std.${m ? ' ' + m + ' Min.' : ''}` : `${m} Min.`; };
+  async function renderFile(force) {
+    const box = $('#file-body'), p = profileById(S.arg);
+    if (!box) return;
+    if (!p) { $('#file-title').textContent = 'Personalakte'; box.innerHTML = '<div class="panel empty-panel">Dieses Mitglied gibt es nicht (mehr).</div>'; return; }
+    $('#file-title').textContent = p.display_name;
+    let f = S.fileData && S.fileData.uid === p.id && Date.now() - S.fileData.t < 60000 && force !== true ? S.fileData.data : null;
+    if (!f) {
+      if (!box.dataset.uid || box.dataset.uid !== p.id) box.innerHTML = '<p class="muted pad">Lade Personalakte …</p>';
+      try { f = await api.staffFile(p.id); } catch (e) { box.innerHTML = `<div class="panel empty-panel">${esc(errMsg(e))}</div>`; return; }
+      S.fileData = { uid: p.id, data: f, t: Date.now() };
+      if (S.page !== 'file' || S.arg !== p.id) return;
+    }
+    box.dataset.uid = p.id;
+    const du = f.duty || {}, edit = can('file_edit'), dnr = (S.dns || {})[p.id] || '';
+    const stat = (l, v, sub = '') => `<div class="panel file-stat"><small>${l}</small><b>${v}</b>${sub ? `<span class="muted">${sub}</span>` : ''}</div>`;
+    const list = (arr, fn, empty) => arr && arr.length ? arr.map(fn).join('') : `<p class="muted empty-line">${empty}</p>`;
+    box.innerHTML = `
+      <article class="panel file-head">${avatar(p, 'profile-avatar')}<div class="file-who"><h2>${esc(p.display_name)}</h2><div>${roleTag(p)}${rolesChips(p)}</div>
+        <p class="muted">${dnr ? 'DN ' + esc(dnr) + ' · ' : ''}${p.tg ? 'TG ' + esc(p.tg) + ' · ' : ''}Mitglied seit ${fmt(f.joined, { day: '2-digit', month: '2-digit', year: 'numeric' })}${f.last_seen ? ' · zuletzt gesehen ' + rel(f.last_seen) : ''}</p>
+        <p class="q-line">${qualBadges(p) ? QUALS.filter(([k]) => p[k]).map(([k, sh, l]) => `<span class="q-badge q-${k}">${sh}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine Fachbereiche</span>'}</p></div>
+        <div class="file-actions"><button type="button" class="button ghost sm-btn" data-member="${p.id}">Profil</button>${canManage(p) && adminTabs().includes('members') ? `<button type="button" class="button ghost sm-btn" data-file-manage="${p.id}">Verwalten</button>` : ''}</div></article>
+      <div class="file-stats">${stat('Dienst · 7 Tage', hrs(du.d7))}${stat('Dienst · 30 Tage', hrs(du.d30))}${stat('Dienst gesamt', hrs(du.total), (du.count || 0) + ' Dienste')}${stat('Letzter Dienst', du.last ? rel(du.last) : '–')}${stat('Verwarnungen', String((f.warnings || []).length))}${stat('Abmeldungen', String((f.absences || []).length), (f.absences || []).some(a => a.until >= todayStr()) ? 'aktuell abgemeldet' : '')}</div>
+      <div class="file-grid">
+        <article class="panel file-col"><div class="panel-head"><div><p class="eyebrow">LEITUNG</p><h3>Notizen &amp; Gespräche</h3></div></div>
+          ${edit ? `<form class="file-note-form" id="file-note-form"><div class="seg-row">${Object.entries(FILE_KINDS).map(([k, [ic, l]], i) => `<label class="seg"><input type="radio" name="kind" value="${k}" ${i === 0 ? 'checked' : ''}><span>${ic} ${l}</span></label>`).join('')}</div><textarea name="body" rows="3" maxlength="2000" placeholder="Was soll in der Akte stehen? z. B. Gespräch geführt, Lob vom Sheriff …" required></textarea><div class="form-actions"><button class="button primary" type="submit">Eintragen</button></div></form>` : ''}
+          <div class="file-notes">${list(f.notes, n => { const [ic, l] = FILE_KINDS[n.kind] || FILE_KINDS.note; return `<div class="file-note k-${n.kind}"><div class="fn-head"><span class="fn-kind">${ic} ${l}</span><small class="muted">${esc(n.by)} · ${fmt(n.at, { day: '2-digit', month: '2-digit', year: 'numeric' })}, ${fmt(n.at, { hour: '2-digit', minute: '2-digit' })}</small>${edit ? `<button type="button" class="icon-button small-icon danger" data-file-note-del="${n.id}" aria-label="Löschen">🗑</button>` : ''}</div><p>${esc(n.body)}</p></div>`; }, 'Noch keine Einträge.')}</div>
+        </article>
+        <div class="file-side">
+          <article class="panel file-col"><div class="panel-head"><div><p class="eyebrow">VERLAUF</p><h3>Ränge, Rollen &amp; Änderungen</h3></div></div><div class="file-tl">${list(f.history, h => `<div class="tl-row"><span class="tl-dot"></span><div><b>${esc(h.by)}</b> ${esc(h.action.replace(/:$/, ''))}${h.detail ? ': <i>' + esc(h.detail) + '</i>' : ''}<small class="muted">${fmt(h.at, { day: '2-digit', month: '2-digit', year: 'numeric' })}</small></div></div>`, 'Noch nichts protokolliert.')}</div></article>
+          <article class="panel file-col"><div class="panel-head"><div><p class="eyebrow">DISZIPLIN</p><h3>Verwarnungen</h3></div></div>${list(f.warnings, w => `<div class="tl-row warn"><span class="tl-dot"></span><div>${esc(w.reason || 'Ohne Begründung')}<small class="muted">${esc(w.by)} · ${fmt(w.at, { day: '2-digit', month: '2-digit', year: 'numeric' })}</small></div></div>`, 'Keine Verwarnungen. 👍')}</article>
+          <article class="panel file-col"><div class="panel-head"><div><p class="eyebrow">ABWESENHEIT</p><h3>Abmeldungen</h3></div></div>${list(f.absences, a => `<div class="tl-row ${a.until >= todayStr() && a.from <= todayStr() ? 'now' : ''}"><span class="tl-dot"></span><div>${fmtDay(a.from)} – ${fmtDay(a.until)}${a.reason ? ' · ' + esc(a.reason) : ''}</div></div>`, 'Keine Abmeldungen.')}</article>
+          <article class="panel file-col"><div class="panel-head"><div><p class="eyebrow">STEMPELUHR</p><h3>Dienst nach Stadt</h3></div></div>${list(f.cities, c => { const max = Math.max(...f.cities.map(x => x.secs || 0), 1); return `<div class="city-bar"><span>${esc(c.name || '–')}</span><i style="--w:${Math.round((c.secs || 0) / max * 100)}%"></i><small>${hrs(c.secs)}</small></div>`; }, 'Noch keine Dienstzeiten.')}</article>
+        </div>
+      </div>`;
+    $('#file-note-form')?.addEventListener('submit', async e => {
+      e.preventDefault(); const fd = new FormData(e.target), body = String(fd.get('body') || '').trim(); if (!body) return;
+      const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+      if (await guarded(() => api.staffNoteAdd(p.id, fd.get('kind'), body), 'In die Akte eingetragen ✓')) { S.fileData = null; renderFile(true); } else btn.disabled = false;
+    });
+  }
+  // ───────────── App-Installation & Push ─────────────
+  let installEvt = null, swReg = null;
+  const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const deviceLabel = () => { const u = navigator.userAgent; return (/iphone|ipad/i.test(u) ? 'iPhone/iPad' : /android/i.test(u) ? 'Android' : /windows/i.test(u) ? 'Windows' : /mac/i.test(u) ? 'Mac' : 'Gerät') + (isStandalone() ? ' (App)' : ''); };
+  const b64u = str => { const b = atob((str + '='.repeat((4 - str.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+  async function initSW() { if (!('serviceWorker' in navigator) || preview) return; try { swReg = await navigator.serviceWorker.register('sw.js'); } catch (e) { console.warn('SW', e); } }
+  async function currentSub() { try { const reg = swReg || await navigator.serviceWorker?.getRegistration(); return reg ? await reg.pushManager.getSubscription() : null; } catch { return null; } }
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderAppSettings(); });
+  window.addEventListener('appinstalled', () => { installEvt = null; renderAppSettings(); toast('App installiert ✓'); });
+  navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'open' && e.data.link) location.hash = e.data.link; });
+  async function renderAppSettings() {
+    const sw = $('#push-setting'), st = $('#push-status'), ib = $('#install-app'), is = $('#install-status'); if (!sw) return;
+    if (!pushSupported()) { sw.checked = false; sw.disabled = true; st.textContent = isIOS() && !isStandalone() ? 'Auf dem iPhone geht das nur in der installierten App: zuerst in Safari über „Teilen → Zum Home-Bildschirm“ installieren und dann dort einschalten.' : 'Dieser Browser unterstützt keine Push-Mitteilungen.'; }
+    else if (Notification.permission === 'denied') { sw.checked = false; sw.disabled = true; st.textContent = 'Mitteilungen sind für diese Seite blockiert. Bitte in den Browser- bzw. Handy-Einstellungen wieder erlauben.'; }
+    else { const sub = await currentSub(); sw.disabled = false; sw.checked = !!sub; st.textContent = sub ? 'Eingeschaltet ✓ – du bekommst Meldungen auch, wenn das Portal geschlossen ist.' : 'Meldungen auch bekommen, wenn das Portal geschlossen ist – gilt nur für dieses Gerät.'; }
+    if (isStandalone()) { ib.classList.add('hidden'); is.textContent = 'Läuft bereits als App ✓'; }
+    else if (installEvt) { ib.classList.remove('hidden'); is.textContent = 'Das Portal wie eine App auf den Startbildschirm bzw. Desktop legen.'; }
+    else if (isIOS()) { ib.classList.add('hidden'); is.textContent = 'In Safari unten auf „Teilen“ (□↑) tippen und „Zum Home-Bildschirm“ wählen.'; }
+    else { ib.classList.add('hidden'); is.textContent = 'Im Browser-Menü (⋮) „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ wählen.'; }
+  }
+  async function setPush(on) {
+    if (on) {
+      if (preview) { toast('In der Vorschau nicht verfügbar.'); return renderAppSettings(); }
+      const key = window.APP_CONFIG?.vapidPublicKey; if (!key) { toast('Push ist noch nicht eingerichtet.'); return renderAppSettings(); }
+      const perm = await Notification.requestPermission(); if (perm !== 'granted') { toast('Mitteilungen wurden nicht erlaubt.'); return renderAppSettings(); }
+      try {
+        const reg = swReg || await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription(); if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
+        await api.pushSubscribe(sub, deviceLabel()); toast('Push-Mitteilungen eingeschaltet ✓');
+      } catch (e) { toast('Push konnte nicht eingeschaltet werden: ' + errMsg(e), 5000); }
+    } else {
+      const sub = await currentSub(); if (sub) { try { await api.pushUnsubscribe(sub.endpoint); } catch {} try { await sub.unsubscribe(); } catch {} }
+      toast('Push-Mitteilungen ausgeschaltet');
+    }
+    renderAppSettings();
+  }
+  $('#push-setting')?.addEventListener('change', e => setPush(e.target.checked));
+  $('#install-app')?.addEventListener('click', async () => { if (!installEvt) return renderAppSettings(); installEvt.prompt(); try { await installEvt.userChoice; } catch {} installEvt = null; renderAppSettings(); });
+  initSW();
+
   // ───────────── Hilfe & Einführung ─────────────
   const PAGE_HELP = {
     overview: 'Deine Startseite. Mit „Übersicht anpassen“ kannst du Kacheln ein- und ausblenden, ihre Breite ändern und sie mit der Maus verschieben. „Wichtige Hinweise“ stehen immer oben.',
@@ -2059,6 +2169,7 @@
     ['Dienst an- und abmelden', 'Über den Knopf „Außer Dienst / Anmelden“ (am Handy der runde ▶-Knopf unten) stempelst du dich in einer Stadt ein. Alle sehen dann, wer gerade im Dienst ist.'],
     ['Schnell etwas anlegen', 'Mit „＋ Neu“ oben rechts kannst du von überall aus z. B. einen Verkauf buchen, eine Abmeldung eintragen oder einen Termin planen.'],
     ['Deine Übersicht', 'Die Startseite kannst du dir mit „Übersicht anpassen“ selbst einrichten. Wichtige Hinweise stehen immer ganz oben – bitte lies sie einmal durch.'],
+    ['Mitteilungen aufs Handy', 'Unter Einstellungen kannst du „Push-Mitteilungen“ einschalten und das Portal als App installieren. Dann bekommst du Hinweise und Termin-Erinnerungen auch, wenn das Portal geschlossen ist.'],
     ['Hilfe', 'Wo ein ⓘ oder ? steht, bekommst du mit einem Klick eine kurze Erklärung. Viel Spaß im Dienst!']
   ];
   function startTour(i = 0) {
@@ -2640,7 +2751,7 @@
     if (d.rsvp) {
       const ev = d.rsvpEvent; const cur = S.rsvps.find(r => r.event_id === ev && r.user_id === S.me.id)?.status;
       const next = cur === d.rsvp ? null : d.rsvp;
-      if (await guarded(() => api.setRsvp(ev, next), next ? `Gespeichert: ${RSVP[next]}` : 'Antwort zurückgenommen.')) { await reload(); openEvent(ev); }
+      if (await guarded(() => api.setRsvp(ev, next), next ? `Gespeichert: ${RSVP[next]}` : 'Antwort zurückgenommen.')) { const inModal = !!t.closest('#modal'); await reload(); if (inModal) openEvent(ev); }
       return;
     }
     if (d.eventEdit) return openEventEditor(d.eventEdit);
@@ -2776,6 +2887,9 @@
     if (d.roleDel) { if (!armed(t, '✓?')) return; const r = roleById(d.roleDel); if (await guarded(() => api.deleteRole(d.roleDel), `Rolle „${r?.name}“ gelöscht.`)) await reload(); return; }
     if (d.pickColor) { const inp = t.closest('form')?.querySelector('input[name=color]'); if (inp) inp.value = d.pickColor; return; }
     if (d.notifF) { S.notifF = d.notifF; return renderNotifications(); }
+    if (d.fileManage) { S.adminTab = 'members'; S.memQ = profileById(d.fileManage)?.display_name || ''; return go('admin'); }
+    if (d.file) { $('#modal').open && $('#modal').close(); return go('file', d.file); }
+    if (d.fileNoteDel) { const nid = d.fileNoteDel; return confirmBox('Eintrag löschen?', 'Der Eintrag wird aus der Personalakte entfernt.', 'Löschen', async () => { const ok = await guarded(() => api.staffNoteDelete(nid), 'Eintrag gelöscht'); if (ok) { S.fileData = null; renderFile(true); } return ok; }); }
     if (d.cols) return openColsEditor(d.cols);
     if (t.id === 'tour-again') return startTour(0);
     if (d.permGroup !== undefined) { const box = t.closest('.perms'), ins = [...box.querySelectorAll('input[name=perm]:not([disabled])')]; const on = !ins.every(i => i.checked); ins.forEach(i => { i.checked = on; }); return; }
@@ -3030,6 +3144,7 @@
     } catch (err) { toast(errMsg(err), 6000); btn.disabled = false; btn.textContent = label; }
   });
   async function logout() {
+    try { const sub = await currentSub(); if (sub) { await api.pushUnsubscribe(sub.endpoint).catch(() => {}); await sub.unsubscribe().catch(() => {}); } } catch {}
     clearInterval(heartbeatTimer); clearInterval(pendingTimer);
     try { if (presenceChannel) await presenceChannel.untrack(); } catch {}
     if (db) await db.auth.signOut();
@@ -3094,6 +3209,7 @@
     fromHash();
     addPageHelp();
     maybeTour();
+    currentSub().then(sub => { if (sub && !preview) api.pushSubscribe(sub, deviceLabel()).catch(() => {}); });
   }
 
   if (preview) {
