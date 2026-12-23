@@ -67,7 +67,7 @@
   // ───────────── Zustand ─────────────
   const S = {
     user: null, me: null, roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {}, cities: [], onDuty: [], dutyLog: null, meds: [], bookCh: [], bookEn: [], resp: [], respReady: false, records: [], recQ: {}, sub: {}, absences: [],
-    online: new Set(), page: 'overview', arg: null, forumCat: 'all', calDate: firstOfMonth(new Date()), calView: 'month', adminTab: null,
+    online: new Set(), page: 'overview', arg: null, forumCat: 'all', calDate: firstOfMonth(new Date()), calView: (() => { try { return localStorage.getItem('arr_cal_view') || (innerWidth < 620 ? 'list' : 'month'); } catch { return 'month'; } })(), adminTab: null,
     lastVisit: 0, entered: false
   };
   let authMode = 'login', toastTimer = 0, presenceChannel = null, dbChannel = null, reloadTimer = 0, heartbeatTimer = 0, pendingTimer = 0;
@@ -320,6 +320,7 @@
     const events = [
       { id: 'e1', title: 'Dienstbesprechung', description: 'Kurze Lagebesprechung und Wochenplanung.', location: 'Valentine · Praxis', starts_at: at(0, 20), ends_at: null, created_by: 'u1' },
       { id: 'e2', title: 'Bereitschaftsdienst', description: 'Ärztliche Bereitschaft in Saint Denis.', location: 'Saint Denis', starts_at: at(2, 14), ends_at: at(2, 18), created_by: 'u1' },
+      { id: 'e4', title: 'Ärztebesprechung', description: 'Feste Besprechung aller Ärzte – jeden 2. Sonntag im Monat.', location: null, starts_at: at(4, 20), ends_at: null, created_by: null, series_id: 's1' },
       { id: 'e3', title: 'Versorgungsritt', description: 'Medizinische Vorräte zu den Außenposten bringen.', location: 'Valentine', starts_at: at(5, 12), ends_at: null, created_by: 'u2' }
     ];
     const rsvps = [{ event_id: 'e1', user_id: 'u2', status: 'yes' }, { event_id: 'e1', user_id: 'u3', status: 'maybe' }, { event_id: 'e2', user_id: 'u4', status: 'yes' }];
@@ -609,6 +610,7 @@
     $$('.unread-count').forEach(x => { x.textContent = String(unread); x.classList.toggle('hidden', !unread); });
     $('.notification-pip').classList.toggle('hidden', !unread);
     document.title = (unread ? `(${unread}) ` : '') + 'Ärzte Red River';
+    renderBottomBar();
     $('#nav-members').textContent = String(activeMembers().length);
     const fresh = newPosts().length; $('#nav-forum').textContent = String(fresh); $('#nav-forum').classList.toggle('hidden', !fresh);
     const pend = can('assign_roles') ? S.profiles.filter(p => p.status === 'pending').length : 0;
@@ -732,8 +734,11 @@
     }).join('');
   }
 
+  const calShowSeries = () => { try { return localStorage.getItem('arr_cal_series') !== '0'; } catch { return true; } };
+  const calEvents = () => calShowSeries() ? S.events : S.events.filter(e => !e.series_id);
   function renderCalendar() {
-    const d = S.calDate, year = d.getFullYear(), month = d.getMonth();
+    const d = S.calDate, year = d.getFullYear(), month = d.getMonth(), EV = calEvents();
+    const sw = $('#cal-series'); if (sw) { sw.checked = calShowSeries(); sw.closest('label')?.classList.toggle('hidden', !S.events.some(e => e.series_id)); }
     $('#month-title').textContent = fmt(d, { month: 'long', year: 'numeric' });
     $('#agenda-title').textContent = `Im ${fmt(d, { month: 'long' })}`;
     $$('.view-switch button').forEach(b => b.classList.toggle('active', b.dataset.view === S.calView));
@@ -744,22 +749,22 @@
     for (let i = 0; i < 42; i++) {
       const dt = new Date(year, month, 1 - start + i);
       const outside = dt.getMonth() !== month;
-      const same = S.events.filter(e => sameDay(e.starts_at, dt)).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
-      html += `<div class="cal-day ${outside ? 'outside' : ''} ${sameDay(dt, new Date()) ? 'today' : ''}" data-day="${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}"><span>${dt.getDate()}</span>${same.slice(0, 3).map((e, j) => `<button class="cal-event ${j % 2 ? 'gold-event' : ''}" data-event="${e.id}" title="${esc(e.title)}">${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} ${esc(e.title)}</button>`).join('')}${same.length > 3 ? `<span class="cal-more">+${same.length - 3}</span>` : ''}</div>`;
+      const same = EV.filter(e => sameDay(e.starts_at, dt)).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+      html += `<div class="cal-day ${outside ? 'outside' : ''} ${sameDay(dt, new Date()) ? 'today' : ''}" data-day="${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}"><span>${dt.getDate()}</span>${same.slice(0, 3).map((e, j) => `<button class="cal-event ${e.series_id ? 'series-event' : j % 2 ? 'gold-event' : ''}" data-event="${e.id}" title="${esc(e.title)}">${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} ${esc(e.title)}</button>`).join('')}${same.length > 3 ? `<span class="cal-more">+${same.length - 3}</span>` : ''}</div>`;
     }
     $('#calendar-grid').innerHTML = html;
     $('#calendar-grid').classList.toggle('can-create', can('events_create'));
-    const thisMonth = S.events.filter(e => { const x = new Date(e.starts_at); return x.getMonth() === month && x.getFullYear() === year; }).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+    const thisMonth = EV.filter(e => { const x = new Date(e.starts_at); return x.getMonth() === month && x.getFullYear() === year; }).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
     $('#agenda-list').innerHTML = thisMonth.map(e => `<button class="agenda-entry" data-event="${e.id}"><span class="agenda-time">${fmt(e.starts_at, { day: '2-digit', month: '2-digit' })}<br>${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })}</span><div><b>${esc(e.title)}</b><small>${esc(e.location || e.description || 'ÄRR Termin')}</small></div></button>`).join('') || '<p class="muted empty-line">Keine Termine eingetragen.</p>';
     // Listenansicht: alle kommenden Termine
-    const list = upcoming();
+    const list = upcoming().filter(e => calShowSeries() || !e.series_id);
     let lastMonth = '';
     $('#calendar-list').innerHTML = list.map(e => {
       const m = fmt(e.starts_at, { month: 'long', year: 'numeric' });
       const head = m !== lastMonth ? `<p class="eyebrow list-month">${m.toUpperCase()}</p>` : ''; lastMonth = m;
       const yes = S.rsvps.filter(r => r.event_id === e.id && r.status === 'yes').length;
       const mineR = S.rsvps.find(r => r.event_id === e.id && r.user_id === S.me.id);
-      return `${head}<button class="event-row list-event" data-event="${e.id}"><div class="event-day"><b>${fmt(e.starts_at, { day: '2-digit' })}</b><span>${fmt(e.starts_at, { weekday: 'short' }).replace('.', '').toUpperCase()}</span></div><div class="event-info"><b>${esc(e.title)}</b><span>${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} Uhr${e.ends_at ? ' – ' + fmt(e.ends_at, { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : ''} · ${esc(e.location || 'Ort folgt')}</span><small>${yes} Zusagen${mineR ? ' · Du: ' + RSVP[mineR.status] : ''}</small></div><span class="event-dot"></span></button>`;
+      return `${head}<button class="event-row list-event" data-event="${e.id}"><div class="event-day"><b>${fmt(e.starts_at, { day: '2-digit' })}</b><span>${fmt(e.starts_at, { weekday: 'short' }).replace('.', '').toUpperCase()}</span></div><div class="event-info"><b>${esc(e.title)}${e.series_id ? ' <small class="muted" title="Fester Termin">🔁</small>' : ''}</b><span>${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} Uhr${e.ends_at ? ' – ' + fmt(e.ends_at, { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : ''} · ${esc(e.location || 'Ort folgt')}</span><small>${yes} Zusagen${mineR ? ' · Du: ' + RSVP[mineR.status] : ''}</small></div><span class="event-dot"></span></button>`;
     }).join('') || '<p class="muted empty-line">Keine anstehenden Termine.</p>';
   }
 
@@ -782,9 +787,16 @@
   }
 
   function notifIcon(kind) { return ({ alert: '⚠', post: '▤', reply: '◌', event: '▦', member: '♙', broadcast: '✦' })[kind] || '♧'; }
+  const NOTIF_F = [['all', 'Alle', () => true], ['unread', 'Ungelesen', n => !n.read], ['alert', '⚠ Hinweise', n => n.kind === 'alert'], ['post', '▤ Schwarzes Brett', n => ['post', 'reply', 'broadcast'].includes(n.kind)], ['event', '▦ Termine', n => n.kind === 'event'], ['member', '♙ Team', n => !['alert', 'post', 'reply', 'broadcast', 'event'].includes(n.kind)]];
+  function notifDay(d) { const x = new Date(d), t = new Date(), y = new Date(); y.setDate(y.getDate() - 1); return sameDay(x, t) ? 'Heute' : sameDay(x, y) ? 'Gestern' : fmt(x, { weekday: 'long', day: '2-digit', month: 'long' }); }
   function renderNotifications() {
-    $('#notification-list').innerHTML = S.notifications.map(n => `<div class="notification-item ${!n.read ? 'unread' : ''}"><button class="notification-main" data-notif="${n.id}"><div class="notification-icon">${notifIcon(n.kind)}</div><div><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p><small>${rel(n.created_at)}</small></div></button><button class="icon-button small-icon notif-delete" data-notif-delete="${n.id}" aria-label="Löschen">×</button></div>`).join('')
-      || '<p class="muted empty-line pad">Keine Benachrichtigungen. Alles erledigt!</p>';
+    const f = NOTIF_F.find(x => x[0] === S.notifF) || NOTIF_F[0];
+    const counts = Object.fromEntries(NOTIF_F.map(([k, , fn]) => [k, S.notifications.filter(fn).length]));
+    const list = S.notifications.filter(f[2]);
+    let last = '';
+    $('#notif-filter').innerHTML = NOTIF_F.filter(([k]) => k === 'all' || k === 'unread' || counts[k]).map(([k, l]) => `<button type="button" class="chip-btn ${f[0] === k ? 'active' : ''}" data-notif-f="${k}">${l}${counts[k] ? ` <span class="nav-count">${counts[k]}</span>` : ''}</button>`).join('');
+    $('#notification-list').innerHTML = list.map(n => { const day = notifDay(n.created_at), head = day !== last ? `<p class="eyebrow notif-day">${esc(day.toUpperCase())}</p>` : ''; last = day; return `${head}<div class="notification-item ${!n.read ? 'unread' : ''}"><button class="notification-main" data-notif="${n.id}"><div class="notification-icon">${notifIcon(n.kind)}</div><div><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p><small>${rel(n.created_at)}</small></div></button><button class="icon-button small-icon notif-delete" data-notif-delete="${n.id}" aria-label="Löschen">×</button></div>`; }).join('')
+      || `<p class="muted empty-line pad">${S.notifications.length ? 'Keine Meldungen in diesem Filter.' : 'Keine Benachrichtigungen. Alles erledigt!'}</p>`;
   }
 
   function renderProfile() {
@@ -880,12 +892,16 @@
     });
   }
 
+  const ADMIN_TAB_NAMES = { members: 'Mitglieder', users: 'Benutzer', applicants: 'Bewerbungen', resign: 'Kündigungen', warns: 'Verwarnungen', ranks: 'Ränge', roles: 'Rollen', duty: 'Dienst', nav: 'Menü', alerts: 'Hinweise', broadcast: 'Rundschreiben', log: 'Protokoll', report: 'Bericht' };
+  const ADMIN_GROUPS = [['people', 'Personal', '♙', ['members', 'users', 'applicants', 'resign', 'warns']], ['rights', 'Rechte & Rollen', '♜', ['roles', 'ranks']], ['config', 'Einstellungen', '⚙', ['duty', 'nav', 'alerts']], ['comm', 'Rundschreiben', '✦', ['broadcast']], ['reports', 'Berichte', '▤', ['report', 'log']]];
   function renderAdmin() {
     const tabs = adminTabs();
     if (!tabs.includes(S.adminTab)) S.adminTab = tabs[0];
-    $$('#admin-tabs button').forEach(b => { b.classList.toggle('hidden', !tabs.includes(b.dataset.tab)); b.classList.toggle('active', b.dataset.tab === S.adminTab); });
-    const pending = S.profiles.filter(p => p.status === 'pending').length;
-    $('#tab-pending-count').textContent = String(pending); $('#tab-pending-count').classList.toggle('hidden', !pending || !can('approve_members'));
+    const pending = S.profiles.filter(p => p.status === 'pending').length, showPend = !!pending && can('approve_members');
+    const grps = ADMIN_GROUPS.map(([k, l, ic, ts]) => [k, l, ic, ts.filter(x => tabs.includes(x))]).filter(g => g[3].length);
+    const curG = grps.find(g => g[3].includes(S.adminTab)) || grps[0];
+    $('#admin-tabs').innerHTML = `<div class="admin-groups">${grps.map(([k, l, ic, ts]) => `<button type="button" class="${curG && curG[0] === k ? 'active' : ''}" data-tab="${ts[0]}"><span>${ic}</span>${esc(l)}${k === 'people' && showPend ? ` <span class="nav-count">${pending}</span>` : ''}</button>`).join('')}</div>`
+      + (curG && curG[3].length > 1 ? `<div class="admin-subtabs">${curG[3].map(x => `<button type="button" class="${x === S.adminTab ? 'active' : ''}" data-tab="${x}">${esc(ADMIN_TAB_NAMES[x] || x)}${x === 'members' && showPend ? ` <span class="nav-count">${pending}</span>` : ''}</button>`).join('')}</div>` : '');
     const body = $('#admin-body');
     if (S.adminTab === 'members' && document.activeElement?.matches?.('[data-a]')) return;
     if (S.adminTab === 'members') renderAdminMembers(body);
@@ -1188,6 +1204,7 @@
       ? `<span class="duty-dot"></span><span class="duty-copy"><b>Im Dienst</b><small>${esc(d.city_name)} · seit ${fmt(d.started_at, { hour: '2-digit', minute: '2-digit' })} Uhr</small></span><span class="duty-act">Beenden</span>`
       : `<span class="duty-dot"></span><span class="duty-copy"><b>Außer Dienst</b><small>Stadt wählen</small></span><span class="duty-act">Anmelden</span>`;
     b.title = d ? 'Vom Dienst abmelden' : 'Im Dienst anmelden';
+    renderBottomBar();
   }
   const dutyAuto = () => S.settings?.duty_auto_off !== false;
   const dutyMin = () => S.settings?.duty_timeout_min || 10;
@@ -1432,7 +1449,7 @@
   }
   function permChecks(current, keepLocked) {
     const mineP = myPerms(), owner = S.me.is_owner;
-    return `<div class="perm-tools"><button type="button" class="button ghost sm-btn" data-perm-all="1">Alle Rechte geben</button><button type="button" class="button ghost sm-btn" data-perm-all="0">Alle entfernen</button></div><div class="pgroups">${PGROUPS.map(([g, keys]) => `<div class="perms"><h4>${g}</h4>${keys.map(k => { const no = !owner && !mineP.includes(k) && !(keepLocked && current.includes(k)); return `<label class="${no ? 'dis' : ''}" ${no ? 'title="Dieses Recht hast du selbst nicht"' : ''}><input type="checkbox" name="perm" value="${k}" ${current.includes(k) ? 'checked' : ''} ${no ? 'disabled' : ''}>${esc(PERMS[k])}</label>`; }).join('')}</div>`).join('')}</div>`;
+    return `<div class="perm-tools">${tip('Jedes Recht schaltet genau eine Sache frei. „Ansehen“ erlaubt nur das Lesen, „bearbeiten“ auch Ändern. „Gruppe an/aus“ schaltet alle Rechte einer Gruppe auf einmal. Grau = dieses Recht hast du selbst nicht und kannst es daher nicht vergeben.')}<label class="search-box perm-search"><span>⌕</span><input type="search" data-perm-search placeholder="Recht suchen, z. B. Lager, Dienst …" aria-label="Rechte durchsuchen"></label><button type="button" class="button ghost sm-btn" data-perm-all="1">Alle Rechte geben</button><button type="button" class="button ghost sm-btn" data-perm-all="0">Alle entfernen</button></div><div class="pgroups">${PGROUPS.map(([g, keys]) => `<div class="perms"><h4><span>${g}</span>${''}<button type="button" class="perm-gtoggle" data-perm-group title="Alle Rechte dieser Gruppe an- oder ausschalten">Gruppe an/aus</button></h4>${keys.map(k => { const no = !owner && !mineP.includes(k) && !(keepLocked && current.includes(k)); return `<label class="${no ? 'dis' : ''}" ${no ? 'title="Dieses Recht hast du selbst nicht"' : ''}><input type="checkbox" name="perm" value="${k}" ${current.includes(k) ? 'checked' : ''} ${no ? 'disabled' : ''}>${esc(PERMS[k])}</label>`; }).join('')}</div>`).join('')}</div>`;
   }
   function colorField(c) { return `<label class="field">Farbe<div class="color-row"><input type="color" name="color" value="${esc(c)}" class="color-input"><div class="sw">${COLORS.map(x => `<button type="button" data-pick-color="${x}" style="background:${x}" aria-label="Farbe ${x}"></button>`).join('')}</div></div></label>`; }
   function openRankEditor(rid) {
@@ -1645,8 +1662,9 @@
   function ovStartEdit() { S.ovEdit = true; S.ovDraft = layoutOf(S.dashboard).map(x => ({ ...x })); renderOverview(); }
   async function ovDone() {
     const l = S.ovDraft.map(x => { const o = { id: x.id, w: x.w }; if (x.t) o.t = 1; if (x.h) o.h = 1; return o; });
-    const ok = await guarded(() => api.saveDashboard(l), 'Übersicht gespeichert ✓'); if (!ok) return;
-    S.dashboard = l; S.ovEdit = false; S.ovDraft = null; renderOverview();
+    const full = [...l, ...favEntry()];
+    const ok = await guarded(() => api.saveDashboard(full), 'Übersicht gespeichert ✓'); if (!ok) return;
+    S.dashboard = full; S.ovEdit = false; S.ovDraft = null; renderOverview();
   }
   function ovReset() { S.ovDraft = layoutOf(null).map(x => ({ ...x })); applyLayout(); }
   const ovItem = id => S.ovDraft.find(x => x.id === id);
@@ -1882,7 +1900,7 @@
     if (e.key === 'Enter') { e.preventDefault(); pickSearch(S.gsSel || 0); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!items.length) return; S.gsSel = ((S.gsSel || 0) + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items.forEach((x, i) => x.classList.toggle('sel', i === S.gsSel)); items[S.gsSel].scrollIntoView({ block: 'nearest' }); }
   });
-  document.addEventListener('click', e => { if (!e.target.closest('.gsearch-wrap')) $('#gsearch-results')?.classList.add('hidden'); });
+  document.addEventListener('click', e => { if (!e.target.closest('.gsearch-wrap')) $('#gsearch-results')?.classList.add('hidden'); if (!e.target.closest('.new-wrap')) toggleNewMenu(false); });
   const goQ = (page, fn) => { show(page, null); fn(); renderPage(page); if (location.hash !== '#' + page) history.pushState(null, '', '#' + page); };
   function searchAll(q) {
     q = q.trim().toLowerCase(); if (q.length < 2) return [];
@@ -2011,37 +2029,162 @@
   }
 
   // ───────────── Menü „Zusammenarbeit“ sortieren ─────────────
-  const collabLinks = () => { const cap = [...document.querySelectorAll('.navigation .nav-caption')]; const a = cap.find(c => /ZUSAMMENARBEIT/.test(c.textContent)), b = cap[cap.indexOf(a) + 1]; const out = []; let n = a?.nextElementSibling; while (n && n !== b) { if (n.matches('.nav-link[data-page]')) out.push(n); n = n.nextElementSibling; } return { links: out, end: b }; };
-  let NAV_DEFAULT = null;
-  const navOrder = () => { const def = NAV_DEFAULT || [], saved = (S.settings?.nav_order || []).filter(k => def.includes(k)); return [...saved, ...def.filter(k => !saved.includes(k))]; };
+  // ───────────── Hilfe & Einführung ─────────────
+  const PAGE_HELP = {
+    overview: 'Deine Startseite. Mit „Übersicht anpassen“ kannst du Kacheln ein- und ausblenden, ihre Breite ändern und sie mit der Maus verschieben. „Wichtige Hinweise“ stehen immer oben.',
+    members: 'Alle Mitglieder mit Rang, Fachbereichen und Abmeldungen. Ein Klick auf eine Person zeigt Details.',
+    forum: 'Das Schwarze Brett für Neuigkeiten und Absprachen. Neue Beiträge seit deinem letzten Besuch werden gezählt.',
+    calendar: 'Alle Termine. Oben zwischen Monat und Liste wechseln. Feste Besprechungen (🔁) werden automatisch eingetragen und lassen sich ausblenden.',
+    meds: 'Nachschlagewerk zu Medikamenten: Wirkung, Anwendung, Herstellung und Preis.',
+    book: 'Das Lehrbuch mit Kapiteln und Einträgen für die Ausbildung.',
+    pharma: 'Bestand: aktueller Lagerbestand; rot = unter Soll. „Bestellliste“ sammelt alles unter Soll zum Kopieren. Rezepte: mit „Herstellen“ werden Zutaten automatisch abgebucht und das Produkt gutgeschrieben. Kassenbuch: Einnahmen und Ausgaben; die Häkchen lassen sich direkt anklicken.',
+    prices: 'Die Preisliste. Trage Mengen ein, um eine Summe auszurechnen; mit „Verkauf buchen“ landet der Verkauf direkt in der Pharmazie.',
+    equip: 'Pferde, Kutschen und Waffen. „Ausgeben“ trägt ein, wer etwas bekommen hat; „Zurück“ nimmt es wieder an. ⏱ zeigt den Verlauf.',
+    contacts: 'Wichtige Ansprechpartner (★ = besonders wichtig) und Kooperationen mit Firmen.',
+    quals: 'Wer welche Fachbereiche (Tierarzt, Ausbilder, Pharmazie) und den Eid hat.',
+    absences: 'Abmeldungen: Wer ist wann nicht da und warum. Je nach Recht kannst du eigene oder auch fremde Abmeldungen eintragen.',
+    dstats: 'Dienstzeiten pro Person im gewählten Zeitraum – zusammengerechnet aus der Stempeluhr.',
+    notifications: 'Alle Meldungen an dich. Oben nach Art filtern, „Alle als gelesen markieren“ räumt auf.',
+    admin: 'Oben den Bereich wählen (Personal, Rechte & Rollen, Einstellungen …), darunter den Reiter. Was du siehst, hängt von deinen Rechten ab.',
+    settings: 'Farbschema, Online-Status, Benachrichtigungen und Passwort. Hier kannst du auch die Einführung noch einmal ansehen.'
+  };
+  const tip = (text, label = '?') => `<span class="tip" tabindex="0" role="button" title="${esc(text)}" data-tip-text="${esc(text)}">${label}</span>`;
+  function addPageHelp() {
+    Object.entries(PAGE_HELP).forEach(([pg, text]) => { const h = document.querySelector(`#page-${pg} .page-heading h1`); if (h && !h.querySelector('.tip')) h.insertAdjacentHTML('beforeend', ' ' + tip(text, 'ⓘ')); });
+  }
+  function showTip(el) { const text = el.dataset.tipText || el.getAttribute('title') || ''; if (!text) return; const h = el.closest('h1,h2,h3,h4,th,label')?.cloneNode(true); h?.querySelectorAll('.tip,button').forEach(x => x.remove()); modal({ eyebrow: 'KURZ ERKLÄRT', title: (h?.textContent || 'Hilfe').trim() || 'Hilfe', body: `<p class="help-text">${esc(text)}</p>`, submit: null }); }
+  const TOUR = [
+    ['Willkommen im Ärzteportal 👋', 'In wenigen Schritten zeigen wir dir, wo du was findest. Du kannst die Einführung jederzeit unter Einstellungen wieder starten.'],
+    ['Das Menü', 'Links (am Handy über ☰) findest du alle Bereiche, sortiert in Gruppen wie Team, Wissen und Pharmazie. Gruppen lassen sich mit einem Klick auf die Überschrift einklappen. Mit dem ☆ neben einem Eintrag heftest du ihn oben als Favorit an.'],
+    ['Dienst an- und abmelden', 'Über den Knopf „Außer Dienst / Anmelden“ (am Handy der runde ▶-Knopf unten) stempelst du dich in einer Stadt ein. Alle sehen dann, wer gerade im Dienst ist.'],
+    ['Schnell etwas anlegen', 'Mit „＋ Neu“ oben rechts kannst du von überall aus z. B. einen Verkauf buchen, eine Abmeldung eintragen oder einen Termin planen.'],
+    ['Deine Übersicht', 'Die Startseite kannst du dir mit „Übersicht anpassen“ selbst einrichten. Wichtige Hinweise stehen immer ganz oben – bitte lies sie einmal durch.'],
+    ['Hilfe', 'Wo ein ⓘ oder ? steht, bekommst du mit einem Klick eine kurze Erklärung. Viel Spaß im Dienst!']
+  ];
+  function startTour(i = 0) {
+    const [title, text] = TOUR[i], last = i === TOUR.length - 1;
+    modal({ eyebrow: `EINFÜHRUNG · ${i + 1} / ${TOUR.length}`, title, submit: last ? 'Los geht’s' : 'Weiter',
+      body: `<p class="help-text">${esc(text)}</p><div class="tour-dots">${TOUR.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>`,
+      onSubmit: () => { if (last) { try { localStorage.setItem('arr_tour1_' + (S.me?.id || ''), '1'); } catch {} return true; } setTimeout(() => startTour(i + 1), 0); return false; } });
+    $('#modal-cancel').textContent = last ? 'Schließen' : 'Überspringen';
+  }
+  function maybeTour() { try { if (localStorage.getItem('arr_tour1_' + (S.me?.id || ''))) return; localStorage.setItem('arr_tour1_' + (S.me?.id || ''), '1'); } catch { return; } setTimeout(() => { if (!$('#modal').open) startTour(0); }, 900); }
+  // ───────────── Menü: Gruppen, Favoriten ─────────────
+  const NAV_GROUPS = [['team', 'Team'], ['wissen', 'Wissen'], ['pharma', 'Pharmazie & Ausrüstung']];
+  const NAV_GK = NAV_GROUPS.map(g => g[0]);
+  let NAV_DEF = null;
+  function navDef() {
+    if (NAV_DEF) return NAV_DEF;
+    const member = {}, pages = [];
+    $$('#nav-sortable .nav-group').forEach(g => g.querySelectorAll('.nav-link[data-page]').forEach(l => { member[l.dataset.page] = g.dataset.group; pages.push(l.dataset.page); }));
+    return (NAV_DEF = { member, pages });
+  }
+  const isMarker = x => typeof x === 'string' && x[0] === 'g' && NAV_GK.includes(x.slice(1));
+  function navLayout(saved = S.settings?.nav_order) {
+    const def = navDef(), sv = (Array.isArray(saved) ? saved : []).filter(x => typeof x === 'string'), res = [], placed = new Set();
+    const getG = k => { let g = res.find(x => x.g === k); if (!g) { g = { g: k, items: [] }; res.push(g); } return g; };
+    if (sv.some(isMarker)) {
+      let cur = null;
+      sv.forEach(x => { if (isMarker(x)) { cur = getG(x.slice(1)); return; } if (!def.member[x] || placed.has(x)) return; (cur || getG(def.member[x])).items.push(x); placed.add(x); });
+    } else NAV_GK.forEach(g => { const gi = getG(g); sv.filter(x => def.member[x] === g && !placed.has(x)).forEach(x => { gi.items.push(x); placed.add(x); }); });
+    NAV_GK.forEach(getG);
+    def.pages.filter(x => !placed.has(x)).forEach(x => getG(def.member[x]).items.push(x));
+    return res;
+  }
+  const navFlat = L => L.flatMap(x => ['g' + x.g, ...x.items]);
+  const navDefaultFlat = () => navFlat(NAV_GK.map(g => ({ g, items: navDef().pages.filter(x => navDef().member[x] === g) })));
+  const navSrc = k => document.querySelector(`.navigation .nav-link[data-page="${k}"]:not(.fav-link)`);
+  function navCollapsed() { try { return new Set(JSON.parse(localStorage.getItem('arr_navc') || '[]')); } catch { return new Set(); } }
+  function toggleNavGroup(g) { const c = navCollapsed(); c.has(g) ? c.delete(g) : c.add(g); try { localStorage.setItem('arr_navc', JSON.stringify([...c])); } catch {} updateNavGroups(); }
+  function updateNavGroups() {
+    const c = navCollapsed();
+    $$('.navigation .nav-group').forEach(g => {
+      const k = g.dataset.group;
+      if (k !== 'fav') g.classList.toggle('hidden', ![...g.querySelectorAll('.nav-link[data-page]')].some(l => !l.classList.contains('hidden')));
+      g.classList.toggle('collapsed', c.has(k));
+      g.querySelector('.nav-gh')?.setAttribute('aria-expanded', String(!c.has(k)));
+    });
+  }
   function applyNavOrder() {
-    const { links, end } = collabLinks(); if (!links.length || !end) return;
-    if (!NAV_DEFAULT) NAV_DEFAULT = links.map(l => l.dataset.page);
-    const want = navOrder().filter(k => links.some(l => l.dataset.page === k));
-    if (want.join() === links.map(l => l.dataset.page).join()) return;
-    const nav = end.closest('.navigation'), top = nav ? nav.scrollTop : 0;
-    const by = Object.fromEntries(links.map(l => [l.dataset.page, l]));
-    want.forEach(k => end.parentNode.insertBefore(by[k], end));
+    const wrap = $('#nav-sortable'); if (!wrap) return;
+    navDef();
+    const L = navLayout(), sig = navFlat(L).join(), nav = wrap.closest('.navigation'), top = nav ? nav.scrollTop : 0;
+    if (wrap.dataset.sig !== sig) {
+      L.forEach(({ g, items }) => { const grp = wrap.querySelector(`.nav-group[data-group="${g}"]`); if (!grp) return; const body = grp.querySelector('.nav-gb'); wrap.appendChild(grp); items.forEach(k => { const l = wrap.querySelector(`.nav-link[data-page="${k}"]`); if (l) body.appendChild(l); }); });
+      wrap.dataset.sig = sig;
+    }
+    updateNavGroups(); renderFavs(); renderBottomBar(); renderNewMenu();
     if (nav) nav.scrollTop = top;
   }
-  const navLabel = k => { const l = document.querySelector(`.navigation .nav-link[data-page="${k}"]`); if (!l) return { icon: '', name: k }; const c = l.cloneNode(true); c.querySelectorAll('.nav-count').forEach(x => x.remove()); const icon = c.querySelector('.nav-icon')?.textContent || ''; c.querySelector('.nav-icon')?.remove(); return { icon, name: c.textContent.trim() }; };
+  const favsOf = () => { const e = (Array.isArray(S.dashboard) ? S.dashboard : []).find(x => x && x.id === '_fav'); return (Array.isArray(e?.f) ? e.f : []).filter(k => typeof k === 'string'); };
+  const favEntry = () => { const f = favsOf(); return f.length ? [{ id: '_fav', f }] : []; };
+  function renderFavs() {
+    const box = $('#nav-favs'); if (!box) return;
+    const favs = favsOf(), f = favs.filter(k => { const l = navSrc(k); return l && !l.classList.contains('hidden'); });
+    box.innerHTML = f.map(k => { const c = navSrc(k).cloneNode(true); c.removeAttribute('id'); c.classList.add('fav-link'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); c.querySelectorAll('.nav-star').forEach(x => x.remove()); return c.outerHTML; }).join('');
+    $('#nav-fav-group')?.classList.toggle('hidden', !f.length);
+    $$('.navigation .nav-link[data-page]:not(.fav-link)').forEach(l => {
+      let st = l.querySelector('.nav-star'); if (!st) { st = document.createElement('span'); st.className = 'nav-star'; st.setAttribute('role', 'button'); l.appendChild(st); }
+      const on = favs.includes(l.dataset.page); st.textContent = on ? '★' : '☆'; st.classList.toggle('on', on); st.title = on ? 'Aus den Favoriten entfernen' : 'Als Favorit anheften'; st.setAttribute('aria-label', st.title); st.dataset.fav = l.dataset.page;
+    });
+  }
+  async function toggleFav(k) {
+    const cur = favsOf(), add = !cur.includes(k), next = add ? [...cur, k].slice(-8) : cur.filter(x => x !== k);
+    const before = S.dashboard, base = (Array.isArray(S.dashboard) ? S.dashboard : []).filter(x => x && x.id !== '_fav');
+    S.dashboard = next.length ? [...base, { id: '_fav', f: next }] : (base.length ? base : null);
+    renderFavs(); renderBottomBar();
+    if (!await guarded(() => api.saveDashboard(S.dashboard), add ? 'Als Favorit angeheftet ⭐' : 'Favorit entfernt')) { S.dashboard = before; renderFavs(); renderBottomBar(); }
+  }
+  const navLabel = k => { const l = navSrc(k); if (!l) return { icon: '', name: k }; const c = l.cloneNode(true); c.querySelectorAll('.nav-count,.nav-star').forEach(x => x.remove()); const icon = c.querySelector('.nav-icon')?.textContent || ''; c.querySelector('.nav-icon')?.remove(); return { icon, name: c.textContent.trim() }; };
   function renderAdminNav(body) {
-    const order = navOrder(), last = order.length - 1;
-    body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">MENÜ</p><h3>Reihenfolge „Zusammenarbeit“</h3></div><button type="button" class="button ghost sm-btn" data-nav-reset>Standard wiederherstellen</button></div>
-      <p class="muted admin-hint">Mit der Maus am Griff ⠿ ziehen und loslassen – oder mit ▲ ▼ verschieben. Die Reihenfolge gilt sofort für alle. Wer einen Bereich nicht sehen darf, bekommt ihn trotzdem nicht angezeigt.</p>
-      <ol class="nav-sort" id="nav-sort">${order.map((k, i) => { const { icon, name } = navLabel(k); return `<li class="nav-sort-item" draggable="true" data-nav-key="${k}"><span class="drag-grip" title="Ziehen zum Sortieren">⠿</span><span class="nav-sort-pos">${i + 1}</span><span class="nav-icon">${esc(icon)}</span><b>${esc(name)}</b><span class="mv"><button type="button" class="mvb" data-nav-move="-1" data-nav-k="${k}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-nav-move="1" data-nav-k="${k}" aria-label="Nach unten" ${i === last ? 'disabled' : ''}>▼</button></span></li>`; }).join('')}</ol></div>`;
+    const flat = navFlat(navLayout()), gl = Object.fromEntries(NAV_GROUPS);
+    body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">MENÜ</p><h3>Gruppen &amp; Reihenfolge</h3></div><button type="button" class="button ghost sm-btn" data-nav-reset>Standard wiederherstellen</button></div>
+      <p class="muted admin-hint">Mit der Maus am Griff ⠿ ziehen und loslassen – auch in eine andere Gruppe – oder mit ▲ ▼ verschieben. Gilt sofort für alle. Wer einen Bereich nicht sehen darf, bekommt ihn trotzdem nicht angezeigt; leere Gruppen werden ausgeblendet.</p>
+      <ol class="nav-sort" id="nav-sort">${flat.map((k, i) => { if (isMarker(k)) return `<li class="nav-sort-head" data-nav-key="${k}">${esc(gl[k.slice(1)] || k)}</li>`; const { icon, name } = navLabel(k); return `<li class="nav-sort-item" draggable="true" data-nav-key="${k}"><span class="drag-grip" title="Ziehen zum Sortieren">⠿</span><span class="nav-icon">${esc(icon)}</span><b>${esc(name)}</b><span class="mv"><button type="button" class="mvb" data-nav-move="-1" data-nav-k="${k}" aria-label="Nach oben" ${i <= 1 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-nav-move="1" data-nav-k="${k}" aria-label="Nach unten" ${i === flat.length - 1 ? 'disabled' : ''}>▼</button></span></li>`; }).join('')}</ol></div>`;
     const ol = $('#nav-sort'); let drag = null;
     ol.addEventListener('dragstart', e => { drag = e.target.closest('.nav-sort-item'); if (!drag) return; drag.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', drag.dataset.navKey); } catch {} });
-    ol.addEventListener('dragover', e => { if (!drag) return; e.preventDefault(); const over = e.target.closest('.nav-sort-item'); if (!over || over === drag) return; const r = over.getBoundingClientRect(); ol.insertBefore(drag, e.clientY > r.top + r.height / 2 ? over.nextSibling : over); });
+    ol.addEventListener('dragover', e => { if (!drag) return; e.preventDefault(); const over = e.target.closest('.nav-sort-item, .nav-sort-head'); if (!over || over === drag) return; const r = over.getBoundingClientRect(); const after = over.matches('.nav-sort-head') ? true : e.clientY > r.top + r.height / 2; if (!after && over === ol.firstElementChild) return; ol.insertBefore(drag, after ? over.nextSibling : over); });
     ol.addEventListener('drop', e => e.preventDefault());
-    ol.addEventListener('dragend', () => { if (!drag) return; drag.classList.remove('dragging'); drag = null; saveNavOrder([...ol.querySelectorAll('.nav-sort-item')].map(x => x.dataset.navKey)); });
+    ol.addEventListener('dragend', () => { if (!drag) return; drag.classList.remove('dragging'); drag = null; saveNavOrder([...ol.children].map(x => x.dataset.navKey)); });
   }
   async function saveNavOrder(order) {
     const before = S.settings.nav_order;
-    if (JSON.stringify(order) === JSON.stringify(navOrder())) return renderAdmin();
+    if (order.join() === navFlat(navLayout()).join()) return renderAdmin();
     S.settings.nav_order = order; applyNavOrder(); renderAdmin();
-    if (!await guarded(() => api.saveNavOrder(order), 'Reihenfolge gespeichert ✓')) { S.settings.nav_order = before; applyNavOrder(); renderAdmin(); }
+    if (!await guarded(() => api.saveNavOrder(order), 'Menü gespeichert ✓')) { S.settings.nav_order = before; applyNavOrder(); renderAdmin(); }
   }
+  // ───────────── Handy-Leiste & „＋ Neu“ ─────────────
+  function renderBottomBar() {
+    const bar = $('#bottom-bar'); if (!bar || !S.me) return;
+    const d = myDuty(), favs = favsOf().filter(k => { const l = navSrc(k); return l && !l.classList.contains('hidden') && k !== 'overview' && k !== 'notifications'; });
+    const fallback = ['calendar', 'pharma', 'forum', 'members'].filter(k => { const l = navSrc(k); return l && !l.classList.contains('hidden'); });
+    const slot = [...favs, ...fallback.filter(k => !favs.includes(k))][0];
+    const item = (k, extra = '') => { const { icon, name } = navLabel(k); const cur = (S.page === 'post' ? 'forum' : S.page) === k; return `<button type="button" class="bb-item ${cur ? 'active' : ''}" data-page="${k}"><span class="bb-icon">${esc(icon)}${extra}</span><small>${esc(({ notifications: 'Meldungen', forum: 'Brett', dstats: 'Statistik', absences: 'Abmeldung' })[k] || (name.length > 12 ? name.slice(0, 11) + '…' : name))}</small></button>`; };
+    const unread = S.notifications.filter(n => !n.read).length;
+    bar.innerHTML = item('overview') + (slot ? item(slot) : '')
+      + (d || can('duty_clock') ? `<button type="button" class="bb-duty ${d ? 'on' : ''}" data-bb-duty aria-label="${d ? 'Dienst beenden' : 'In den Dienst'}"><span>${d ? '⏹' : '▶'}</span><small>${d ? 'Im Dienst' : 'Dienst'}</small></button>` : '')
+      + item('notifications', unread ? `<i class="bb-pip">${unread > 9 ? '9+' : unread}</i>` : '')
+      + '<button type="button" class="bb-item" data-bb-menu><span class="bb-icon">☰</span><small>Menü</small></button>';
+  }
+  function newActions() {
+    const a = [];
+    if (can('psale_edit') && recsOf('price').length) a.push(['data-sell-new', '＄', 'Verkauf buchen']);
+    if (can('precipe_view') && can('pharma_produce')) a.push(['data-quick="produce"', '⚗', 'Herstellen']);
+    if (can('absence_self') || can('absence_others')) a.push(['data-abs-new', '⏏', 'Abmeldung eintragen']);
+    if (can('forum_new')) a.push(['data-action="new-post"', '✎', 'Beitrag schreiben']);
+    if (can('events_create')) a.push(['data-action="new-event"', '▦', 'Termin planen']);
+    if (recCan('notice', true)) a.push(['data-rec-new="notice"', '❗', 'Wichtigen Hinweis']);
+    if (recCan('pharma_cash', true)) a.push(['data-rec-new="pharma_cash"', '🧾', 'Kassenbuch-Eintrag']);
+    if (recCan('contact', true)) a.push(['data-rec-new="contact"', '✉', 'Kontakt']);
+    if (can('invite')) a.push(['data-user-new', '＋', 'Benutzer anlegen']);
+    return a;
+  }
+  function renderNewMenu() {
+    const a = newActions(), w = $('#new-wrap'); if (!w) return;
+    w.classList.toggle('hidden', !a.length);
+    $('#new-menu').innerHTML = `<p class="eyebrow">SCHNELL ANLEGEN</p>` + a.map(([attr, ic, l]) => `<button type="button" class="new-item" role="menuitem" ${attr}><span>${ic}</span>${esc(l)}</button>`).join('');
+  }
+  function toggleNewMenu(open) { const m = $('#new-menu'); if (!m) return; const on = open ?? m.classList.contains('hidden'); if (on) renderNewMenu(); m.classList.toggle('hidden', !on); $('#new-btn')?.setAttribute('aria-expanded', String(on)); }
 
   // ───────────── Abmeldungen ─────────────
   const canAbsFor = uid => { const p = profileById(uid); if (!p) return false; if (uid === S.me.id) return can('absence_self') || can('absence_others'); return can('absence_others') && (S.me.is_owner || outranks(p)); };
@@ -2140,16 +2283,25 @@
     return esc(v).replace(/\n/g, '<br>');
   }
   // Tabelle für eine Datensatz-Art (Suche, Sortieren ▲▼, Häkchen direkt anklickbar)
+  function hiddenCols(kind) { try { const h = JSON.parse(localStorage.getItem('arr_cols') || '{}'); return new Set(Array.isArray(h[kind]) ? h[kind] : []); } catch { return new Set(); } }
+  function setHiddenCols(kind, list) { try { const h = JSON.parse(localStorage.getItem('arr_cols') || '{}'); h[kind] = list; localStorage.setItem('arr_cols', JSON.stringify(h)); } catch {} }
+  function openColsEditor(kind) {
+    const hid = hiddenCols(kind), cols = REC[kind].cols;
+    modal({ eyebrow: 'ANSICHT', title: 'Spalten: ' + REC[kind].name, submit: 'Übernehmen',
+      body: `<p class="muted admin-hint">Wähle, welche Spalten in der Tabelle angezeigt werden. Gilt nur auf diesem Gerät; auf dem Handy werden ohnehin alle Angaben als Karte gezeigt.</p><div class="perm-checks">${cols.map(k => `<label class="check-row"><input type="checkbox" name="col" value="${k}" ${hid.has(k) ? '' : 'checked'}>${esc(k === 'prio' ? 'Priorität ★' : recField(kind, k).l)}</label>`).join('')}</div>`,
+      onSubmit: fd => { const on = fd.getAll('col'); if (!on.length) { toast('Mindestens eine Spalte muss sichtbar bleiben.'); return false; } setHiddenCols(kind, cols.filter(k => !on.includes(k))); renderPage(S.page); toast('Ansicht gespeichert ✓'); return true; } });
+  }
   function recTable(kind, list, { filtered = false, cols = REC[kind].cols, rowCls = () => '', scope = null } = {}) {
     const edit = recCan(kind, true), all = scope || recsOf(kind);
+    { const hid = hiddenCols(kind), vis = cols.filter(k => !hid.has(k)); if (vis.length) cols = vis; }
     if (!list.length) return `<p class="muted empty-line">${all.length ? 'Nichts gefunden.' : 'Noch keine Einträge.'}</p>`;
     return `<div class="table-wrap"><table class="data-table rec-table rec-${kind}"><thead><tr>${edit ? '<th class="mv-col"></th>' : ''}${cols.map(k => `<th class="c-${k}">${k === 'prio' ? '★' : esc(recField(kind, k).l.replace(/ \(\$\)$/, ''))}</th>`).join('')}${edit ? '<th class="right"></th>' : ''}</tr></thead><tbody>${list.map(r => {
       const i = all.indexOf(r);
-      return `<tr class="${rowCls(r)}">${edit ? `<td class="mv-col" data-l=""><span class="mv"><button type="button" class="mvb" data-rec-move="-1" data-rec-id="${r.id}" aria-label="Nach oben" ${i === 0 || filtered ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rec-move="1" data-rec-id="${r.id}" aria-label="Nach unten" ${i === all.length - 1 || filtered ? 'disabled' : ''}>▼</button></span></td>` : ''}${cols.map(k => `<td data-l="${k === 'prio' ? 'Priorität' : esc(recField(kind, k).l)}" class="c-${k} t-${recField(kind, k).type}">${recCell(kind, r, k)}</td>`).join('')}${edit ? `<td class="right" data-l=""><div class="row-actions">${EQUIP.includes(kind) ? `${/einsatz/i.test(r.data.status || '') ? `<button type="button" class="button ghost sm-btn" data-eq-back="${r.id}" title="Zurücknehmen">Zurück</button>` : `<button type="button" class="button ghost sm-btn" data-eq-out="${r.id}" title="An jemanden ausgeben">Ausgeben</button>`}<button type="button" class="icon-button small-icon" data-eq-hist="${r.id}" title="Verlauf" aria-label="Verlauf">⏱</button>` : ''}${kind === 'applicant' && can('invite') ? `<button type="button" class="icon-button small-icon" data-app-user="${r.id}" title="Als Benutzer anlegen" aria-label="Als Benutzer anlegen">＋</button>` : ''}<button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`;
+      return `<tr class="${rowCls(r)}">${edit ? `<td class="mv-col" data-l=""><span class="mv"><button type="button" class="mvb" data-rec-move="-1" data-rec-id="${r.id}" aria-label="Nach oben" ${i === 0 || filtered ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rec-move="1" data-rec-id="${r.id}" aria-label="Nach unten" ${i === all.length - 1 || filtered ? 'disabled' : ''}>▼</button></span></td>` : ''}${cols.map((k, ci) => { const f = recField(kind, k), v = r.data[k], empty = f.type !== 'bool' && (v === undefined || v === null || v === ''); return `<td data-l="${k === 'prio' ? 'Priorität' : esc(f.l)}" class="c-${k} t-${f.type}${empty ? ' is-empty' : ''}${ci === cols.findIndex(x => recField(kind, x).type !== 'bool') ? ' c-title' : ''}">${recCell(kind, r, k)}</td>`; }).join('')}${edit ? `<td class="right" data-l=""><div class="row-actions">${EQUIP.includes(kind) ? `${/einsatz/i.test(r.data.status || '') ? `<button type="button" class="button ghost sm-btn" data-eq-back="${r.id}" title="Zurücknehmen">Zurück</button>` : `<button type="button" class="button ghost sm-btn" data-eq-out="${r.id}" title="An jemanden ausgeben">Ausgeben</button>`}<button type="button" class="icon-button small-icon" data-eq-hist="${r.id}" title="Verlauf" aria-label="Verlauf">⏱</button>` : ''}${kind === 'applicant' && can('invite') ? `<button type="button" class="icon-button small-icon" data-app-user="${r.id}" title="Als Benutzer anlegen" aria-label="Als Benutzer anlegen">＋</button>` : ''}<button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`;
     }).join('')}</tbody></table></div>`;
   }
   const recSearch = (kind, list) => { const q = (S.recQ[kind] || '').trim().toLowerCase(); return q ? list.filter(r => Object.values(r.data).join(' ').toLowerCase().includes(q)) : list; };
-  const recTools = (kind, extra = '') => `<div class="toolbar wrap-tools rec-tools"><label class="search-box wide-search"><span>⌕</span><input data-rec-search="${kind}" value="${esc(S.recQ[kind] || '')}" placeholder="Suchen …"></label>${extra}${recCan(kind, true) ? `<button type="button" class="button primary" data-rec-new="${kind}">＋ ${esc(REC[kind].name)}</button>` : ''}</div>`;
+  const recTools = (kind, extra = '') => `<div class="toolbar wrap-tools rec-tools"><label class="search-box wide-search"><span>⌕</span><input data-rec-search="${kind}" value="${esc(S.recQ[kind] || '')}" placeholder="Suchen …"></label>${extra}<button type="button" class="button ghost desk-only" data-cols="${kind}" title="Spalten ein- und ausblenden">☷ Spalten${hiddenCols(kind).size ? ` <span class="nav-count">${hiddenCols(kind).size} aus</span>` : ''}</button>${recCan(kind, true) ? `<button type="button" class="button primary" data-rec-new="${kind}">＋ ${esc(REC[kind].name)}</button>` : ''}</div>`;
 
   function openRecEditor(kind, rid = null, preset = {}) {
     const s = REC[kind], r = rid ? S.records.find(x => x.id === rid) : null, d = r ? r.data : preset;
@@ -2450,6 +2602,11 @@
     const t = e.target.closest('button, [data-day], [data-med-view], [data-book-toggle]'); if (!t) return;
     const d = t.dataset;
     if (t.closest('#auth-view, #pending-view')) return;
+    if (!t.closest('.new-wrap')) toggleNewMenu(false);
+    if (t.id === 'new-btn') return toggleNewMenu();
+    if (t.closest('#new-menu')) toggleNewMenu(false);
+    if (d.bbDuty !== undefined) return toggleDuty();
+    if (d.bbMenu !== undefined) { $('#sidebar').classList.add('open'); $('#sidebar-backdrop').classList.add('show'); return; }
     if (d.ovAdminTab) S.adminTab = d.ovAdminTab;
     if (d.page) { if (d.filter) { $('#member-filter').value = d.filter; } if ($('#modal').open) $('#modal').close(); go(d.page); return; }
     if (d.action === 'new-post') return openPostEditor();
@@ -2468,7 +2625,7 @@
       return;
     }
     if (d.category) { S.forumCat = d.category; return renderForum(); }
-    if (d.view) { S.calView = d.view; return renderCalendar(); }
+    if (d.view) { S.calView = d.view; try { localStorage.setItem('arr_cal_view', d.view); } catch {} return renderCalendar(); }
     if (d.tab) { S.adminTab = d.tab; return renderAdmin(); }
     // Beiträge
     if (d.postEdit) return openPostEditor(d.postEdit);
@@ -2521,8 +2678,8 @@
     if (d.eqHist) return showEquipHist(d.eqHist);
     if (d.produce) return doProduce(d.produce);
     if (d.sellNew !== undefined) return openSell();
-    if (d.navMove) { const o = navOrder(), i = o.indexOf(d.navK), j = i + Number(d.navMove); if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; return saveNavOrder(o); }
-    if (d.navReset !== undefined) return saveNavOrder([...NAV_DEFAULT]);
+    if (d.navMove) { const o = navFlat(navLayout()), i = o.indexOf(d.navK), j = i + Number(d.navMove); if (i < 0 || j < 1 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; return saveNavOrder(o); }
+    if (d.navReset !== undefined) return saveNavOrder(navDefaultFlat());
     if (d.absEdit) return openAbsenceEditor(d.absEdit);
     if (d.absDel) return askDeleteAbsence(d.absDel);
     if (d.absEnd) return endAbsence(d.absEnd);
@@ -2618,6 +2775,10 @@
     if (d.roleEdit) return openRoleEditor(d.roleEdit);
     if (d.roleDel) { if (!armed(t, '✓?')) return; const r = roleById(d.roleDel); if (await guarded(() => api.deleteRole(d.roleDel), `Rolle „${r?.name}“ gelöscht.`)) await reload(); return; }
     if (d.pickColor) { const inp = t.closest('form')?.querySelector('input[name=color]'); if (inp) inp.value = d.pickColor; return; }
+    if (d.notifF) { S.notifF = d.notifF; return renderNotifications(); }
+    if (d.cols) return openColsEditor(d.cols);
+    if (t.id === 'tour-again') return startTour(0);
+    if (d.permGroup !== undefined) { const box = t.closest('.perms'), ins = [...box.querySelectorAll('input[name=perm]:not([disabled])')]; const on = !ins.every(i => i.checked); ins.forEach(i => { i.checked = on; }); return; }
     if (d.permAll) { const on = d.permAll === '1'; t.closest('form')?.querySelectorAll('input[name=perm]:not([disabled])').forEach(i => { i.checked = on; }); return; }
   });
 
@@ -2663,6 +2824,7 @@
 
   document.addEventListener('change', async e => {
     const t = e.target;
+    if (t.id === 'cal-series') { try { localStorage.setItem('arr_cal_series', t.checked ? '1' : '0'); } catch {} return renderCalendar(); }
     if (t.dataset.a) {
       const uid = t.dataset.a, p = profileById(uid), was = p?.status;
       const ok = t.value
@@ -2695,6 +2857,7 @@
   });
   document.addEventListener('input', e => {
     const t = e.target;
+    if (t.matches?.('[data-perm-search]')) { const q = t.value.trim().toLowerCase(), root = t.closest('form') || document; root.querySelectorAll('.pgroups .perms').forEach(g => { const gm = g.querySelector('h4 span')?.textContent.toLowerCase().includes(q); let any = false; g.querySelectorAll('label').forEach(l => { const hit = !q || gm || l.textContent.toLowerCase().includes(q); l.classList.toggle('p-hide', !hit); any = any || hit; }); g.classList.toggle('p-hide', !any); }); return; }
     if (t.id === 'mem-search') { S.memQ = t.value; renderAdmin(); }
     if (t.id === 'w-search') { S.wQ = t.value; renderAdmin(); }
     if (t.id === 'log-search') { S.logQ = t.value; renderLog(); }
@@ -2738,6 +2901,12 @@
   $('#menu-toggle').addEventListener('click', () => { $('#sidebar').classList.add('open'); $('#sidebar-backdrop').classList.add('show'); });
   $('#mobile-close').addEventListener('click', closeSidebar);
   $('#sidebar-backdrop').addEventListener('click', closeSidebar);
+  $('#sidebar').addEventListener('click', e => {
+    const st = e.target.closest('.nav-star'); if (st) { e.preventDefault(); e.stopPropagation(); toggleFav(st.dataset.fav); return; }
+    const gh = e.target.closest('.nav-gh'); if (gh) { e.preventDefault(); e.stopPropagation(); toggleNavGroup(gh.dataset.navGroup); }
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleNewMenu(false); if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('tip')) { e.preventDefault(); showTip(e.target); } });
+  document.addEventListener('click', e => { const tp = e.target.closest('.tip'); if (tp && !tp.closest('#modal')) { e.preventDefault(); e.stopPropagation(); showTip(tp); } }, true);
   $('#member-search').addEventListener('input', renderMembers);
   $('#member-filter').addEventListener('change', renderMembers);
   ['#member-role-filter', '#member-rank-filter', '#member-qual-filter', '#member-sort'].forEach(sel => $(sel).addEventListener('change', renderMembers));
@@ -2923,6 +3092,8 @@
     else startRealtime();
     renderPresence();
     fromHash();
+    addPageHelp();
+    maybeTour();
   }
 
   if (preview) {

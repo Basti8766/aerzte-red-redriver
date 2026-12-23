@@ -99,3 +99,11 @@ Nach Änderungen an `app.js`, `styles.css` oder `config.js` die Versionsnummer `
 - Wiederkehrende Termine über `arr_event_series` (n-ter Wochentag im Monat, Zeitzone Europe/Berlin). `arr_fill_series()` trägt die nächsten 12 Monate ein; Cron `arr-fill-series` läuft täglich 03:07.
 - Vorbelegt: Oberarzt-Besprechung (1. Sonntag, 19 Uhr), Ärztebesprechung (2. Sonntag, 20 Uhr).
 - Enthält außerdem Notizzettel (`arr_notes`), `arr_birthdays()` und `arr_recent_production()`.
+
+### Bedienung vereinfacht (23.12.)
+- Menü in Gruppen (Team, Wissen, Pharmazie & Ausrüstung, Konto), einklappbar (pro Gerät gemerkt). ☆ heftet Einträge als Favoriten an (gespeichert im Profil, Feld `dashboard` als Eintrag `{id:"_fav"}`).
+- Verwaltung → Menü: Einträge per Ziehen auch zwischen Gruppen verschieben (`nav_order` mit Gruppen-Markern `gteam`, `gwissen`, `gpharma`).
+- Handy: Leiste unten (Übersicht, Favorit/Kalender, Dienst, Meldungen, Menü). Oben „＋ Neu“ für schnelle Einträge.
+- Verwaltung in Bereiche gruppiert; Rechte-Editor mit Suche und „Gruppe an/aus“.
+- Tabellen: „☷ Spalten“ (pro Gerät), auf dem Handy als Karten. ⓘ-Hilfe auf jeder Seite, Einführung beim ersten Login.
+- Benachrichtigungen mit Filtern und nach Tagen gruppiert; Kalender merkt sich Monat/Liste, feste Besprechungen ausblendbar.
