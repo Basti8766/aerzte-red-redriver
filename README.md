@@ -93,3 +93,9 @@ Nach Änderungen an `app.js`, `styles.css` oder `config.js` die Versionsnummer `
 - **v23:** Automatische Hinweise (Lager unter Soll, Abmeldung, Praxis unterbesetzt) mit Einstellungen; Bestellliste; Monatsbericht als PDF; Schnellsuche (Strg + K).
 - **v24:** Übersicht selbst einrichten (Kacheln ein-/ausblenden, Breite, doppelte Höhe, per Maus verschieben; pro Benutzer gespeichert), neue Kacheln, Übersicht in voller Bildschirmbreite.
 - **v25:** 8 weitere Kacheln: Schnellzugriff, Kassenstand, Offene Bestellungen, Verkäufe & Herstellungen, Neue Bewerbungen, Dienst-Rangliste, Geburtstage & Jubiläen, Notizzettel.
+
+### Wichtige Hinweise & feste Besprechungen (v26)
+- Kachel „Wichtige Hinweise“ oben auf der Übersicht (Rechte `notice_view` / `notice_edit`), Einträge mit ▲▼ sortierbar.
+- Wiederkehrende Termine über `arr_event_series` (n-ter Wochentag im Monat, Zeitzone Europe/Berlin). `arr_fill_series()` trägt die nächsten 12 Monate ein; Cron `arr-fill-series` läuft täglich 03:07.
+- Vorbelegt: Oberarzt-Besprechung (1. Sonntag, 19 Uhr), Ärztebesprechung (2. Sonntag, 20 Uhr).
+- Enthält außerdem Notizzettel (`arr_notes`), `arr_birthdays()` und `arr_recent_production()`.

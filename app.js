@@ -28,7 +28,7 @@
     duty_clock: 'Ein- und ausstempeln', duty_board: 'Sehen, wer im Dienst ist', duty_settings: 'Automatische Abmeldung einstellen', manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
     meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
     book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
-    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', alerts_receive: 'Automatische Hinweise erhalten', alerts_settings: 'Hinweise einstellen', report_pdf: 'Monatsbericht erstellen', quals_edit: 'Fachbereiche & Eid vergeben',
+    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', alerts_receive: 'Automatische Hinweise erhalten', alerts_settings: 'Hinweise einstellen', report_pdf: 'Monatsbericht erstellen', notice_view: 'Wichtige Hinweise ansehen', notice_edit: 'Wichtige Hinweise bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
     contacts_view: 'Kontakte ansehen', contacts_edit: 'Kontakte bearbeiten', partners_view: 'Kooperationen ansehen', partners_edit: 'Kooperationen bearbeiten',
     applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_view: 'Kündigungen ansehen', resign_edit: 'Kündigungen bearbeiten',
     pstock_view: 'Bestand ansehen', pstock_edit: 'Bestand bearbeiten', psale_view: 'Verkäufe ansehen', psale_edit: 'Verkäufe eintragen & bearbeiten',
@@ -41,6 +41,7 @@
     ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit']],
     ['Abmeldungen', ['absence_view', 'absence_self', 'absence_others']],
     ['Dienst', ['duty_clock', 'duty_board', 'duty_stats', 'duty_settings', 'manage_cities', 'duty_log', 'duty_edit', 'duty_delete_log']],
+    ['Wichtige Hinweise', ['notice_view', 'notice_edit']],
     ['Fachbereiche', ['quals_view', 'quals_edit']],
     ['Preisliste', ['prices_view', 'prices_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
@@ -367,6 +368,7 @@
       ['pharma_cash', { date: '08.11', staff: 'James Hunter', party: 'Lucky Horse Ranch', item: '50x Tierwasser, 50x Tierfutter', delivered: true, paid: true, income: 300 }],
       ['pharma_cash', { date: '12.11', staff: 'Rose Claymore', party: 'Katelyn Slade', item: '2000x Schwefel', ordered: true, expense: 1200 }],
       ['pharma_collect', { item: 'Orangen', amount: '500', who: 'Florence' }],
+      ['notice', { title: 'Feldübungen', text: 'Nur wenn mindestens 3 Ärzte im Dienst sind!' }], ['notice', { title: 'Natives', text: 'Nicht mit einer Spritze aufwecken, sondern mit Riechsalz.' }],
       ['recipe', { name: 'Hustensaft', yield: 1, cost: 3.25, ingredients: [{ qty: 1, item: 'Sauberes Trinkwasser' }, { qty: 2, item: 'Kamille' }, { qty: 1, item: 'Fenchel' }] }], ['recipe', { name: 'Morphintabletten', yield: 5, cost: 2, ingredients: [{ qty: 2, item: 'Schlafmohn' }, { qty: 1, item: 'Bandagen' }] }],
       ['price', { section: 'Verkauf', name: 'Tabletten ASS', price: 5 }], ['price', { section: 'Verkauf', name: 'Tierverband', price: 18, note: 'Nur von Tierärzten' }], ['price', { section: 'Verkauf', name: 'Seife', price: 1.75 }], ['price', { section: 'Behandlung', name: 'Spritze & Bandage', price: 40, note: 'bei Bewusstlosigkeit' }], ['price', { section: 'Einkauf', name: 'Agave', price: 0.35 }], ['price', { section: 'Einkauf', name: 'Stoff', price: 3 }],
       ['horse', { name: 'Anis', sex: 'Hengst', stall: '46545', status: 'Im Stall', info: '11 Jahre' }], ['horse', { name: 'Henry', sex: 'Hengst', stall: '106275', status: 'Im Einsatz', recipient: 'Kate Brown', issued_at: '20.04.1899', issued_by: 'Rosie' }],
@@ -654,7 +656,7 @@
     $('#news-list').innerHTML = news.map((p, i) => `<button class="news-item" data-post="${p.id}"><div class="news-date ${i ? 'muted-date' : ''}"><b>${fmt(p.created_at, { day: '2-digit' })}</b><span>${fmt(p.created_at, { month: 'short' }).replace('.', '').toUpperCase()}</span></div><div><span class="tag ${CATS[p.category].cls}">${p.pinned ? '⚑ ' : ''}${CATS[p.category].tag}</span><h4>${esc(p.title)}</h4><p>${esc(p.body.length > 160 ? p.body.slice(0, 160) + ' …' : p.body)}</p><small>Von ${esc(nameOf(p.author_id))} · ${rel(p.created_at)} · ${S.replyCounts[p.id] || 0} Antworten</small></div></button>`).join('')
       || `<p class="muted empty-line">Noch keine Beiträge. ${can('forum_new') ? 'Schreib den ersten!' : ''}</p>`;
     const up = upcoming().slice(0, 3);
-    $('#upcoming-list').innerHTML = up.map((e, i) => `<button class="event-row" data-event="${e.id}"><div class="event-day"><b>${fmt(e.starts_at, { day: '2-digit' })}</b><span>${fmt(e.starts_at, { month: 'short' }).replace('.', '').toUpperCase()}</span></div><div class="event-info"><b>${esc(e.title)}</b><span>${dayLabel(e.starts_at)} · ${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} Uhr</span><small>${esc(e.location || 'Ort folgt')}</small></div><span class="event-dot ${i ? 'gold-dot' : ''}"></span></button>`).join('')
+    $('#upcoming-list').innerHTML = up.map((e, i) => `<button class="event-row" data-event="${e.id}"><div class="event-day"><b>${fmt(e.starts_at, { day: '2-digit' })}</b><span>${fmt(e.starts_at, { month: 'short' }).replace('.', '').toUpperCase()}</span></div><div class="event-info"><b>${esc(e.title)}${e.series_id ? ' <small class="muted" title="Fester Termin, wiederholt sich monatlich">🔁</small>' : ''}</b><span>${dayLabel(e.starts_at)} · ${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} Uhr</span><small>${esc(e.location || (e.series_id ? 'Fester Termin' : 'Ort folgt'))}</small></div><span class="event-dot ${i ? 'gold-dot' : ''}"></span></button>`).join('')
       || '<p class="muted empty-line">Keine anstehenden Termine.</p>';
   }
 
@@ -1606,15 +1608,16 @@
   }
 
   // ───────────── Übersicht: eigene Kacheln ─────────────
-  const TILES = { duty: 'Im Dienst', resp: 'Zuständigkeiten', hero: 'Begrüßung', stats: 'Kennzahlen', news: 'Neuigkeiten', upcoming: 'Demnächst', online: 'Gerade im Portal', mytime: 'Meine Dienstzeit', absent: 'Abgemeldet', lowstock: 'Lager unter Soll', staffing: 'Praxis-Besetzung', myequip: 'Meine Ausrüstung', cash: 'Kassenstand', pharmalog: 'Verkäufe & Herstellungen', orders: 'Offene Bestellungen', applicants: 'Neue Bewerbungen', ranking: 'Dienst-Rangliste', dates: 'Geburtstage & Jubiläen', note: 'Notizzettel', quick: 'Schnellzugriff' };
-  const DEF_LAYOUT = [{ id: 'duty', w: 12 }, { id: 'resp', w: 12 }, { id: 'hero', w: 12 }, { id: 'stats', w: 12 }, { id: 'news', w: 8, t: 1 }, { id: 'upcoming', w: 4 }, { id: 'online', w: 4 },
+  const TILES = { notices: 'Wichtige Hinweise', duty: 'Im Dienst', resp: 'Zuständigkeiten', hero: 'Begrüßung', stats: 'Kennzahlen', news: 'Neuigkeiten', upcoming: 'Demnächst', online: 'Gerade im Portal', mytime: 'Meine Dienstzeit', absent: 'Abgemeldet', lowstock: 'Lager unter Soll', staffing: 'Praxis-Besetzung', myequip: 'Meine Ausrüstung', cash: 'Kassenstand', pharmalog: 'Verkäufe & Herstellungen', orders: 'Offene Bestellungen', applicants: 'Neue Bewerbungen', ranking: 'Dienst-Rangliste', dates: 'Geburtstage & Jubiläen', note: 'Notizzettel', quick: 'Schnellzugriff' };
+  const DEF_LAYOUT = [{ id: 'notices', w: 12 }, { id: 'duty', w: 12 }, { id: 'resp', w: 12 }, { id: 'hero', w: 12 }, { id: 'stats', w: 12 }, { id: 'news', w: 8, t: 1 }, { id: 'upcoming', w: 4 }, { id: 'online', w: 4 },
     { id: 'mytime', w: 4, h: 1 }, { id: 'absent', w: 4, h: 1 }, { id: 'lowstock', w: 4, h: 1 }, { id: 'staffing', w: 4, h: 1 }, { id: 'myequip', w: 4, h: 1 },
     { id: 'quick', w: 12, h: 1 }, { id: 'cash', w: 4, h: 1 }, { id: 'orders', w: 4, h: 1 }, { id: 'pharmalog', w: 4, h: 1 }, { id: 'applicants', w: 4, h: 1 }, { id: 'ranking', w: 4, h: 1 }, { id: 'dates', w: 4, h: 1 }, { id: 'note', w: 4, h: 1 }];
   const W_OPTS = [[3, '¼'], [4, '⅓'], [6, '½'], [8, '⅔'], [12, 'voll']];
   function layoutOf(src) {
     const saved = (Array.isArray(src) ? src : []).filter(x => TILES[x?.id]).map(x => ({ id: x.id, w: [3, 4, 6, 8, 12].includes(x.w) ? x.w : 4, t: x.t ? 1 : 0, h: x.h ? 1 : 0 }));
     const ids = new Set(saved.map(x => x.id));
-    return [...saved, ...DEF_LAYOUT.filter(x => !ids.has(x.id)).map(x => ({ t: 0, h: 0, ...x }))];
+    const miss = DEF_LAYOUT.filter(x => !ids.has(x.id)).map(x => ({ t: 0, h: 0, ...x }));
+    return [...miss.filter(x => x.id === 'notices'), ...saved, ...miss.filter(x => x.id !== 'notices')];
   }
   const curLayout = () => S.ovEdit ? S.ovDraft : layoutOf(S.dashboard);
   function tileEmpty(el) { const main = el.querySelector(':scope > :not(.ov-ctrl)'); return !main || main.classList.contains('hidden'); }
@@ -1659,6 +1662,11 @@
     const now = new Date(), key = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
     const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
     const tileOn = id => { const l = curLayout().find(x => x.id === id); return S.ovEdit || (l && !l.h); };
+    // 0 Wichtige Hinweise
+    if ($('#ov-notices')) {
+      const list = recsOf('notice'), edit = recCan('notice', true);
+      set('#ov-notices', (list.length ? `<ol class="notice-list">${list.map((r, i) => `<li><div class="notice-body"><b>${esc(r.data.title || '')}</b><span>${esc(r.data.text || '')}</span></div>${edit ? `<div class="row-actions"><button type="button" class="icon-button small-icon" data-rec-move="-1" data-rec-id="${r.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="icon-button small-icon" data-rec-move="1" data-rec-id="${r.id}" aria-label="Nach unten" ${i === list.length - 1 ? 'disabled' : ''}>▼</button><button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div>` : ''}</li>`).join('')}</ol>` : '<p class="muted empty-line">Keine Hinweise eingetragen.</p>') + (edit ? '<button type="button" class="button ghost wide" data-rec-new="notice">＋ Hinweis hinzufügen</button>' : ''));
+    }
     // 1 Kassenstand
     if ($('#ov-cash')) {
       const all = recsOf('pharma_cash'), sum = (l, k) => l.reduce((s, r) => s + (Number(r.data[k]) || 0), 0), mon = all.filter(r => monthOfText(r.data.date || r.data.order_date, r.created_at) === key);
@@ -2104,6 +2112,7 @@
     horse: { name: 'Pferd', view: 'horses_view', edit: 'horses_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('sex', 'Geschlecht', 'select', { opts: ['Stute', 'Hengst', 'Wallach'] }), F('stall', 'Stall-ID'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von'), F('info', 'Infos', 'area')], cols: ['name', 'sex', 'stall', 'status', 'recipient', 'issued_at', 'issued_by', 'info'] },
     carriage: { name: 'Kutsche', view: 'carriages_view', edit: 'carriages_edit', title: r => r.name, fields: [F('name', 'Kutsche', 'text', { req: true }), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von')], cols: ['name', 'status', 'recipient', 'issued_at', 'issued_by'] },
     price: { name: 'Preis', view: 'prices_view', edit: 'prices_edit', title: r => r.name, fields: [F('section', 'Bereich', 'select', { opts: ['Verkauf', 'Behandlung', 'Einkauf'], req: true }), F('name', 'Artikel / Leistung', 'text', { req: true }), F('price', 'Preis ($)', 'money', { req: true }), F('note', 'Hinweis', 'text', { ph: 'z. B. Nur von Tierärzten' })], cols: ['name', 'price', 'note'] },
+    notice: { name: 'Hinweis', view: 'notice_view', edit: 'notice_edit', title: r => r.title, fields: [F('title', 'Überschrift', 'text', { req: true, ph: 'z. B. Feldübungen' }), F('text', 'Hinweis', 'area', { req: true })], cols: ['title', 'text'] },
     recipe: { name: 'Rezept', view: 'precipe_view', edit: 'precipe_edit', title: r => r.name, fields: [F('name', 'Produkt', 'text', { req: true })], cols: ['name'] },
     weapon: { name: 'Waffe', view: 'weapons_view', edit: 'weapons_edit', title: r => [r.model, r.serial].filter(Boolean).join(' · ') || 'Waffe', fields: [F('model', 'Modell', 'select', { opts: ['Navy', 'LeMat', 'Cattleman', 'Schofield', 'Volcanic', 'Mauser'], free: true }), F('serial', 'Seriennummer'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('approved_by', 'Genehmigt von')], cols: ['model', 'serial', 'status', 'recipient', 'issued_at', 'approved_by'] }
   };

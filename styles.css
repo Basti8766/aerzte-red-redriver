@@ -555,3 +555,12 @@ body.light .price-hint{background:#fbf1dc;color:#7a5410}
 .quick-btn{padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:13px;text-align:left;cursor:pointer}
 .quick-btn:hover{border-color:#2f9a63;background:#123a2744}
 .ov-rank{width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--text);font:inherit;cursor:pointer;text-align:left}
+
+.notice-panel{border-color:rgba(222,11,53,.35)}
+.notice-list{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:8px}
+.notice-list li{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid #23333b;border-radius:10px;background:rgba(255,255,255,.02);counter-increment:n}
+.notice-list li::before{content:counter(n);flex:0 0 24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(222,11,53,.18);color:#ff8aa0;font-weight:700;font-size:12px}
+.notice-body{flex:1;display:flex;flex-direction:column;gap:3px;font-size:13px;min-width:0}
+.notice-body span{color:var(--muted);white-space:pre-wrap}
+.notice-list .row-actions{flex-shrink:0}
+.notice-panel .button.wide{margin-top:10px}

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=202612222255">
+  <link rel="stylesheet" href="styles.css?v=202612230821">
 </head>
 <body>
   <div id="boot" class="boot"><div class="brand-mark large-mark"><span class="brand-star">✦</span><span>ÄRR</span></div></div>
@@ -101,6 +101,7 @@
           <div class="page-heading"><div><p class="eyebrow">NEW HANOVER TERRITORY</p><h1><span id="greeting">Guten Tag</span>, <span id="welcome-name">Doktor</span></h1><p class="muted">Willkommen zurück im Ärzteportal.</p></div><div class="ov-head-actions"><button type="button" class="button ghost" data-ov-edit>⚙ Übersicht anpassen</button><button class="button secondary needs-calendar" data-action="new-event">＋ Termin planen</button></div></div>
           <div class="ov-editbar hidden" id="ov-editbar"><span><b>Übersicht anpassen</b> – Kacheln mit ⠿ ziehen oder mit ▲▼ verschieben, Größe wählen, mit 👁 ein- und ausblenden.</span><span class="ov-editbar-actions"><button type="button" class="button ghost" data-ov-reset>Standard wiederherstellen</button><button type="button" class="button primary" data-ov-done>Fertig</button></span></div>
           <div class="ov-grid" id="ov-grid">
+            <div class="ov-tile" data-tile="notices" data-tile-need="notice_view"><article class="panel ov-panel notice-panel"><div class="panel-head"><div><p class="eyebrow">BITTE BEACHTEN</p><h3>Wichtige Hinweise</h3></div></div><div id="ov-notices"></div></article></div>
             <div class="ov-tile" data-tile="duty" data-tile-need="duty_board"><div class="panel duty-board" id="duty-board"></div></div>
             <div class="ov-tile" data-tile="resp" data-tile-need="resp_view"><div class="panel resp-board hidden" id="resp-board"></div></div>
             <div class="ov-tile" data-tile="hero"><div class="hero-card"><div class="hero-copy"><span class="pill live-pill"><i></i> <span id="hero-pill">DIENSTBEREIT</span></span><h2 id="hero-title">Ein ruhiger Dienst<br>beginnt mit Überblick.</h2><p id="hero-text">Behalte Termine, Neuigkeiten und dein Team im Blick.</p><button class="text-action" data-page="forum">Zum Schwarzen Brett <span>↗</span></button></div><div class="hero-seal"><span>✦</span><b>ÄRR</b><small>MEDICAL SERVICE<br>EST. 1899</small></div><div class="hero-sun"></div></div></div>
@@ -163,7 +164,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="modal" class="modal"><form method="dialog" id="modal-form"><div class="modal-head"><div><p class="eyebrow" id="modal-eyebrow">ÄRR PORTAL</p><h2 id="modal-title">Neuer Eintrag</h2></div><button class="icon-button" value="cancel" formnovalidate aria-label="Schließen">×</button></div><div id="modal-fields"></div><div class="modal-actions" id="modal-actions"><button class="button ghost" value="cancel" formnovalidate id="modal-cancel">Abbrechen</button><button class="button primary" id="modal-submit" value="default">Speichern</button></div></form></dialog>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
-  <script src="config.js?v=202612222255"></script>
-  <script src="app.js?v=202612222255"></script>
+  <script src="config.js?v=202612230821"></script>
+  <script src="app.js?v=202612230821"></script>
 </body>
 </html>
