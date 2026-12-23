@@ -231,7 +231,7 @@
     async sell(o) { return run(db.rpc('arr_sell', { p_price: o.price, p_qty: o.qty, p_buyer: o.buyer || null, p_stock: o.stock || null, p_cash: !!o.cash })); },
     async dutyStats(from, to) { return run(db.rpc('arr_duty_stats', { p_from: from, p_to: to })); },
     async saveNote(b) { return run(db.rpc('arr_save_note', { p_body: b })); },
-    async blSave(id, f) { return run(db.rpc('arr_blacklist_save', { p_id: id || null, p_name: f.name, p_reason: f.reason, p_level: f.level, p_features: f.features || null, p_until: f.until || null })); },
+    async blSave(id, f) { return run(db.rpc('arr_blacklist_save', { p_id: id || null, p_name: f.name, p_reason: f.reason, p_level: f.level, p_features: f.features || null, p_until: f.until || null, p_tg: f.tg || null })); },
     async blDecide(id, ok, note) { return run(db.rpc('arr_blacklist_decide', { p_id: id, p_approve: ok, p_note: note || null })); },
     async blDelete(id) { return run(db.rpc('arr_blacklist_delete', { p_id: id })); },
     async staffFile(u) { return run(db.rpc('arr_staff_file', { p_user: u })); },
@@ -367,7 +367,7 @@
     ];
     let mockDash = null, mockNote = '';
     const mockFile = {};
-    const blacklist = [{ id: 'bl1', name: 'Silas Mercer', reason: 'Hat in Valentine einen Arzt bedroht und die Rechnung nicht bezahlt.', level: 'no_treat', features: 'Narbe am Kinn, schwarzer Hut', valid_until: null, status: 'active', created_by: 'u1', created_at: iso(now - 9 * D), decided_by: 'u1', decided_at: iso(now - 9 * D) }, { id: 'bl2', name: 'Martha Doyle', reason: 'Zahlt regelmäßig nicht.', level: 'prepay', features: null, valid_until: iso(now + 20 * D).slice(0, 10), status: 'active', created_by: 'u2', created_at: iso(now - 3 * D), decided_by: 'u1', decided_at: iso(now - 2 * D) }, { id: 'bl3', name: 'Jeb „Rattle“ Hollis', reason: 'Wurde in Saint Denis mit gestohlenen Medikamenten erwischt.', level: 'caution', features: null, valid_until: null, status: 'pending', created_by: 'u3', created_at: iso(now - 5 * H), decided_by: null, decided_at: null }];
+    const blacklist = [{ id: 'bl1', tg: '6612', name: 'Silas Mercer', reason: 'Hat in Valentine einen Arzt bedroht und die Rechnung nicht bezahlt.', level: 'no_treat', features: 'Narbe am Kinn, schwarzer Hut', valid_until: null, status: 'active', created_by: 'u1', created_at: iso(now - 9 * D), decided_by: 'u1', decided_at: iso(now - 9 * D) }, { id: 'bl2', name: 'Martha Doyle', reason: 'Zahlt regelmäßig nicht.', level: 'prepay', features: null, valid_until: iso(now + 20 * D).slice(0, 10), status: 'active', created_by: 'u2', created_at: iso(now - 3 * D), decided_by: 'u1', decided_at: iso(now - 2 * D) }, { id: 'bl3', name: 'Jeb „Rattle“ Hollis', reason: 'Wurde in Saint Denis mit gestohlenen Medikamenten erwischt.', level: 'caution', features: null, valid_until: null, status: 'pending', created_by: 'u3', created_at: iso(now - 5 * H), decided_by: null, decided_at: null }];
     const absences = [{ id: 'ab1', user_id: 'u2', date_from: iso(now - D).slice(0, 10), date_until: iso(now + 5 * D).slice(0, 10), reason: 'Urlaub', created_at: iso(now) }, { id: 'ab2', user_id: 'u4', date_from: iso(now + 10 * D).slice(0, 10), date_until: iso(now + 14 * D).slice(0, 10), reason: 'Familie', created_at: iso(now) }];
     const records = [
       ['contact', { group: 'Army of the United States', sub: 'Fort Wallace', rank: 'Colonel', name: 'Josie Roberts', tg: '13038', prio: true }],
@@ -428,7 +428,7 @@
       async saveNavOrder(order) { settings.nav_order = order; },
       async saveDashboard(l) { mockDash = l; },
       async saveNote(b) { mockNote = b; }, async loadNote() { return mockNote; },
-      async blSave(bid, f) { const ed = can('blacklist_edit'); if (bid) { Object.assign(blacklist.find(x => x.id === bid), { name: f.name, reason: f.reason, level: f.level, features: f.features || null, valid_until: f.until || null }); return; } blacklist.unshift({ id: id(), name: f.name, reason: f.reason, level: f.level, features: f.features || null, valid_until: f.until || null, status: ed ? 'active' : 'pending', created_by: ME, created_at: iso(Date.now()), decided_by: ed ? ME : null, decided_at: ed ? iso(Date.now()) : null }); },
+      async blSave(bid, f) { const ed = can('blacklist_edit'); if (bid) { Object.assign(blacklist.find(x => x.id === bid), { name: f.name, reason: f.reason, level: f.level, features: f.features || null, valid_until: f.until || null, tg: f.tg || null }); return; } blacklist.unshift({ id: id(), name: f.name, reason: f.reason, level: f.level, features: f.features || null, tg: f.tg || null, valid_until: f.until || null, status: ed ? 'active' : 'pending', created_by: ME, created_at: iso(Date.now()), decided_by: ed ? ME : null, decided_at: ed ? iso(Date.now()) : null }); },
       async blDecide(bid, ok, note) { Object.assign(blacklist.find(x => x.id === bid), { status: ok ? 'active' : 'rejected', decided_by: ME, decided_at: iso(Date.now()), decision_note: note || null }); },
       async blDelete(bid) { const i = blacklist.findIndex(x => x.id === bid); if (i >= 0) blacklist.splice(i, 1); },
       async staffFile(u) { const p = profiles.find(x => x.id === u); return clone({ joined: p?.created_at || iso(now - 120 * D), last_seen: iso(now - H), duty: { d7: 41400, d30: 152000, total: 402000, count: 37, last: iso(now - 20 * H) }, cities: [{ name: 'Valentine', secs: 250000 }, { name: 'Saint Denis', secs: 152000 }], warnings: [], absences: [{ from: '2026-12-10', until: '2026-12-14', reason: 'Urlaub' }], history: [{ at: iso(now - 30 * D), by: 'Mary-Beth', action: 'hat einen Rang zugewiesen:', detail: 'Oberarzt' }, { at: iso(now - 90 * D), by: 'Mary-Beth', action: 'hat freigeschaltet:', detail: p?.display_name }], notes: mockFile[u] || [] }); },
@@ -2088,11 +2088,12 @@
     modal({ eyebrow: 'BLACKLIST', title: b ? 'Eintrag bearbeiten' : ed ? 'Auf die Blacklist setzen' : 'Für die Blacklist vorschlagen', submit: b ? 'Speichern' : ed ? 'Eintragen' : 'Vorschlag senden',
       body: `${!b && !ed ? '<p class="muted admin-hint">Dein Vorschlag wird erst sichtbar, wenn ihn jemand mit dem Recht „Blacklist bearbeiten“ freigibt. Du bekommst eine Meldung, sobald entschieden wurde.</p>' : ''}
         <label class="field">Name (Charakter)<input name="name" required maxlength="80" value="${esc(b?.name || '')}" placeholder="z. B. Silas Mercer"></label>
+        <label class="field">TG-Nummer <small class="muted">(optional)</small><input name="tg" maxlength="20" inputmode="numeric" value="${esc(b?.tg || '')}" placeholder="z. B. 4711"></label>
         <label class="field">Stufe<select class="select-box" name="level">${Object.entries(BL_LEVELS).map(([k, [ic, l]]) => `<option value="${k}" ${(b?.level || 'no_treat') === k ? 'selected' : ''}>${ic} ${l}</option>`).join('')}</select></label>
         <label class="field">Grund<textarea name="reason" required maxlength="1500" rows="3" placeholder="Was ist passiert? Wann und wo?">${esc(b?.reason || '')}</textarea></label>
         <label class="field">Erkennungsmerkmale <small class="muted">(optional)</small><input name="features" maxlength="500" value="${esc(b?.features || '')}" placeholder="z. B. Narbe am Kinn, Bande, Pferd …"></label>
         <label class="field">Gültig bis <small class="muted">(leer = unbefristet)</small><input type="date" name="until" value="${esc(b?.valid_until || '')}"></label>`,
-      onSubmit: async fd => { const f = { name: String(fd.get('name') || '').trim(), reason: String(fd.get('reason') || '').trim(), level: fd.get('level'), features: String(fd.get('features') || '').trim(), until: fd.get('until') || null };
+      onSubmit: async fd => { const f = { name: String(fd.get('name') || '').trim(), reason: String(fd.get('reason') || '').trim(), level: fd.get('level'), features: String(fd.get('features') || '').trim(), tg: String(fd.get('tg') || '').trim(), until: fd.get('until') || null };
         const ok = await guarded(() => api.blSave(b?.id, f), b ? 'Gespeichert ✓' : ed ? 'Auf die Blacklist gesetzt' : 'Vorschlag gesendet – wartet auf Freigabe'); if (ok) { await reload(); if (S.page !== 'blacklist') go('blacklist'); } return !!ok; } });
   }
   function decideBl(bid, approve) {
@@ -2108,11 +2109,11 @@
     const actions = mode === 'pending' ? `<button type="button" class="button primary sm-btn" data-bl-ok="${b.id}">✓ Freigeben</button><button type="button" class="button ghost sm-btn" data-bl-edit="${b.id}">Bearbeiten</button><button type="button" class="button ghost sm-btn danger-text" data-bl-no="${b.id}">✗ Ablehnen</button>`
       : mode === 'mine' ? (b.status === 'pending' ? `<button type="button" class="text-action danger-text" data-bl-del="${b.id}">Zurückziehen</button>` : '')
       : ed ? `<button type="button" class="icon-button small-icon" data-bl-edit="${b.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-bl-del="${b.id}" title="Entfernen" aria-label="Entfernen">🗑</button>` : '';
-    return `<article class="panel bl-card ${cls} ${exp ? 'bl-expired' : ''}"><div class="bl-level"><span>${ic}</span></div><div class="bl-main"><div class="bl-top"><h3>${esc(b.name)}</h3><span class="tag ${cls}">${l}</span>${exp ? '<span class="tag">abgelaufen</span>' : b.valid_until ? `<span class="tag">bis ${fmtDay(b.valid_until)}</span>` : ''}${status}</div><p>${esc(b.reason)}</p>${b.features ? `<p class="muted bl-feat">Merkmale: ${esc(b.features)}</p>` : ''}<small class="muted">${meta}</small></div>${actions ? `<div class="bl-actions">${actions}</div>` : ''}</article>`;
+    return `<article class="panel bl-card ${cls} ${exp ? 'bl-expired' : ''}"><div class="bl-level"><span>${ic}</span></div><div class="bl-main"><div class="bl-top"><h3>${esc(b.name)}</h3>${b.tg ? `<span class="tag bl-tg">TG ${esc(b.tg)}</span>` : ''}<span class="tag ${cls}">${l}</span>${exp ? '<span class="tag">abgelaufen</span>' : b.valid_until ? `<span class="tag">bis ${fmtDay(b.valid_until)}</span>` : ''}${status}</div><p>${esc(b.reason)}</p>${b.features ? `<p class="muted bl-feat">Merkmale: ${esc(b.features)}</p>` : ''}<small class="muted">${meta}</small></div>${actions ? `<div class="bl-actions">${actions}</div>` : ''}</article>`;
   }
   function renderBlacklist() {
     const ed = can('blacklist_edit'), view = can('blacklist_view') || ed, sug = can('blacklist_suggest');
-    const q = S.blQ.trim().toLowerCase(), match = b => !q || [b.name, b.reason, b.features].some(x => (x || '').toLowerCase().includes(q));
+    const q = S.blQ.trim().toLowerCase(), match = b => !q || [b.name, b.reason, b.features, b.tg].some(x => (x || '').toLowerCase().includes(q));
     const active = S.blacklist.filter(b => b.status === 'active' && match(b) && (S.blLevel === 'all' || (S.blLevel === 'expired' ? blExpired(b) : b.level === S.blLevel && !blExpired(b))))
       .sort((a, b) => (blExpired(a) - blExpired(b)) || a.name.localeCompare(b.name, 'de'));
     const pending = ed ? S.blacklist.filter(b => b.status === 'pending') : [];
@@ -2122,7 +2123,7 @@
     $('#bl-body').innerHTML = `
       ${pending.length ? `<section class="bl-section"><p class="eyebrow">OFFENE VORSCHLÄGE · ${pending.length}</p>${pending.map(b => blCard(b, 'pending')).join('')}</section>` : ''}
       ${mine.length ? `<section class="bl-section"><p class="eyebrow">DEINE VORSCHLÄGE</p>${mine.map(b => blCard(b, 'mine')).join('')}</section>` : ''}
-      ${view ? `<section class="bl-section"><div class="toolbar wrap-tools"><label class="search-box wide-search"><span>⌕</span><input data-bl-search value="${esc(S.blQ)}" placeholder="Name, Grund oder Merkmal suchen …"></label></div>
+      ${view ? `<section class="bl-section"><div class="toolbar wrap-tools"><label class="search-box wide-search"><span>⌕</span><input data-bl-search value="${esc(S.blQ)}" placeholder="Name, TG, Grund oder Merkmal suchen …"></label></div>
         <div class="chip-row">${[['all', 'Alle', all.length], ['no_treat', '⛔ Keine Behandlung', cnt('no_treat')], ['prepay', '＄ Vorkasse', cnt('prepay')], ['caution', '⚠ Vorsicht', cnt('caution')], ['expired', 'Abgelaufen', cnt('expired')]].filter(([k, , c]) => k === 'all' || c).map(([k, l, c]) => `<button type="button" class="chip-btn ${S.blLevel === k ? 'active' : ''}" data-bl-level="${k}">${l} <span class="nav-count">${c}</span></button>`).join('')}</div>
         ${active.map(b => blCard(b, 'list')).join('') || `<div class="panel empty-panel">${q || S.blLevel !== 'all' ? 'Keine Treffer.' : 'Die Blacklist ist leer. 🎉'}</div>`}</section>`
         : `<div class="panel empty-panel">Du darfst die Blacklist nicht ansehen, kannst aber Personen vorschlagen. Die Leitung entscheidet darüber.</div>`}`;
