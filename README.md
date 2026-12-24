@@ -126,3 +126,8 @@ Nach Änderungen an `app.js`, `styles.css` oder `config.js` die Versionsnummer `
 - **Umfragen:** `arr_polls`, `arr_poll_votes`, RPCs `arr_poll_*`; Recht `polls_create`.
 - **Aktivitäts-Warnung:** `arr_inactive_members()`, Einstellung `arr_settings.inactive_days`; Recht `activity_view`.
 - **Urkunden** (jsPDF, Recht `cert_create`), **Inventur** (`arr_inventories`, `arr_inventory_save`, Recht `inventory`), **Charakterbild** (öffentlicher Speicher `arr-avatars`, `arr_profiles.avatar_url`), **Diagnose-Hilfe** (Lehrbuch), **Was ist neu?** (Liste `NEWS` in `app.js` – bei jedem Update ergänzen), **Dokumente** (Datensatz-Art `document`, Rechte `docs_view`/`docs_edit`).
+
+## Version 33 – Testkonten mit Rückgängig-Funktion
+`supabase/rights_v33.sql` ausführen. Nur der Owner kann unter Verwaltung → Berichte → Testkonten ein Mitglied als Testkonto markieren.
+Alle Änderungen eines Testkontos (inkl. Folgen wie Benachrichtigungen) werden in `arr_undo_log` mit altem Stand gespeichert und können je Aktion oder komplett zurückgenommen werden (Recht `test_undo`). Bei späteren Änderungen durch andere wird nichts überschrieben (Konflikt).
+Neue Tabellen später mit `select public.arr_undo_attach_all();` einbinden.
