@@ -278,6 +278,7 @@
     async saveBookChapter(c) { return run(db.rpc('arr_save_book_chapter', { p_id: c.id || null, p_name: c.name, p_intro: c.intro || null })); },
     async deleteBookChapter(id) { return run(db.rpc('arr_delete_book_chapter', { p_id: id })); },
     async reorderBookChapters(ids) { return run(db.rpc('arr_reorder_book_chapters', { p_ids: ids })); },
+    async saveSynonyms(list) { return run(db.rpc('arr_save_synonyms', { p: list })); },
     async saveBookEntry(e) { const { id, ...p } = e; return run(db.rpc('arr_save_book_entry', { p_id: id || null, p })); },
     async deleteBookEntry(id) { return run(db.rpc('arr_delete_book_entry', { p_id: id })); },
     async reorderBookEntries(cid, ids) { return run(db.rpc('arr_reorder_book_entries', { p_chapter: cid, p_ids: ids })); },
@@ -431,6 +432,7 @@
       async saveBookChapter(c) { if (c.id) { Object.assign(bookCh.find(x => x.id === c.id), { name: c.name, intro: c.intro || null }); return c.id; } const n = { id: id(), name: c.name, intro: c.intro || null, sort: Math.max(0, ...bookCh.map(x => x.sort)) + 1 }; bookCh.push(n); return n.id; },
       async deleteBookChapter(cid) { bookCh.splice(bookCh.findIndex(x => x.id === cid), 1); for (let i = bookEn.length - 1; i >= 0; i--) if (bookEn[i].chapter_id === cid) bookEn.splice(i, 1); },
       async reorderBookChapters(ids) { ids.forEach((x, i) => { bookCh.find(c => c.id === x).sort = i + 1; }); },
+      async saveSynonyms(list) { settings.diag_synonyms = list; },
       async saveBookEntry(e) { if (e.id) { const x = bookEn.find(y => y.id === e.id); if (x.chapter_id !== e.chapter_id) x.sort = Math.max(0, ...bookEn.filter(y => y.chapter_id === e.chapter_id).map(y => y.sort)) + 1; Object.assign(x, e); return e.id; } const n = { ...e, id: id(), sort: Math.max(0, ...bookEn.filter(y => y.chapter_id === e.chapter_id).map(y => y.sort)) + 1 }; bookEn.push(n); return n.id; },
       async deleteBookEntry(eid) { bookEn.splice(bookEn.findIndex(x => x.id === eid), 1); },
       async reorderBookEntries(cid, ids) { ids.forEach((x, i) => { bookEn.find(e => e.id === x).sort = i + 1; }); },
@@ -1125,6 +1127,7 @@
   }
   function renderBook() {
     const el = $('#book-body'); if (!el) return;
+    if ($('#diag-head') && !$('#diag-head').innerHTML) renderDiag();
     const edit = can('book_edit'), chs = bookChapters();
     $('#book-new-ch')?.classList.toggle('hidden', !edit); $('#book-new-en')?.classList.toggle('hidden', !edit || !chs.length);
     if (!S.bookSel || !chs.some(c => c.id === S.bookSel)) S.bookSel = chs[0]?.id || null;
@@ -1178,11 +1181,12 @@
       eyebrow: 'LEHRBUCH', title: e ? 'Eintrag bearbeiten' : 'Neuer Eintrag', submit: e ? 'Speichern' : 'Anlegen',
       body: `<div class="form-grid"><label class="field">Kapitel<select class="select-box" name="chapter_id">${chs.map(c => `<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label><label class="field">Titel<input name="title" maxlength="200" required value="${esc((e?.title || '').replace(/\n/g, ' '))}" placeholder="z. B. Streifschuss"></label></div>
         <p class="muted admin-hint">Tipp: Zeilen mit „1.“ werden als Schritte, mit „➔“ als Unterpunkte und mit „•“ oder „-“ als Aufzählung angezeigt. Zeilen mit „:“ am Ende werden Zwischenüberschriften.</p>
+        <label class="field">Dringlichkeit <small class="muted">(für die Diagnose-Hilfe)</small><select class="select-box" name="urgency"><option value="">– nicht festgelegt –</option>${Object.entries(URG).map(([k, [ic, l]]) => `<option value="${k}" ${e?.urgency === k ? 'selected' : ''}>${ic} ${l}</option>`).join('')}</select></label>
         <label class="field">🩺 Symptome & Erkennen<textarea name="symptoms" maxlength="3000" rows="5">${esc(e?.symptoms || '')}</textarea></label>
         <label class="field">⚕ Vorgehen & Behandlung<textarea name="treatment" maxlength="6000" rows="9">${esc(e?.treatment || '')}</textarea></label>
         <label class="field">↻ Nachsorge & Nachbehandlung<textarea name="aftercare" maxlength="4000" rows="6">${esc(e?.aftercare || '')}</textarea></label>`,
       onSubmit: async fd => {
-        const row = { id: e?.id }; ['chapter_id', 'title', 'symptoms', 'treatment', 'aftercare'].forEach(k => { row[k] = String(fd.get(k) || '').trim(); });
+        const row = { id: e?.id, urgency: String(fd.get('urgency') || '') || null }; ['chapter_id', 'title', 'symptoms', 'treatment', 'aftercare'].forEach(k => { row[k] = String(fd.get(k) || '').trim(); });
         if (!row.title) { toast('Bitte einen Titel angeben.'); return false; }
         const id = await guarded(() => api.saveBookEntry(row), e ? 'Eintrag gespeichert ✓' : 'Eintrag angelegt ✓');
         if (!id) return false;
@@ -2087,7 +2091,7 @@
     toast(`${res.made}× ${r.data.name} hergestellt ✓${res.skipped?.length ? ` (nicht im Lager: ${res.skipped.join(', ')})` : ''}`);
     S.recipeN = { ...(S.recipeN || {}), [rid]: 0 }; await reload();
   }
-  function openSell() {
+  function openSell(pre) {
     const prices = recsOf('price').filter(r => (r.data.section || 'Verkauf') !== 'Einkauf');
     const stock = recsOf('pharma_stock'), canStock = can('pstock_edit'), canCash = can('pcash_edit');
     const norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
@@ -2110,6 +2114,7 @@
     });
     const upd = () => { const sel = $('#sell-price'), o = sel?.selectedOptions[0], q = Math.max(0, Number($('#sell-qty')?.value) || 0); if ($('#sell-total')) $('#sell-total').textContent = o ? money(Number(o.dataset.p) * q) : '–'; };
     const setStock = () => { const st = $('#sell-stock'); if (!st) return; const g = guess($('#sell-price').value); st.value = g ? g.id : ''; };
+    if (pre && $('#sell-price') && [...$('#sell-price').options].some(o => o.value === pre)) $('#sell-price').value = pre;
     $('#sell-price')?.addEventListener('change', () => { setStock(); upd(); }); $('#sell-qty')?.addEventListener('input', upd); setStock(); upd();
   }
 
@@ -2209,17 +2214,76 @@
   }
   // ───────────── Diagnose-Hilfe ─────────────
   const normTxt = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+  const URG = { high: ['🔴', 'Sofort behandeln'], mid: ['🟡', 'Bald behandeln'], low: ['🟢', 'Harmlos'] };
+  const DIAG_CHIPS = ['Blutung', 'Schusswunde', 'Bruch', 'Bewusstlos', 'Fieber', 'Husten', 'Vergiftung', 'Schlangenbiss', 'Verbrennung', 'Kopfschmerzen', 'Bauchschmerzen', 'Übelkeit', 'Schwindel', 'Prellung'];
+  const DEF_SYN = [['blutung', 'blutet', 'blut', 'bluten', 'blutende'], ['bauchschmerzen', 'bauchweh', 'magenschmerzen', 'bauch'], ['fieber', 'fiebrig', 'temperatur'], ['bewusstlos', 'ohnmacht', 'ohnmachtig', 'bewusstlosigkeit'], ['bruch', 'gebrochen', 'fraktur', 'knochenbruch'], ['schuss', 'schusswunde', 'angeschossen', 'kugel', 'streifschuss']];
+  const synGroups = () => { const g = S.settings?.diag_synonyms; return (Array.isArray(g) && g.length ? g : DEF_SYN).map(x => (Array.isArray(x) ? x : []).map(normTxt).filter(Boolean)).filter(x => x.length); };
+  const lev = (a, b) => { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+  const stemOf = w => w.length > 6 ? w.slice(0, -2) : w.length > 4 ? w.slice(0, -1) : w;
+  function wordForms(w) {
+    const out = new Set([w, stemOf(w)]);
+    synGroups().forEach(g => { if (g.some(x => x === w || stemOf(x) === stemOf(w) || (w.length > 4 && x.startsWith(stemOf(w))))) g.forEach(x => { out.add(x); out.add(stemOf(x)); }); });
+    return [...out].filter(x => x.length > 2);
+  }
+  function fuzzyIn(text, forms) {
+    if (forms.some(f => text.includes(f))) return 1;
+    const toks = text.split(/[^a-z0-9]+/).filter(t => t.length > 3);
+    return forms.some(f => f.length > 4 && toks.some(t => lev(f, t.slice(0, f.length + 1)) <= (f.length > 7 ? 2 : 1))) ? 0.6 : 0;
+  }
   function diagnose(q) {
-    const words = normTxt(q).split(/[\s,;/+]+/).map(w => w.trim()).filter(w => w.length > 2); if (!words.length) return [];
-    return S.bookEn.map(e => { const sym = normTxt(e.symptoms), tit = normTxt(e.title), all = sym + ' ' + tit + ' ' + normTxt(e.treatment); let score = 0, hits = 0; words.forEach(w => { const stem = w.length > 5 ? w.slice(0, -1) : w; if (sym.includes(stem)) { score += 3; hits++; } else if (tit.includes(stem)) { score += 2; hits++; } else if (all.includes(stem)) { score += 1; hits++; } }); return { e, score: score + (hits === words.length ? 2 : 0), hits }; })
-      .filter(x => x.score > 0).sort((a, b) => b.score - a.score || b.hits - a.hits).slice(0, 6);
+    const words = normTxt(q).split(/[\s,;/+]+/).map(w => w.trim()).filter(w => w.length > 2); if (!words.length) return { words, res: [] };
+    const forms = words.map(wordForms);
+    const isTierChapter = c => /tier|pferd|hund/i.test(c?.name || '') && !/verletzungen durch tiere|pferdetritt/i.test(c?.name || '');
+    const res = S.bookEn.map(e => {
+      const sym = normTxt(e.symptoms), tit = normTxt(e.title), rest = normTxt(e.treatment + ' ' + e.aftercare);
+      let score = 0, hits = 0;
+      forms.forEach(f => { const a = fuzzyIn(sym, f), b = fuzzyIn(tit, f), c = fuzzyIn(rest, f); const sc = Math.max(a * 3, b * 2.5, c * 0.8); if (sc > 0) { score += sc; hits++; } });
+      if (S.diagPatient === 'tier' && !isTierChapter(S.bookCh.find(c => c.id === e.chapter_id))) score *= 0.6;
+      return { e, score: score + (hits === words.length && words.length > 1 ? 2 : 0) + (e.urgency === 'high' ? 0.5 : 0), hits };
+    }).filter(x => x.score > 0.7).sort((a, b) => b.score - a.score || b.hits - a.hits).slice(0, 6);
+    const ur = { high: 0, mid: 1, low: 2 };
+    res.sort((a, b) => (b.hits - a.hits) || ((ur[a.e.urgency] ?? 1.5) - (ur[b.e.urgency] ?? 1.5)) || b.score - a.score);
+    return { words, res };
+  }
+  const priceFor = name => { const n = normTxt(name).replace(/[^a-z0-9]/g, ''); if (n.length < 3) return null; const ps = recsOf('price').filter(r => (r.data.section || 'Verkauf') !== 'Einkauf'); return ps.find(r => normTxt(r.data.name).replace(/[^a-z0-9]/g, '') === n) || ps.find(r => { const m = normTxt(r.data.name).replace(/[^a-z0-9]/g, ''); return m.length > 3 && (m.includes(n) || n.includes(m)); }) || null; };
+  const treatPrice = e => { const ws = normTxt(e.title).split(/[^a-z0-9]+/).filter(w => w.length > 4).map(stemOf); if (!ws.length) return null; return recsOf('price').find(r => (r.data.section || '') === 'Behandlung' && ws.some(w => normTxt(r.data.name).includes(w))) || null; };
+  function stepsOf(text) {
+    const lines = String(text || '').split('\n').map(l => l.trim()).filter(Boolean); const out = [];
+    lines.forEach(l => { if (/^(\d+[.)]|[-•*])\s*/.test(l)) out.push({ t: l.replace(/^(\d+[.)]|[-•*])\s*/, ''), sub: [] }); else if (/^(➔|->|→)/.test(l) && out.length) out[out.length - 1].sub.push(l.replace(/^(➔|->|→)\s*/, '')); else if (!/:$/.test(l)) out.push({ t: l, sub: [] }); });
+    return out.slice(0, 20);
+  }
+  function diagHeadHtml() {
+    const pt = S.diagPatient || 'mensch', chips = DIAG_CHIPS.map(c => { const on = normTxt(S.diagQ || '').split(/[\s,]+/).includes(normTxt(c)); return `<button type="button" class="chip-btn ${on ? 'active' : ''}" data-diag-chip="${esc(c)}">${esc(c)}</button>`; }).join('');
+    return `<div class="diag-pt">${[['mensch', '🧍 Mensch'], ['native', '🪶 Native'], ['tier', '🐎 Tier']].map(([k, l]) => `<button type="button" class="chip-btn ${pt === k ? 'active' : ''}" data-diag-pt="${k}">${l}</button>`).join('')}${can('book_edit') ? '<button type="button" class="text-action diag-syn" data-diag-syn>Wortliste bearbeiten</button>' : ''}</div><div class="chip-row diag-chips">${chips}</div>`;
   }
   function diagHtml(q) {
-    if (!q.trim()) return '<p class="muted diag-hint">Beschwerden eingeben, z. B. „Husten, Fieber“ oder „Bauchschmerzen Übelkeit“ – die passenden Lehrbuch-Einträge erscheinen hier.</p>';
-    const res = diagnose(q); if (!res.length) return '<p class="muted diag-hint">Keine passenden Einträge gefunden. Probiere andere Wörter.</p>';
-    const meds = S.meds || [];
-    return res.map(({ e, hits }) => { const words = normTxt(q).split(/[\s,;/+]+/).filter(w => w.length > 2), ch = S.bookCh.find(c => c.id === e.chapter_id); const mm = meds.filter(m => m.name && normTxt(e.treatment + ' ' + e.aftercare).includes(normTxt(m.name))).slice(0, 4);
-      return `<div class="diag-card"><div class="diag-top"><b>${esc(e.title)}</b><span class="tag">${hits}/${words.length} passend</span>${ch ? `<small class="muted">${esc(ch.name)}</small>` : ''}</div>${e.symptoms ? `<p><small class="muted">Symptome:</small> ${esc(e.symptoms)}</p>` : ''}${e.treatment ? `<p><small class="muted">Behandlung:</small> ${esc(e.treatment)}</p>` : ''}${mm.length ? `<p class="diag-meds">${mm.map(m => `<button type="button" class="tag" data-med-view="${m.id}">💊 ${esc(m.name)}${m.price ? ' · ' + esc(m.price) : ''}</button>`).join(' ')}</p>` : ''}<button type="button" class="text-action" data-diag-open="${e.id}">Im Lehrbuch öffnen →</button></div>`; }).join('');
+    const pt = S.diagPatient || 'mensch', meds = S.meds || [];
+    let hint = '';
+    if (pt === 'native') { const n = recsOf('notice').find(r => /native/i.test(r.data.title || '') || /native/i.test(r.data.text || '')); hint = `<div class="mr-banner diag-note"><span>🪶 <b>Natives:</b> ${esc(n ? n.data.text : 'Nicht mit einer Spritze aufwecken, sondern mit Riechsalz. Keine Medikation mit Alkohol, sondern Kräutermedizin.')}</span></div>`; }
+    if (pt === 'tier') { const vets = S.onDuty.map(d => profileById(d.user_id)).filter(p => p?.qual_vet); hint = `<div class="mr-banner diag-note"><span>🐎 <b>Tierbehandlung</b> nur durch Ärzte mit Fachbereich Tierarzt. ${vets.length ? 'Gerade im Dienst: ' + vets.map(p => esc(p.display_name)).join(', ') : 'Gerade ist kein Tierarzt im Dienst.'}</span></div>`; }
+    if (!q.trim()) return hint + '<p class="muted diag-hint">Beschwerden eingeben oder oben anklicken – die passenden Lehrbuch-Einträge erscheinen hier, die dringendsten zuerst.</p>';
+    const { words, res } = diagnose(q); if (!res.length) return hint + '<p class="muted diag-hint">Keine passenden Einträge gefunden. Probiere andere Wörter.</p>';
+    const canSell = can('psale_edit') && recsOf('price').length;
+    return hint + res.map(({ e, hits }) => {
+      const ch = S.bookCh.find(c => c.id === e.chapter_id), u = URG[e.urgency];
+      let mm = meds.filter(m => m.name && normTxt(e.treatment + ' ' + e.aftercare).includes(normTxt(m.name).split(/[ |]/)[0])).slice(0, 6);
+      const medChip = m => { const pr = priceFor(m.name), bad = pt === 'native' && m.natives === 'no', good = pt === 'native' && m.natives === 'yes'; return `<span class="diag-med ${bad ? 'bad' : ''}"><button type="button" class="tag" data-med-view="${m.id}">💊 ${esc(m.name)}${bad ? ' · ✗ nicht für Natives' : good ? ' · ✓ für Natives' : ''}</button>${canSell && pr && !bad ? `<button type="button" class="tag sell-chip" data-sell-pre="${pr.id}" title="Verkauf buchen: ${esc(pr.data.name)} (${money(pr.data.price)})">＄ ${money(pr.data.price)}</button>` : ''}</span>`; };
+      if (pt === 'native') mm = mm.sort((a, b) => (a.natives === 'no') - (b.natives === 'no'));
+      const tp = canSell ? treatPrice(e) : null, steps = stepsOf(e.treatment), open = S.diagRun === e.id;
+      const txt = normTxt(e.treatment + ' ' + e.aftercare), medNames = mm.map(m => normTxt(m.name));
+      const extra = canSell ? recsOf('price').filter(r => (r.data.section || 'Verkauf') === 'Verkauf' && r.data.name && normTxt(r.data.name).length > 3 && txt.includes(normTxt(r.data.name).split(/[ (/]/)[0]) && !medNames.some(n => n.includes(normTxt(r.data.name).split(/[ (/]/)[0]))).slice(0, 4) : [];
+      return `<div class="diag-card ${e.urgency ? 'u-' + e.urgency : ''}"><div class="diag-top">${u ? `<span class="tag urg-${e.urgency}">${u[0]} ${u[1]}</span>` : ''}<b>${esc(e.title)}</b><span class="tag">${hits}/${words.length} passend</span>${ch ? `<small class="muted">${esc(ch.name)}</small>` : ''}</div>${e.symptoms ? `<p><small class="muted">Symptome:</small> ${esc(e.symptoms)}</p>` : ''}
+        ${open ? `<div class="diag-steps"><p class="eyebrow">BEHANDLUNG – ZUM ABHAKEN</p>${steps.map((st, i) => `<label class="check-row diag-step"><input type="checkbox" data-step="${e.id}:${i}" ${(S.diagDone?.[e.id] || []).includes(i) ? 'checked' : ''}><span><b>${esc(st.t)}</b>${st.sub.length ? `<small>${st.sub.map(esc).join('<br>')}</small>` : ''}</span></label>`).join('') || `<p>${esc(e.treatment || 'Keine Behandlung hinterlegt.')}</p>`}${e.aftercare ? `<p><small class="muted">Nachsorge:</small> ${esc(e.aftercare)}</p>` : ''}</div>` : (e.treatment ? `<p><small class="muted">Behandlung:</small> ${esc(e.treatment.length > 260 ? e.treatment.slice(0, 260) + ' …' : e.treatment)}</p>` : '')}
+        ${mm.length || extra.length ? `<p class="diag-meds">${mm.map(medChip).join(' ')}${extra.map(r => `<button type="button" class="tag sell-chip" data-sell-pre="${r.id}">＄ ${esc(r.data.name)} · ${money(r.data.price)}</button>`).join(' ')}</p>` : ''}
+        <div class="diag-actions"><button type="button" class="button ${open ? 'ghost' : 'primary'} sm-btn" data-diag-run="${e.id}">${open ? 'Checkliste schließen' : '▶ Behandlung starten'}</button>${tp ? `<button type="button" class="button ghost sm-btn" data-sell-pre="${tp.id}">＄ ${esc(tp.data.name)} · ${money(tp.data.price)}</button>` : ''}<button type="button" class="text-action" data-diag-open="${e.id}">Im Lehrbuch öffnen →</button></div></div>`;
+    }).join('');
+  }
+  function renderDiag() { const h = $('#diag-head'); if (h) h.innerHTML = diagHeadHtml(); const b = $('#diag-results'); if (b) b.innerHTML = diagHtml(S.diagQ || ''); }
+  function openSynEditor() {
+    const txt = synGroups().map(g => g.join(', ')).join('\n');
+    modal({ eyebrow: 'DIAGNOSE-HILFE', title: 'Wörter mit gleicher Bedeutung', submit: 'Speichern',
+      body: `<p class="muted admin-hint">Eine Zeile pro Gruppe, Wörter mit Komma trennen. Sucht jemand nach einem Wort, werden alle Wörter seiner Gruppe mitgesucht. Beispiel: <i>bauchschmerzen, bauchweh, magenschmerzen</i></p><label class="field"><textarea name="syn" rows="14">${esc(txt)}</textarea></label>`,
+      onSubmit: async fd => { const list = String(fd.get('syn') || '').split('\n').map(l => l.split(',').map(w => w.trim().toLowerCase()).filter(Boolean).slice(0, 30)).filter(g => g.length > 1).slice(0, 200); const ok = await guarded(() => api.saveSynonyms(list), 'Wortliste gespeichert ✓'); if (ok === false) return false; S.settings.diag_synonyms = list; renderDiag(); return true; } });
   }
   // ───────────── Inventur ─────────────
   function openInventory() {
@@ -2243,7 +2307,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
-    { v: '2026-12-24', t: 'Weihnachts-Update 🎄', i: ['📌 Pflicht-Lektüre: wichtige Beiträge im Schwarzen Brett müssen mit „Gelesen ✓“ bestätigt werden', '📊 Umfragen direkt im Schwarzen Brett', '🖼 Eigenes Charakterbild im Profil hochladen', '🩺 Diagnose-Hilfe im Lehrbuch: Symptome eingeben, passende Behandlung finden', '📋 Inventur in der Pharmazie', '🏅 Urkunden als PDF (Leitung, in der Personalakte)', '📈 Wochenrückblick, Aktivitäts-Warnung, automatische Datensicherung und Dokumente (Verwaltung → Berichte)', '✦ Rundschreiben jetzt auch über „＋ Neu“'] },
+    { v: '2026-12-24', t: 'Weihnachts-Update 🎄', i: ['📌 Pflicht-Lektüre: wichtige Beiträge im Schwarzen Brett müssen mit „Gelesen ✓“ bestätigt werden', '📊 Umfragen direkt im Schwarzen Brett', '🖼 Eigenes Charakterbild im Profil hochladen', '🩺 Diagnose-Hilfe im Lehrbuch: Symptome eingeben, passende Behandlung finden', '📋 Inventur in der Pharmazie', '🏅 Urkunden als PDF (Leitung, in der Personalakte)', '📈 Wochenrückblick, Aktivitäts-Warnung, automatische Datensicherung und Dokumente (Verwaltung → Berichte)', '✦ Rundschreiben jetzt auch über „＋ Neu“', '🩺 Diagnose-Hilfe erweitert: Symptome zum Anklicken, ähnliche Wörter & Tippfehler, Dringlichkeit 🔴🟡🟢, Mensch/Native/Tier, direkt verkaufen und Behandlung als Checkliste'] },
     { v: '2026-12-23', t: 'Personalakte, App & Blacklist', i: ['🗂 Personalakte für jedes Mitglied (Leitung)', '📱 Portal als App installieren + Push-Mitteilungen (Einstellungen)', '⏰ Erinnerung vor Terminen, Zusagen direkt in der Kalender-Liste', '⛔ Blacklist mit Vorschlägen und Freigabe', '☆ Favoriten im Menü, Gruppen einklappbar, Leiste unten am Handy', '＋ Neu-Knopf oben rechts', 'ⓘ Hilfe auf jeder Seite'] },
     { v: '2026-12-22', t: 'Übersicht & Pharmazie', i: ['🧩 Übersicht selbst einrichten (Kacheln, Größe, Reihenfolge)', '⚗ Rezepte & Herstellen, Verkauf buchen', '❗ Wichtige Hinweise und feste Besprechungen im Kalender'] }
   ];
@@ -3249,6 +3313,11 @@
     if (d.invHist !== undefined) return showInventories();
     if (d.newsAll !== undefined) return showNews(true);
     if (t.id === 'news-open') return showNews(true);
+    if (d.diagChip) { const parts = (S.diagQ || '').split(/[\s,]+/).filter(Boolean), n = normTxt(d.diagChip), has = parts.some(x => normTxt(x) === n); S.diagQ = (has ? parts.filter(x => normTxt(x) !== n) : [...parts, d.diagChip]).join(' '); const inp = $('[data-diag]'); if (inp) inp.value = S.diagQ; S.diagRun = null; return renderDiag(); }
+    if (d.diagPt) { S.diagPatient = d.diagPt; return renderDiag(); }
+    if (d.diagRun) { S.diagRun = S.diagRun === d.diagRun ? null : d.diagRun; return renderDiag(); }
+    if (d.diagSyn !== undefined) return openSynEditor();
+    if (d.sellPre) return openSell(d.sellPre);
     if (d.diagOpen) { const e = S.bookEn.find(x => x.id === d.diagOpen); if (e) { S.bookSel = e.chapter_id; S.bookOpen = e.id; S.diagQ = ''; renderBook(); setTimeout(() => document.querySelector(`[data-be-id="${e.id}"], [data-book-entry="${e.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); } return; }
     if (d.broadcastNew !== undefined) {
       const n = S.profiles.filter(p => p.status === 'active').length;
@@ -3323,6 +3392,7 @@
   document.addEventListener('change', async e => {
     const t = e.target;
     if (t.matches?.('[data-weekly-post]')) { const on = t.checked; if (await guarded(() => api.saveWeeklyPost(on), on ? 'Wird ab jetzt auch ins Schwarze Brett gestellt' : 'Nur noch an die Leitung')) S.settings.weekly_post = on; else t.checked = !on; return; }
+    if (t.matches?.('[data-step]')) { const [eid, i] = t.dataset.step.split(':'); S.diagDone = S.diagDone || {}; const arr = new Set(S.diagDone[eid] || []); t.checked ? arr.add(Number(i)) : arr.delete(Number(i)); S.diagDone[eid] = [...arr]; t.closest('.diag-step')?.classList.toggle('done', t.checked); return; }
     if (t.id === 'cal-series') { try { localStorage.setItem('arr_cal_series', t.checked ? '1' : '0'); } catch {} return renderCalendar(); }
     if (t.dataset.a) {
       const uid = t.dataset.a, p = profileById(uid), was = p?.status;
@@ -3358,7 +3428,7 @@
     const t = e.target;
     if (t.matches?.('[data-inv-id]')) { const b = Number(String(t.dataset.invBefore).replace(',', '.')) || 0, v = t.value.trim().replace(',', '.'), el = $('#invd_' + t.dataset.invId); if (el) { if (v === '') { el.textContent = ''; el.className = 'inv-diff'; } else if (isNaN(Number(v))) { el.textContent = 'keine Zahl'; el.className = 'inv-diff neg'; } else { const df = Number(v) - b; el.textContent = df > 0 ? '+' + df : df === 0 ? '±0' : String(df); el.className = 'inv-diff ' + (df < 0 ? 'neg' : df > 0 ? 'pos' : 'muted'); } } const all = [...document.querySelectorAll('[data-inv-id]')], n = all.filter(x => x.value.trim()).length, dv = all.filter(x => x.value.trim() && Number(x.value.replace(',', '.')) !== (Number(String(x.dataset.invBefore).replace(',', '.')) || 0)).length; const sm = $('#inv-sum'); if (sm) sm.textContent = n ? `${n} Artikel gezählt · ${dv} Abweichungen` : 'Noch nichts gezählt.'; return; }
     if (t.matches?.('[data-inv-search]')) { const q = normTxt(t.value); document.querySelectorAll('.inv-row[data-inv-name]').forEach(r => r.classList.toggle('hidden', !!q && !r.dataset.invName.includes(q))); return; }
-    if (t.matches?.('[data-diag]')) { S.diagQ = t.value; const box = $('#diag-results'); if (box) box.innerHTML = diagHtml(S.diagQ); return; }
+    if (t.matches?.('[data-diag]')) { S.diagQ = t.value; S.diagRun = null; renderDiag(); return; }
     if (t.matches?.('[data-bl-search]')) { S.blQ = t.value; const pos = t.selectionStart; renderBlacklist(); const n = $('[data-bl-search]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } return; }
     if (t.matches?.('[data-perm-search]')) { const q = t.value.trim().toLowerCase(), root = t.closest('form') || document; root.querySelectorAll('.pgroups .perms').forEach(g => { const gm = g.querySelector('h4 span')?.textContent.toLowerCase().includes(q); let any = false; g.querySelectorAll('label').forEach(l => { const hit = !q || gm || l.textContent.toLowerCase().includes(q); l.classList.toggle('p-hide', !hit); any = any || hit; }); g.classList.toggle('p-hide', !any); }); return; }
     if (t.id === 'mem-search') { S.memQ = t.value; renderAdmin(); }
