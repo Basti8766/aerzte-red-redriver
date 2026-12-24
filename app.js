@@ -232,6 +232,13 @@
     async dutyDelete(id) { return run(db.rpc('arr_duty_delete', { p_id: id })); },
     async dutyClear(from, user, city) { return run(db.rpc('arr_duty_clear', { p_from: from || null, p_user: user || null, p_city: city || null })); },
     async dutyPing() { return run(db.rpc('arr_duty_ping')); },
+    async sellCart(items, buyer, partner, cash, force) { return run(db.rpc('arr_sell_cart', { p_items: items, p_buyer: buyer || null, p_partner: partner || null, p_cash: !!cash, p_force: !!force })); },
+    async saleCancel(id, reason) { return run(db.rpc('arr_sale_cancel', { p_sale: id, p_reason: reason || null })); },
+    async stockMoves(id) { return run(db.rpc('arr_stock_moves_of', { p_stock: id })); },
+    async stockAdd(id, qty, reason) { return run(db.rpc('arr_stock_add', { p_stock: id, p_qty: qty, p_reason: reason || null })); },
+    async cashChecks() { return run(db.rpc('arr_cash_checks_list')); },
+    async cashCheckAdd(counted, note) { return run(db.rpc('arr_cash_check_add', { p_counted: counted, p_note: note || null })); },
+    async saveCashArchive(n) { return run(db.rpc('arr_save_cash_archive', { p: n })); },
     async produce(rid, n, force) { return run(db.rpc('arr_produce', { p_recipe: rid, p_times: n, p_force: !!force })); },
     async sell(o) { return run(db.rpc('arr_sell', { p_price: o.price, p_qty: o.qty, p_buyer: o.buyer || null, p_stock: o.stock || null, p_cash: !!o.cash })); },
     async dutyStats(from, to) { return run(db.rpc('arr_duty_stats', { p_from: from, p_to: to })); },
@@ -337,6 +344,7 @@
     ];
     const memberRoles = ['u2', 'u3', 'u4', 'u5', 'u6'].map(u => ({ user_id: u, role_id: 'r0' })).concat([{ user_id: 'u2', role_id: 'r1' }, { user_id: 'u4', role_id: 'r2' }, { user_id: 'u4', role_id: 'r3' }]);
     const uname = n => n.toLowerCase().replace(/^dr\.\s*/, '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '');
+    const stockMovesMock = [], cashChecksMock = [{ at: iso(Date.now() - 4 * D), by: 'u2', counted: 1200, expected: 1210, diff: -10, note: 'Wechselgeld fehlte' }];
     const undoMock = [
       { tx: 9001, actor: 'u3', at: iso(Date.now() - 50 * 60e3), count: 4, undone: false, conflict: null, items: [{ id: 1, tbl: 'arr_posts', op: 'INSERT', label: 'Testbeitrag' }, { id: 2, tbl: 'arr_notifications', op: 'INSERT', label: 'Neuer Beitrag' }, { id: 3, tbl: 'arr_notifications', op: 'INSERT', label: 'Neuer Beitrag' }, { id: 4, tbl: 'arr_log', op: 'INSERT', label: 'Beitrag erstellt' }] },
       { tx: 9002, actor: 'u3', at: iso(Date.now() - 20 * 60e3), count: 1, undone: false, conflict: 'Eintrag wurde danach von jemand anderem geändert', items: [{ id: 5, tbl: 'arr_records', op: 'UPDATE', label: 'Verband', kind: 'pharma_stock', changed: ['data'] }] },
@@ -358,7 +366,7 @@
       { id: 'p4', title: 'Wer kann am Sonntag die Schicht übernehmen?', body: 'Ich suche noch Unterstützung für den Bereitschaftsdienst ab 14 Uhr in Saint Denis.', category: 'questions', author_id: 'u3', pinned: false, created_at: iso(now - 2 * H), updated_at: iso(now - 2 * H) }
     ];
     const warnings = [{ id: 'w1', target: 'u5', by_id: 'u1', reason: 'Dienst ohne Abmeldung verlassen', created_at: iso(now - 3 * D) }];
-    const settings = { id: 1, warn_limit: 3, warn_timeout_hours: 24, warn_days: 90, duty_auto_off: true, duty_timeout_min: 10, alert_stock: true, alert_absence: true, alert_staff_min: 30, event_remind_min: 60 };
+    const settings = { id: 1, warn_limit: 3, warn_timeout_hours: 24, warn_days: 90, duty_auto_off: true, duty_timeout_min: 10, alert_stock: true, alert_absence: true, alert_staff_min: 30, event_remind_min: 60, cash_archive_days: 14 };
     const log = [
       { id: 'l1', actor: 'u1', action: 'hat freigeschaltet:', target: 'u6', detail: '→ Sanitäter', created_at: iso(now - 2 * D) },
       { id: 'l2', actor: ME, action: 'hat verwarnt:', target: 'u5', detail: 'Dienst ohne Abmeldung verlassen', created_at: iso(now - 3 * D) }
@@ -504,6 +512,24 @@
       async saveRemind(m) { settings.event_remind_min = m; },
       async pushSubscribe() {}, async pushUnsubscribe() {},
       async birthdays() { const d = new Date(Date.now() + 3 * D); return [{ user_id: 'u2', day: d.getDate(), month: d.getMonth() + 1 }]; },
+      async sellCart(items, buyer, partner, cash, force) {
+        const me = profiles.find(p => p.id === ME)?.display_name, pa = partner ? records.find(x => x.id === partner) : null, pct = pa ? Math.min(100, Math.max(0, Number(pa.data.discount) || 0)) : 0;
+        const lines = items.map(it => { const pr = records.find(x => x.id === it.price), sid = 'stock' in it ? it.stock : pr.data.stock_id, st = sid ? records.find(x => x.id === sid) : null; return { price_id: pr.id, name: pr.data.name, qty: it.qty, unit: Number(pr.data.price) || 0, stock_id: st?.id, stock_name: st?.data.name, taken: st ? it.qty : undefined }; });
+        const need = {}; lines.forEach(l => { if (l.stock_id) need[l.stock_id] = (need[l.stock_id] || 0) + l.qty; });
+        const short = Object.entries(need).filter(([k, n]) => (parseFloat(records.find(x => x.id === k).data.amount) || 0) < n).map(([k, n]) => `${records.find(x => x.id === k).data.name} (${records.find(x => x.id === k).data.amount} da, ${n} nötig)`);
+        if (short.length && !force) return { ok: false, short };
+        const sub = lines.reduce((a, l) => a + l.unit * l.qty, 0), total = Math.round(sub * (1 - pct / 100) * 100) / 100, d = new Date(), date = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`, names = lines.map(l => `${l.qty}x ${l.name}`).join(', ');
+        let cash_id; if (cash && total > 0) { cash_id = id(); records.push({ id: cash_id, kind: 'pharma_cash', data: { date, ts: d.toISOString(), staff: me, accepted: me, party: buyer || pa?.data.company, item: names + ' (Verkauf)', delivered: true, paid: true, income: total }, sort: 999, created_at: iso(Date.now()) }); }
+        Object.entries(need).forEach(([k, n]) => { const st = records.find(x => x.id === k); st.data.amount = String(Math.max(0, (parseFloat(st.data.amount) || 0) - n)); stockMovesMock.unshift({ stock_id: k, at: d.toISOString(), by: ME, delta: -n, amount: st.data.amount, reason: 'Verkauf' + (buyer ? ' an ' + buyer : '') }); });
+        const sid = id(); records.push({ id: sid, kind: 'pharma_sale', data: { date, ts: d.toISOString(), product: names, qty: String(lines.reduce((a, l) => a + l.qty, 0)), buyer: buyer || pa?.data.company, doctor: me, total, subtotal: pct ? sub : undefined, discount: pct || undefined, partner: pa?.data.company, items: lines, cash_id }, sort: 999, created_at: iso(Date.now()) });
+        return { ok: true, total, subtotal: sub, discount: pct, sale: sid, changes: [] };
+      },
+      async saleCancel(sid, reason) { const s = records.find(x => x.id === sid), me = profiles.find(p => p.id === ME)?.display_name; (s.data.items || []).forEach(l => { if (!l.stock_id || !l.taken) return; const st = records.find(x => x.id === l.stock_id); if (st) st.data.amount = String((parseFloat(st.data.amount) || 0) + l.taken); }); if (s.data.cash_id) records.push({ id: id(), kind: 'pharma_cash', data: { date: s.data.date, ts: new Date().toISOString(), staff: me, item: 'Storno: ' + s.data.product, expense: s.data.total, paid: true, delivered: true }, sort: 999, created_at: iso(Date.now()) }); Object.assign(s.data, { cancelled: true, cancelled_by: me, cancel_reason: reason || undefined }); return { ok: true }; },
+      async stockMoves(sid) { return stockMovesMock.filter(m => m.stock_id === sid).concat([{ at: iso(Date.now() - 3 * D), by: 'u2', delta: 40, amount: '?', reason: 'Herstellung: 40× Probe' }, { at: iso(Date.now() - 6 * D), by: 'u1', delta: null, amount: '?', reason: 'Inventur' }]); },
+      async stockAdd(sid, q) { const st = records.find(x => x.id === sid); st.data.amount = String((parseFloat(st.data.amount) || 0) + q); delete st.data.buyer; return st.data.amount; },
+      async cashChecks() { const bal = records.filter(x => x.kind === 'pharma_cash').reduce((a, r) => a + (Number(r.data.income) || 0) - (Number(r.data.expense) || 0), 0); return { balance: bal, checks: cashChecksMock }; },
+      async cashCheckAdd(counted, note) { const bal = records.filter(x => x.kind === 'pharma_cash').reduce((a, r) => a + (Number(r.data.income) || 0) - (Number(r.data.expense) || 0), 0); const c = { at: iso(Date.now()), by: ME, counted, expected: bal, diff: Math.round((counted - bal) * 100) / 100, note }; cashChecksMock.unshift(c); return c; },
+      async saveCashArchive(n) { settings.cash_archive_days = n; },
       async recentProduction() { return [{ created_at: iso(Date.now() - 2 * H), actor: 'Rosie Bolt', detail: '10× Hustensaft' }]; },
       async produce(rid, n, force) { const r = records.find(x => x.id === rid), norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, ''), st = x => records.find(y => y.kind === 'pharma_stock' && norm(y.data.name) === norm(x)); const short = [], used = [];
         (r.data.ingredients || []).forEach(i => { const s = st(i.item), have = s ? parseFloat(s.data.amount) : NaN; if (!isNaN(have) && have < i.qty * n) short.push(`${i.item} (${have} von ${i.qty * n})`); });
@@ -2003,8 +2029,8 @@
   // ───────────── Einkaufsliste (aus dem Lager) ─────────────
   const numV = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(n) ? null : n; };
   const normN2 = x => String(x || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
-  function buyPrice(name) { const buy = recsOf('price').filter(r => r.data.section === 'Einkauf'), n = normN2(name); const r = buy.find(x => normN2(x.data.name) === n) || buy.find(x => normN2(x.data.name).length > 2 && (n.includes(normN2(x.data.name)) || normN2(x.data.name).includes(n))); return r ? Number(r.data.price) || 0 : null; }
-  function shopItems() { return recsOf('pharma_stock').map(r => { const a = numV(r.data.amount), t = numV(r.data.target); return { r, a, t, miss: a !== null && t !== null ? Math.ceil(t - a) : 0, p: buyPrice(r.data.name) }; }).filter(x => x.miss > 0).sort((x, y) => (x.a / x.t) - (y.a / y.t)); }
+  function buyPrice(name, sid) { const buy = recsOf('price').filter(r => r.data.section === 'Einkauf'), n = normN2(name); const lk = sid && buy.find(x => x.data.stock_id === sid); if (lk) return Number(lk.data.price) || 0; const r = buy.find(x => normN2(x.data.name) === n) || buy.find(x => normN2(x.data.name).length > 2 && (n.includes(normN2(x.data.name)) || normN2(x.data.name).includes(n))); return r ? Number(r.data.price) || 0 : null; }
+  function shopItems() { return recsOf('pharma_stock').map(r => { const a = numV(r.data.amount), t = numV(r.data.target); return { r, a, t, miss: a !== null && t !== null ? Math.ceil(t - a) : 0, p: buyPrice(r.data.name, r.id) }; }).filter(x => x.miss > 0).sort((x, y) => (x.a / x.t) - (y.a / y.t)); }
   function shopHtml() {
     const items = shopItems(); if (!items.length) return '';
     const ed = can('pstock_edit'), total = items.reduce((s, x) => s + (x.p || 0) * x.miss, 0), open = S.shopOpen !== false;
@@ -2029,8 +2055,8 @@
         <div class="grid-2" id="shop-cash-fields"><label class="field">Betrag gesamt ($)<input type="number" name="cost" min="0" step="0.01" id="shop-cost" value="${x.p !== null ? (x.p * x.miss).toFixed(2) : ''}"></label><label class="field">Gekauft bei <small class="muted">(optional)</small><input name="party" maxlength="80" placeholder="z. B. Gemischtwarenladen"></label></div>` : ''}`,
       onSubmit: async fd => {
         const q = Math.floor(Number(fd.get('qty')) || 0); if (q <= 0) { toast('Bitte eine Menge eintragen.'); return false; }
-        const r = recsOf('pharma_stock').find(y => y.id === rid), data = { ...r.data, amount: String((numV(r.data.amount) || 0) + q) }; delete data.buyer;
-        const ok = await guarded(() => api.saveRecord('pharma_stock', rid, data)); if (!ok) return false;
+        const r = recsOf('pharma_stock').find(y => y.id === rid);
+        const ok = await guarded(() => api.stockAdd(rid, q, 'Eingekauft' + (String(fd.get('party') || '').trim() ? ' bei ' + String(fd.get('party')).trim() : ''))); if (!ok) return false;
         if (cash && fd.get('cash')) { const d = new Date(), dd = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`, cost = Number(fd.get('cost')) || 0, cd = { date: dd, staff: S.me.display_name, accepted: S.me.display_name, item: `Einkauf: ${q}x ${r.data.name}`, delivered: true, delivery_date: dd, stored: true, paid: true }; const party = String(fd.get('party') || '').trim(); if (party) cd.party = party; if (cost) cd.expense = cost; await guarded(() => api.saveRecord('pharma_cash', null, cd)); }
         toast(`✓ ${q}x ${r.data.name} eingelagert`); await reload(); return true;
       } });
@@ -2168,30 +2194,50 @@
     S.recipeN = { ...(S.recipeN || {}), [rid]: 0 }; await reload();
   }
   function openSell(pre) {
-    const prices = recsOf('price').filter(r => (r.data.section || 'Verkauf') !== 'Einkauf');
-    const stock = recsOf('pharma_stock'), canStock = can('pstock_edit'), canCash = can('pcash_edit');
-    const norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
-    const guess = pid => { const n = norm(S.records.find(x => x.id === pid)?.data.name); return stock.find(s => norm(s.data.name) === n) || stock.find(s => n && (norm(s.data.name).includes(n) || n.includes(norm(s.data.name)))) || null; };
+    const prices = recsOf('price').filter(r => (r.data.section || 'Verkauf') !== 'Einkauf'), stock = recsOf('pharma_stock').slice().sort((a, b) => String(a.data.name).localeCompare(String(b.data.name)));
+    const canStock = can('pstock_edit'), canCash = can('pcash_edit'), partners = recsOf('partner').filter(p => Number(p.data.discount) > 0);
+    if (!prices.length) return toast('Bitte zuerst Preise in der Preisliste eintragen.');
     const groups = [...new Set(prices.map(r => r.data.section || 'Verkauf'))];
-    modal({
-      eyebrow: 'VERKAUF', title: 'Verkauf mit Preisliste', submit: 'Verkauf buchen',
-      body: `<div class="form-grid"><label class="field full-field">Produkt / Leistung<select class="select-box" name="price" id="sell-price">${groups.map(g => `<optgroup label="${esc(g)}">${prices.filter(r => (r.data.section || 'Verkauf') === g).map(r => `<option value="${r.id}" data-p="${Number(r.data.price) || 0}">${esc(r.data.name)} – ${money(r.data.price)}</option>`).join('')}</optgroup>`).join('')}</select></label>
-        <label class="field">Menge<input name="qty" id="sell-qty" type="number" min="1" max="10000" step="1" value="1" required></label>
-        <label class="field">Käufer<input name="buyer" maxlength="80" placeholder="z. B. Sheriff Valentine"></label>
-        ${canStock ? `<label class="field full-field">Vom Lager abziehen<select class="select-box" name="stock" id="sell-stock"><option value="">– nichts abziehen –</option>${stock.map(s => `<option value="${s.id}">${esc(s.data.name)} (${esc(s.data.amount ?? '?')} im Lager)</option>`).join('')}</select></label>` : ''}
+    const first = pre && prices.some(p => p.id === pre) ? pre : prices[0].id;
+    const lines = [{ price: first, qty: 1 }];
+    let force = false;
+    const pr = id => prices.find(p => p.id === id), stOf = l => { const sid = 'stock' in l ? l.stock : pr(l.price)?.data.stock_id; return sid ? stock.find(x => x.id === sid) || null : null; };
+    const priceOpts = sel => groups.map(g => `<optgroup label="${esc(g)}">${prices.filter(r => (r.data.section || 'Verkauf') === g).map(r => `<option value="${r.id}" ${r.id === sel ? 'selected' : ''}>${esc(r.data.name)} – ${money(r.data.price)}</option>`).join('')}</optgroup>`).join('');
+    const lineHtml = (l, i) => { const st = stOf(l), p = pr(l.price), sid = st?.id || '';
+      return `<div class="cart-line" data-cl="${i}"><select class="select-box cl-price" data-cl-price="${i}">${priceOpts(l.price)}</select><input class="cl-qty qty-input" type="number" min="1" max="10000" step="1" value="${l.qty}" data-cl-qty="${i}" aria-label="Menge">
+        ${canStock ? `<select class="select-box cl-stock" data-cl-stock="${i}" title="Vom Lager abziehen"><option value="">– kein Lagerabzug –</option>${stock.map(x => `<option value="${x.id}" ${x.id === sid ? 'selected' : ''}>📦 ${esc(x.data.name)} (${esc(x.data.amount ?? '?')})</option>`).join('')}</select>` : `<span class="cl-stock-ro muted">${st ? '📦 ' + esc(st.data.name) : 'kein Lagerabzug'}</span>`}
+        <b class="cl-sum">${money((Number(p?.data.price) || 0) * l.qty)}</b>${lines.length > 1 ? `<button type="button" class="icon-button small-icon danger" data-cl-del="${i}" aria-label="Position entfernen">✕</button>` : '<span></span>'}</div>`; };
+    const paint = () => {
+      const box = $('#cart-lines'); if (!box) return;
+      box.innerHTML = lines.map(lineHtml).join('');
+      const pa = partners.find(p => p.id === $('#cart-partner')?.value), pct = pa ? Math.min(100, Number(pa.data.discount) || 0) : 0;
+      const sub = lines.reduce((a, l) => a + (Number(pr(l.price)?.data.price) || 0) * l.qty, 0), tot = Math.round(sub * (1 - pct / 100) * 100) / 100;
+      const need = {}; lines.forEach(l => { const st = stOf(l); if (st) need[st.id] = (need[st.id] || 0) + l.qty; });
+      const short = Object.entries(need).map(([k, n]) => { const st = stock.find(x => x.id === k), have = parseFloat(String(st.data.amount ?? '').replace(',', '.')); return !isNaN(have) && have < n ? `${st.data.name}: nur ${have} im Lager, ${n} benötigt` : null; }).filter(Boolean);
+      $('#cart-sum').innerHTML = `${pct ? `<span class="muted">Zwischensumme ${money(sub)} · Rabatt ${pct} % (−${money(sub - tot)})</span>` : ''}<span>Gesamt: <b>${money(tot)}</b></span>`;
+      const w = $('#cart-warn'); w.innerHTML = short.length ? `⚠ <b>Nicht genug im Lager:</b> ${short.map(esc).join(' · ')}${force ? '<br><b>Nochmal auf „Trotzdem verkaufen“ drücken</b>, um den Bestand auf 0 zu setzen.' : ''}` : ''; w.classList.toggle('hidden', !short.length);
+      const sb = $('#modal-submit'); if (sb) sb.textContent = force ? 'Trotzdem verkaufen' : 'Verkauf buchen';
+    };
+    modal({ eyebrow: 'VERKAUF', title: 'Verkauf buchen', submit: 'Verkauf buchen', wide: true,
+      body: `<div id="cart-lines" class="cart-lines"></div><button type="button" class="button ghost sm-btn" data-cl-add>＋ Position</button>
+        <div class="form-grid cart-meta"><label class="field">Käufer<input name="buyer" maxlength="80" placeholder="z. B. Sheriff Valentine"></label>
+        ${partners.length ? `<label class="field">Partner-Rabatt<select class="select-box" id="cart-partner" name="partner"><option value="">– kein Rabatt –</option>${partners.map(p => `<option value="${p.id}">${esc(p.data.company)} (−${esc(p.data.discount)} %)</option>`).join('')}</select></label>` : ''}
         ${canCash ? '<label class="check-row full-field"><input type="checkbox" name="cash" checked>Als Einnahme ins Kassenbuch buchen</label>' : ''}</div>
-        <p class="sell-total">Gesamt: <b id="sell-total">–</b></p>`,
+        <div class="cart-warn hidden" id="cart-warn"></div><p class="sell-total cart-sum" id="cart-sum"></p>`,
       onSubmit: async fd => {
-        const o = { price: String(fd.get('price') || ''), qty: Math.floor(Number(fd.get('qty')) || 0), buyer: String(fd.get('buyer') || '').trim(), stock: String(fd.get('stock') || '') || null, cash: fd.get('cash') === 'on' };
-        if (!o.price || o.qty < 1) { toast('Bitte Produkt und Menge angeben.'); return false; }
-        const res = await guarded(() => api.sell(o)); if (!res) return false;
-        toast(`Verkauf gebucht: ${money(res.total)}${res.stock ? ` · ${res.stock}: noch ${res.new_amount}` : ''} ✓`); await reload(); return true;
-      }
-    });
-    const upd = () => { const sel = $('#sell-price'), o = sel?.selectedOptions[0], q = Math.max(0, Number($('#sell-qty')?.value) || 0); if ($('#sell-total')) $('#sell-total').textContent = o ? money(Number(o.dataset.p) * q) : '–'; };
-    const setStock = () => { const st = $('#sell-stock'); if (!st) return; const g = guess($('#sell-price').value); st.value = g ? g.id : ''; };
-    if (pre && $('#sell-price') && [...$('#sell-price').options].some(o => o.value === pre)) $('#sell-price').value = pre;
-    $('#sell-price')?.addEventListener('change', () => { setStock(); upd(); }); $('#sell-qty')?.addEventListener('input', upd); setStock(); upd();
+        const items = lines.map(l => { const o = { price: l.price, qty: Math.floor(l.qty) }; if (canStock && 'stock' in l) o.stock = l.stock || null; return o; });
+        if (items.some(x => !x.price || x.qty < 1)) { toast('Bitte bei jeder Position Produkt und Menge angeben.'); return false; }
+        const res = await guarded(() => api.sellCart(items, String(fd.get('buyer') || '').trim(), String(fd.get('partner') || '') || null, fd.get('cash') === 'on', force)); if (!res) return false;
+        if (res.ok === false) { force = true; paint(); toast('Nicht genug im Lager – bitte prüfen.'); return false; }
+        toast(`Verkauf gebucht: ${money(res.total)}${res.discount ? ` (−${res.discount} %)` : ''} ✓`); await reload(); return true;
+      } });
+    const box = $('#cart-lines');
+    box.addEventListener('change', e => { const t = e.target; if (t.dataset.clPrice) { const l = lines[+t.dataset.clPrice]; l.price = t.value; delete l.stock; } else if (t.dataset.clStock !== undefined) { lines[+t.dataset.clStock].stock = t.value || null; } force = false; paint(); });
+    box.addEventListener('input', e => { const t = e.target; if (t.dataset.clQty === undefined) return; lines[+t.dataset.clQty].qty = Math.max(1, Math.floor(Number(t.value) || 1)); force = false; const sel = t.selectionStart; paint(); const ni = $(`[data-cl-qty="${t.dataset.clQty}"]`); if (ni) { ni.focus(); try { ni.setSelectionRange(sel, sel); } catch { } } });
+    box.addEventListener('click', e => { const b = e.target.closest('[data-cl-del]'); if (!b) return; e.stopPropagation(); lines.splice(+b.dataset.clDel, 1); force = false; paint(); });
+    $('[data-cl-add]')?.addEventListener('click', e => { e.stopPropagation(); lines.push({ price: prices[0].id, qty: 1 }); paint(); });
+    $('#cart-partner')?.addEventListener('change', paint);
+    paint();
   }
 
   // ───────────── Dienststatistik ─────────────
@@ -2383,6 +2429,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
+    { v: '2026-12-24.2', t: 'Pharmazie-Paket 💊', i: ['🛒 Verkauf mit Warenkorb: mehrere Produkte auf einmal, Partner-Rabatt, Warnung bei zu wenig Bestand', '↩ Verkäufe stornieren – Lager und Kassenbuch werden automatisch korrigiert', '⏱ Bestandsverlauf je Lagerartikel (wer hat wann wie viel gebucht)', '🧮 Kassenprüfung: gezähltes Geld mit dem Kassenbuch vergleichen', '📒 Kassenbuch & Verkäufe sortierbar, fertige Buchungen wandern ins Archiv', '📊 Verkaufs-Übersicht mit Summen und Bestsellern', '⚗ Rezepte: Kosten automatisch, Gewinn pro Stück, feste Verknüpfung zum Lager', '🎯 Soll-Bestände für alle Artikel auf einen Blick festlegen'] },
     { v: '2026-12-24', t: 'Weihnachts-Update 🎄', i: ['📌 Pflicht-Lektüre: wichtige Beiträge im Schwarzen Brett müssen mit „Gelesen ✓“ bestätigt werden', '📊 Umfragen direkt im Schwarzen Brett', '🖼 Eigenes Charakterbild im Profil hochladen', '🩺 Diagnose-Hilfe im Lehrbuch: Symptome eingeben, passende Behandlung finden', '📋 Inventur in der Pharmazie', '🏅 Urkunden als PDF (Leitung, in der Personalakte)', '📈 Wochenrückblick, Aktivitäts-Warnung, automatische Datensicherung und Dokumente (Verwaltung → Berichte)', '✦ Rundschreiben jetzt auch über „＋ Neu“', '🩺 Diagnose-Hilfe erweitert: Symptome zum Anklicken, ähnliche Wörter & Tippfehler, Dringlichkeit 🔴🟡🟢, Mensch/Native/Tier, direkt verkaufen und Behandlung als Checkliste', '🧪 Testkonten: Änderungen eines Testkontos lassen sich in der Verwaltung unter Berichte → Testkonten einzeln oder komplett rückgängig machen', '🛒 Einkaufsliste im Lager: fehlende Artikel automatisch, „Übernehme ich“ und „Eingekauft“ bucht direkt ins Lager', '⏱ Lehrbuch-Versionen: wer was wann geändert hat, frühere Fassungen wiederherstellen'] },
     { v: '2026-12-23', t: 'Personalakte, App & Blacklist', i: ['🗂 Personalakte für jedes Mitglied (Leitung)', '📱 Portal als App installieren + Push-Mitteilungen (Einstellungen)', '⏰ Erinnerung vor Terminen, Zusagen direkt in der Kalender-Liste', '⛔ Blacklist mit Vorschlägen und Freigabe', '☆ Favoriten im Menü, Gruppen einklappbar, Leiste unten am Handy', '＋ Neu-Knopf oben rechts', 'ⓘ Hilfe auf jeder Seite'] },
     { v: '2026-12-22', t: 'Übersicht & Pharmazie', i: ['🧩 Übersicht selbst einrichten (Kacheln, Größe, Reihenfolge)', '⚗ Rezepte & Herstellen, Verkauf buchen', '❗ Wichtige Hinweise und feste Besprechungen im Kalender'] }
@@ -2875,7 +2922,7 @@
   const F = (k, l, type = 'text', extra = {}) => ({ k, l, type, ...extra });
   const REC = {
     contact: { name: 'Kontakt', view: 'contacts_view', edit: 'contacts_edit', title: r => r.name, fields: [F('group', 'Bereich', 'select', { opts: CONTACT_GROUPS, req: true }), F('sub', 'Einheit / Ort', 'text', { list: true, ph: 'z. B. Fort Wallace, Sheriff Valentine' }), F('rank', 'Rang / Funktion'), F('name', 'Name', 'text', { req: true }), F('tg', 'TG', 'tg'), F('prio', 'Wichtiger Ansprechpartner ★', 'bool')], cols: ['prio', 'sub', 'rank', 'name', 'tg'] },
-    partner: { name: 'Kooperation', view: 'partners_view', edit: 'partners_edit', title: r => r.company, fields: [F('company', 'Firma / Partner', 'text', { req: true }), F('contact', 'Ansprechpartner'), F('tg', 'TG', 'tg'), F('benefits', 'Vorteile / Absprachen', 'area')], cols: ['company', 'contact', 'tg', 'benefits'] },
+    partner: { name: 'Kooperation', view: 'partners_view', edit: 'partners_edit', title: r => r.company, fields: [F('company', 'Firma / Partner', 'text', { req: true }), F('contact', 'Ansprechpartner'), F('tg', 'TG', 'tg'), F('discount', 'Rabatt beim Verkauf (%)', 'text', { ph: 'z. B. 10' }), F('benefits', 'Vorteile / Absprachen', 'area')], cols: ['company', 'contact', 'tg', 'discount', 'benefits'] },
     applicant: { name: 'Bewerbung', view: 'applicants_view', edit: 'applicants_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('by', 'Angenommen von (Kürzel)', 'text', { ph: 'z. B. K.B.' }), F('tg', 'TG', 'tg'), F('info', 'Infos', 'area'), F('reminded', 'Erinnerung geschickt', 'bool'), F('record', 'Führungszeugnis da', 'bool'), F('interview_date', 'Gesprächstermin', 'text', { ph: 'z. B. 22.12. 20:00' }), F('interview', 'Gespräch geführt', 'bool'), F('hired', 'Eingestellt', 'bool')], cols: ['name', 'date', 'by', 'tg', 'info', 'reminded', 'record', 'interview', 'hired'] },
     resignation: { name: 'Kündigung', view: 'resign_view', edit: 'resign_edit', title: r => r.name, fields: [F('date', 'Wann', 'text', { ph: 'z. B. 21.12.' }), F('name', 'Wer', 'text', { req: true }), F('rank', 'Rang'), F('reason', 'Grund', 'area')], cols: ['date', 'name', 'rank', 'reason'] },
     pharma_stock: { name: 'Lagerartikel', view: 'pstock_view', edit: 'pstock_edit', title: r => r.name, fields: [F('name', 'Artikel', 'text', { req: true }), F('amount', 'Bestand', 'text', { ph: 'z. B. 120' }), F('target', 'Soll-Bestand', 'text', { ph: 'Optional' }), F('note', 'Notiz', 'area')], cols: ['name', 'amount', 'target', 'note'] },
@@ -2884,7 +2931,7 @@
     pharma_collect: { name: 'Sammelauftrag', view: 'pcollect_view', edit: 'pcollect_edit', title: r => r.item, fields: [F('item', 'Was', 'text', { req: true }), F('amount', 'Menge'), F('who', 'Wer sammelt'), F('done', 'Erledigt', 'bool')], cols: ['item', 'amount', 'who', 'done'] },
     horse: { name: 'Pferd', view: 'horses_view', edit: 'horses_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('sex', 'Geschlecht', 'select', { opts: ['Stute', 'Hengst', 'Wallach'] }), F('stall', 'Stall-ID'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von'), F('info', 'Infos', 'area')], cols: ['name', 'sex', 'stall', 'status', 'recipient', 'issued_at', 'issued_by', 'info'] },
     carriage: { name: 'Kutsche', view: 'carriages_view', edit: 'carriages_edit', title: r => r.name, fields: [F('name', 'Kutsche', 'text', { req: true }), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von')], cols: ['name', 'status', 'recipient', 'issued_at', 'issued_by'] },
-    price: { name: 'Preis', view: 'prices_view', edit: 'prices_edit', title: r => r.name, fields: [F('section', 'Bereich', 'select', { opts: ['Verkauf', 'Behandlung', 'Einkauf'], req: true }), F('name', 'Artikel / Leistung', 'text', { req: true }), F('price', 'Preis ($)', 'money', { req: true }), F('note', 'Hinweis', 'text', { ph: 'z. B. Nur von Tierärzten' })], cols: ['name', 'price', 'note'] },
+    price: { name: 'Preis', view: 'prices_view', edit: 'prices_edit', title: r => r.name, fields: [F('section', 'Bereich', 'select', { opts: ['Verkauf', 'Behandlung', 'Einkauf'], req: true }), F('name', 'Artikel / Leistung', 'text', { req: true }), F('price', 'Preis ($)', 'money', { req: true }), F('stock_id', 'Lagerartikel', 'stock'), F('note', 'Hinweis', 'text', { ph: 'z. B. Nur von Tierärzten' })], cols: ['name', 'price', 'stock_id', 'note'] },
     document: { name: 'Dokument', view: 'docs_view', edit: 'docs_edit', title: r => r.title, fields: [F('title', 'Titel', 'text', { req: true, ph: 'z. B. RR Ärzte Changelog' }), F('url', 'Link', 'text', { req: true, ph: 'https://…' }), F('note', 'Beschreibung', 'text', { ph: 'Optional' })], cols: ['title', 'url', 'note'] },
     notice: { name: 'Hinweis', view: 'notice_view', edit: 'notice_edit', title: r => r.title, fields: [F('title', 'Überschrift', 'text', { req: true, ph: 'z. B. Feldübungen' }), F('text', 'Hinweis', 'area', { req: true })], cols: ['title', 'text'] },
     recipe: { name: 'Rezept', view: 'precipe_view', edit: 'precipe_edit', title: r => r.name, fields: [F('name', 'Produkt', 'text', { req: true })], cols: ['name'] },
@@ -2905,6 +2952,11 @@
       const lab = k === 'prio' ? (v ? '★' : '☆') : (v ? '✓' : '');
       return recCan(kind, true) ? `<button type="button" class="rec-check ${v ? 'on' : ''} ${k === 'prio' ? 'star' : ''}" data-rec-toggle="${r.id}" data-rec-key="${k}" title="${esc(f.l)}" aria-label="${esc(f.l)}">${lab}</button>` : (v ? `<span class="rec-check on ${k === 'prio' ? 'star' : ''}">${lab}</span>` : '<span class="muted">–</span>');
     }
+    if (kind === 'pharma_stock' && k === 'name') return `${esc(v || '')} <button type="button" class="mini-hist" data-stock-hist="${r.id}" title="Bestandsverlauf" aria-label="Bestandsverlauf">⏱</button>`;
+    if (kind === 'pharma_sale' && k === 'product' && r.data.cancelled) return `<s>${esc(v || '')}</s> <span class="tag tag-storno" title="${esc([r.data.cancelled_by, r.data.cancel_reason].filter(Boolean).join(' – '))}">storniert</span>`;
+    if (kind === 'pharma_sale' && k === 'total' && r.data.discount && v !== undefined) return `<span class="nowrap">${money(v)}</span> <small class="muted">−${esc(r.data.discount)} %</small>`;
+    if (f.type === 'stock') { const st = v && S.records.find(x => x.id === v); return st ? `<span class="tag">📦 ${esc(st.data.name)}</span>` : '<span class="muted">–</span>'; }
+    if (kind === 'partner' && k === 'discount' && v) return `${esc(v)} %`;
     if (v === undefined || v === null || v === '') return '<span class="muted">–</span>';
     if (f.type === 'money' && (kind === 'price' || kind === 'pharma_sale')) return `<span class="nowrap">${money(v)}</span>`;
     if (f.type === 'money') return `<span class="nowrap ${k === 'income' ? 'pos' : 'neg'}">${k === 'income' ? '+' : '−'} ${money(v)}</span>`;
@@ -2922,17 +2974,17 @@
       body: `<p class="muted admin-hint">Wähle, welche Spalten in der Tabelle angezeigt werden. Gilt nur auf diesem Gerät; auf dem Handy werden ohnehin alle Angaben als Karte gezeigt.</p><div class="perm-checks">${cols.map(k => `<label class="check-row"><input type="checkbox" name="col" value="${k}" ${hid.has(k) ? '' : 'checked'}>${esc(k === 'prio' ? 'Priorität ★' : recField(kind, k).l)}</label>`).join('')}</div>`,
       onSubmit: fd => { const on = fd.getAll('col'); if (!on.length) { toast('Mindestens eine Spalte muss sichtbar bleiben.'); return false; } setHiddenCols(kind, cols.filter(k => !on.includes(k))); renderPage(S.page); toast('Ansicht gespeichert ✓'); return true; } });
   }
-  function recTable(kind, list, { filtered = false, cols = REC[kind].cols, rowCls = () => '', scope = null } = {}) {
-    const edit = recCan(kind, true), all = scope || recsOf(kind);
+  function recTable(kind, list, { filtered = false, cols = REC[kind].cols, rowCls = () => '', scope = null, noMove = false } = {}) {
+    const edit = recCan(kind, true), all = scope || recsOf(kind), mvOn = edit && !noMove;
     { const hid = hiddenCols(kind), vis = cols.filter(k => !hid.has(k)); if (vis.length) cols = vis; }
     if (!list.length) return `<p class="muted empty-line">${all.length ? 'Nichts gefunden.' : 'Noch keine Einträge.'}</p>`;
-    return `<div class="table-wrap"><table class="data-table rec-table rec-${kind}"><thead><tr>${edit ? '<th class="mv-col"></th>' : ''}${cols.map(k => `<th class="c-${k}">${k === 'prio' ? '★' : esc(recField(kind, k).l.replace(/ \(\$\)$/, ''))}</th>`).join('')}${edit ? '<th class="right"></th>' : ''}</tr></thead><tbody>${list.map(r => {
+    return `<div class="table-wrap"><table class="data-table rec-table rec-${kind}"><thead><tr>${mvOn ? '<th class="mv-col"></th>' : ''}${cols.map(k => `<th class="c-${k}">${k === 'prio' ? '★' : esc(recField(kind, k).l.replace(/ \(\$\)$/, ''))}</th>`).join('')}${edit ? '<th class="right"></th>' : ''}</tr></thead><tbody>${list.map(r => {
       const i = all.indexOf(r);
-      return `<tr class="${rowCls(r)}">${edit ? `<td class="mv-col" data-l=""><span class="mv"><button type="button" class="mvb" data-rec-move="-1" data-rec-id="${r.id}" aria-label="Nach oben" ${i === 0 || filtered ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rec-move="1" data-rec-id="${r.id}" aria-label="Nach unten" ${i === all.length - 1 || filtered ? 'disabled' : ''}>▼</button></span></td>` : ''}${cols.map((k, ci) => { const f = recField(kind, k), v = r.data[k], empty = f.type !== 'bool' && (v === undefined || v === null || v === ''); return `<td data-l="${k === 'prio' ? 'Priorität' : esc(f.l)}" class="c-${k} t-${f.type}${empty ? ' is-empty' : ''}${ci === cols.findIndex(x => recField(kind, x).type !== 'bool') ? ' c-title' : ''}">${recCell(kind, r, k)}</td>`; }).join('')}${edit ? `<td class="right" data-l=""><div class="row-actions">${EQUIP.includes(kind) ? `${/einsatz/i.test(r.data.status || '') ? `<button type="button" class="button ghost sm-btn" data-eq-back="${r.id}" title="Zurücknehmen">Zurück</button>` : `<button type="button" class="button ghost sm-btn" data-eq-out="${r.id}" title="An jemanden ausgeben">Ausgeben</button>`}<button type="button" class="icon-button small-icon" data-eq-hist="${r.id}" title="Verlauf" aria-label="Verlauf">⏱</button>` : ''}${kind === 'applicant' && can('invite') ? `<button type="button" class="icon-button small-icon" data-app-user="${r.id}" title="Als Benutzer anlegen" aria-label="Als Benutzer anlegen">＋</button>` : ''}<button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`;
+      return `<tr class="${rowCls(r)}">${mvOn ? `<td class="mv-col" data-l=""><span class="mv"><button type="button" class="mvb" data-rec-move="-1" data-rec-id="${r.id}" aria-label="Nach oben" ${i === 0 || filtered ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-rec-move="1" data-rec-id="${r.id}" aria-label="Nach unten" ${i === all.length - 1 || filtered ? 'disabled' : ''}>▼</button></span></td>` : ''}${cols.map((k, ci) => { const f = recField(kind, k), v = r.data[k], empty = f.type !== 'bool' && (v === undefined || v === null || v === ''); return `<td data-l="${k === 'prio' ? 'Priorität' : esc(f.l)}" class="c-${k} t-${f.type}${empty ? ' is-empty' : ''}${ci === cols.findIndex(x => recField(kind, x).type !== 'bool') ? ' c-title' : ''}">${recCell(kind, r, k)}</td>`; }).join('')}${edit ? `<td class="right" data-l=""><div class="row-actions">${EQUIP.includes(kind) ? `${/einsatz/i.test(r.data.status || '') ? `<button type="button" class="button ghost sm-btn" data-eq-back="${r.id}" title="Zurücknehmen">Zurück</button>` : `<button type="button" class="button ghost sm-btn" data-eq-out="${r.id}" title="An jemanden ausgeben">Ausgeben</button>`}<button type="button" class="icon-button small-icon" data-eq-hist="${r.id}" title="Verlauf" aria-label="Verlauf">⏱</button>` : ''}${kind === 'pharma_sale' && !r.data.cancelled ? `<button type="button" class="icon-button small-icon" data-sale-cancel="${r.id}" title="Stornieren" aria-label="Stornieren">↩</button>` : ''}${kind === 'applicant' && can('invite') ? `<button type="button" class="icon-button small-icon" data-app-user="${r.id}" title="Als Benutzer anlegen" aria-label="Als Benutzer anlegen">＋</button>` : ''}<button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`;
     }).join('')}</tbody></table></div>`;
   }
   const recSearch = (kind, list) => { const q = (S.recQ[kind] || '').trim().toLowerCase(); return q ? list.filter(r => Object.values(r.data).join(' ').toLowerCase().includes(q)) : list; };
-  const recTools = (kind, extra = '') => `<div class="toolbar wrap-tools rec-tools"><label class="search-box wide-search"><span>⌕</span><input data-rec-search="${kind}" value="${esc(S.recQ[kind] || '')}" placeholder="Suchen …"></label>${extra}<button type="button" class="button ghost desk-only" data-cols="${kind}" title="Spalten ein- und ausblenden">☷ Spalten${hiddenCols(kind).size ? ` <span class="nav-count">${hiddenCols(kind).size} aus</span>` : ''}</button>${recCan(kind, true) ? `<button type="button" class="button primary" data-rec-new="${kind}">＋ ${esc(REC[kind].name)}</button>` : ''}</div>`;
+  const recTools = (kind, extra = '') => `<div class="toolbar wrap-tools rec-tools"><label class="search-box wide-search"><span>⌕</span><input data-rec-search="${kind}" value="${esc(S.recQ[kind] || '')}" placeholder="Suchen …"></label>${extra}<button type="button" class="button ghost desk-only" data-cols="${kind}" title="Spalten ein- und ausblenden">☷ Spalten${hiddenCols(kind).size ? ` <span class="nav-count">${hiddenCols(kind).size} aus</span>` : ''}</button>${recCan(kind, true) ? `<button type="button" class="button ${kind === 'pharma_sale' ? 'ghost' : 'primary'}" data-rec-new="${kind}" ${kind === 'pharma_sale' ? 'title="Verkauf ohne Preisliste von Hand eintragen"' : ''}>＋ ${kind === 'pharma_sale' ? 'Von Hand' : esc(REC[kind].name)}</button>` : ''}</div>`;
 
   function openRecEditor(kind, rid = null, preset = {}) {
     const s = REC[kind], r = rid ? S.records.find(x => x.id === rid) : null, d = r ? r.data : preset;
@@ -2941,6 +2993,7 @@
       const v = d[f.k];
       if (f.type === 'bool') return `<label class="check-row"><input type="checkbox" name="${f.k}" ${v ? 'checked' : ''}>${esc(f.l)}</label>`;
       if (f.type === 'area') return `<label class="field full-field">${esc(f.l)}<textarea name="${f.k}" rows="3" maxlength="1500">${esc(v || '')}</textarea></label>`;
+      if (f.type === 'stock') return `<label class="field">${esc(f.l)} <small class="muted">(wird beim Verkauf abgezogen)</small><select class="select-box" name="${f.k}"><option value="">– kein Lagerartikel –</option>${recsOf('pharma_stock').slice().sort((a, b) => String(a.data.name).localeCompare(String(b.data.name))).map(x => `<option value="${x.id}" ${x.id === v ? 'selected' : ''}>${esc(x.data.name)}</option>`).join('')}</select></label>`;
       if (f.type === 'select' && !f.free) return `<label class="field">${esc(f.l)}<select class="select-box" name="${f.k}">${f.req ? '' : '<option value="">–</option>'}${[...new Set([...(f.opts || []), ...(v && !f.opts.includes(v) ? [v] : [])])].map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
       const list = f.type === 'select' ? f.opts : f.list ? subs : null;
       return `<label class="field">${esc(f.l)}<input name="${f.k}" ${f.type === 'money' ? 'type="number" step="0.01" min="0"' : f.type === 'tg' ? 'inputmode="numeric" maxlength="8"' : 'maxlength="300"'} ${f.req ? 'required' : ''} value="${esc(v ?? '')}" placeholder="${esc(f.ph || '')}" ${list ? `list="dl-${f.k}"` : ''}>${list ? `<datalist id="dl-${f.k}">${list.map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : ''}</label>`;
@@ -2950,8 +3003,9 @@
       eyebrow: s.name.toUpperCase(), title: r ? `${s.name} bearbeiten` : `${s.name} hinzufügen`, submit: r ? 'Speichern' : 'Hinzufügen',
       body: `<div class="form-grid">${plain.map(field).join('')}</div>${bools.length ? `<div class="perm-checks rec-bools">${bools.map(field).join('')}</div>` : ''}`,
       onSubmit: async fd => {
-        const data = {};
+        const data = { ...(r ? r.data : {}) };
         for (const f of s.fields) {
+          delete data[f.k];
           if (f.type === 'bool') { if (fd.get(f.k)) data[f.k] = true; continue; }
           let v = String(fd.get(f.k) ?? '').trim();
           if (f.req && !v) { toast(`Bitte „${f.l}“ ausfüllen.`); return false; }
@@ -3015,6 +3069,82 @@
   }
 
   // Pharmazie
+  // ───────────── Pharmazie: Datum, Sortierung, Archiv, Statistik ─────────────
+  const DAY_MS = 864e5;
+  function tsOf(r) {
+    if (r.data.ts) { const t = new Date(r.data.ts); if (!isNaN(t)) return t; }
+    const m = String(r.data.date || '').match(/^(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?$/);
+    if (m) { let y = m[3] ? Number(m[3]) : new Date(r.created_at || Date.now()).getFullYear(); if (y < 100) y += 2000; const t = new Date(y, Number(m[2]) - 1, Number(m[1]), 12); if (!m[3] && t > Date.now() + 2 * DAY_MS) t.setFullYear(y - 1); return t; }
+    return new Date(r.created_at || 0);
+  }
+  const sortDir = kind => { try { return localStorage.getItem('arr_sort_' + kind) || 'desc'; } catch { return 'desc'; } };
+  const byDate = (kind, list) => { const dir = sortDir(kind) === 'asc' ? 1 : -1; return list.slice().sort((a, b) => dir * ((tsOf(a) - tsOf(b)) || String(a.created_at).localeCompare(String(b.created_at)))); };
+  const sortSel = kind => `<select class="select-box" data-sort-dir="${kind}" title="Sortierung"><option value="desc" ${sortDir(kind) !== 'asc' ? 'selected' : ''}>↓ Neueste zuerst</option><option value="asc" ${sortDir(kind) === 'asc' ? 'selected' : ''}>↑ Älteste zuerst</option></select>`;
+  const cashIncomplete = r => !r.data.date || !(Number(r.data.income) || Number(r.data.expense));
+  const cashComplete = r => !cashIncomplete(r) && !!r.data.paid && (!r.data.ordered || (r.data.delivered && r.data.stored));
+  const cashArchived = r => cashComplete(r) && (Date.now() - tsOf(r)) > (S.settings?.cash_archive_days || 14) * DAY_MS;
+  const saleIncomplete = r => !r.data.cancelled && !(Number(r.data.total) > 0);
+  function salesStatsHtml(all) {
+    const ok = all.filter(r => !r.data.cancelled), now = new Date(), sod = new Date(now); sod.setHours(0, 0, 0, 0);
+    const wk = new Date(sod); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7)); const mo = new Date(now.getFullYear(), now.getMonth(), 1);
+    const sum = from => { const l = ok.filter(r => tsOf(r) >= from); return [l.reduce((a, r) => a + (Number(r.data.total) || 0), 0), l.length]; };
+    const [t, tn] = sum(sod), [w, wn] = sum(wk), [m, mn] = sum(mo);
+    const top = {}; ok.filter(r => tsOf(r) >= mo).forEach(r => { const items = Array.isArray(r.data.items) && r.data.items.length ? r.data.items : [{ name: r.data.product, qty: Number(r.data.qty) || 1, unit: (Number(r.data.total) || 0) / (Number(r.data.qty) || 1) }]; items.forEach(l => { const k = l.name || '?'; top[k] = top[k] || { n: 0, sum: 0 }; top[k].n += Number(l.qty) || 0; top[k].sum += (Number(l.unit) || 0) * (Number(l.qty) || 0) * (1 - (Number(r.data.discount) || 0) / 100); }); });
+    const tops = Object.entries(top).sort((a, b) => b[1].n - a[1].n).slice(0, 5);
+    return `<div class="admin-user-stats cash-stats"><article class="panel admin-user-stat"><span>Heute</span><b class="pos">${money(t)}</b><small class="muted">${tn} Verkäufe</small></article><article class="panel admin-user-stat"><span>Diese Woche</span><b class="pos">${money(w)}</b><small class="muted">${wn} Verkäufe</small></article><article class="panel admin-user-stat"><span>Dieser Monat</span><b class="pos">${money(m)}</b><small class="muted">${mn} Verkäufe</small></article></div>
+      ${tops.length ? `<div class="panel top-sales"><p class="eyebrow">MEISTVERKAUFT DIESEN MONAT</p>${tops.map(([k, v], i) => `<div class="top-row"><span class="top-n">${i + 1}</span><b>${esc(k)}</b><span class="muted">${v.n.toLocaleString('de-DE')} Stück</span><span class="pos">${money(v.sum)}</span></div>`).join('')}</div>` : ''}`;
+  }
+  async function openStockHistory(sid) {
+    const st = S.records.find(x => x.id === sid); if (!st) return;
+    let mv = []; try { mv = await api.stockMoves(sid) || []; } catch (e) { return toast(errMsg(e)); }
+    const dt = t => esc(fmt(new Date(t), { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }));
+    modal({ eyebrow: 'BESTANDSVERLAUF', title: st.data.name, submit: '', wide: true,
+      body: `<p class="muted admin-hint">Aktueller Bestand: <b>${esc(st.data.amount ?? '–')}</b>${st.data.target ? ` · Soll ${esc(st.data.target)}` : ''}. Jede Änderung – Verkauf, Herstellung, Einkauf, Inventur oder von Hand – wird hier festgehalten (ab dem 24.12.2026).</p>
+        ${mv.length ? `<div class="table-wrap"><table class="data-table move-table"><thead><tr><th>Wann</th><th>Wer</th><th>Grund</th><th class="right">Änderung</th><th class="right">Bestand danach</th></tr></thead><tbody>${mv.map(m => { const d = Number(m.delta); return `<tr><td data-l="Wann">${dt(m.at)}</td><td data-l="Wer">${esc(profileById(m.by)?.display_name || (m.by ? 'Unbekannt' : 'System'))}</td><td data-l="Grund">${esc(m.reason || '')}</td><td data-l="Änderung" class="right ${d > 0 ? 'pos' : d < 0 ? 'neg' : ''}">${m.delta === null || m.delta === undefined ? '–' : (d > 0 ? '+' : '') + d.toLocaleString('de-DE')}</td><td data-l="Bestand" class="right"><b>${esc(m.amount ?? '')}</b></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted empty-line">Noch keine Änderungen aufgezeichnet.</p>'}`,
+      onSubmit: async () => true });
+  }
+  function openSollEditor() {
+    const list = recsOf('pharma_stock').slice().sort((a, b) => String(a.data.name).localeCompare(String(b.data.name)));
+    modal({ eyebrow: 'LAGER', title: 'Soll-Bestände festlegen', submit: 'Speichern', wide: true,
+      body: `<p class="muted admin-hint">Liegt ein Artikel unter seinem Soll-Bestand, wird er rot markiert und landet automatisch auf der Einkaufsliste. Feld leer lassen = kein Soll.</p>
+        <div class="soll-list">${list.map(r => `<label class="soll-row"><span class="soll-name">${esc(r.data.name)}</span><small class="muted">Bestand ${esc(r.data.amount ?? '–')}</small><input type="number" min="0" step="1" inputmode="numeric" data-soll-id="${r.id}" value="${esc(r.data.target ?? '')}" placeholder="–"></label>`).join('')}</div>`,
+      onSubmit: async () => {
+        const ch = [...document.querySelectorAll('[data-soll-id]')].map(i => ({ r: S.records.find(x => x.id === i.dataset.sollId), v: i.value.trim() })).filter(x => x.r && String(x.r.data.target ?? '') !== x.v);
+        if (!ch.length) { toast('Nichts geändert.'); return true; }
+        for (const x of ch) { const data = { ...x.r.data }; if (x.v) data.target = x.v; else delete data.target; if (!await guarded(() => api.saveRecord('pharma_stock', x.r.id, data))) return false; }
+        toast(`${ch.length} Soll-Bestand${ch.length === 1 ? '' : 'e'} gespeichert ✓`); await reload(); return true;
+      } });
+  }
+  async function openCashCheck() {
+    let d; try { d = await api.cashChecks(); } catch (e) { return toast(errMsg(e)); }
+    const edit = can('pcash_edit'), dt = t => esc(fmt(new Date(t), { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }));
+    const diffTxt = v => { const n = Number(v) || 0; return `<span class="${n === 0 ? 'pos' : 'neg'}">${n > 0 ? '+' : ''}${money(n)}</span>`; };
+    modal({ eyebrow: 'KASSENBUCH', title: 'Kassenprüfung', submit: edit ? 'Prüfung speichern' : '', wide: true,
+      body: `<p>Laut Kassenbuch sollten in der Kasse <b>${money(d.balance)}</b> sein.</p>
+        ${edit ? `<div class="grid-2"><label class="field">Tatsächlich gezählt ($)<input type="number" step="0.01" name="counted" id="cc-counted" required placeholder="z. B. ${Math.max(0, Math.round(Number(d.balance) || 0))}"></label><label class="field">Notiz <small class="muted">(optional)</small><input name="note" maxlength="300" placeholder="z. B. Wechselgeld fehlt"></label></div><p class="cc-live muted" id="cc-live">Differenz: –</p>` : ''}
+        <p class="eyebrow">FRÜHERE PRÜFUNGEN</p>${d.checks?.length ? `<div class="table-wrap"><table class="data-table move-table"><thead><tr><th>Wann</th><th>Wer</th><th class="right">Laut Buch</th><th class="right">Gezählt</th><th class="right">Differenz</th><th>Notiz</th></tr></thead><tbody>${d.checks.map(c => `<tr><td data-l="Wann">${dt(c.at)}</td><td data-l="Wer">${esc(profileById(c.by)?.display_name || '–')}</td><td data-l="Laut Buch" class="right">${money(c.expected)}</td><td data-l="Gezählt" class="right">${money(c.counted)}</td><td data-l="Differenz" class="right">${diffTxt(c.diff)}</td><td data-l="Notiz">${esc(c.note || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted empty-line">Noch keine Kassenprüfung.</p>'}`,
+      onSubmit: async fd => {
+        if (!edit) return true;
+        const c = Number(String(fd.get('counted') || '').replace(',', '.')); if (!isFinite(c)) { toast('Bitte den gezählten Betrag eintragen.'); return false; }
+        const res = await guarded(() => api.cashCheckAdd(c, String(fd.get('note') || '').trim())); if (!res) return false;
+        const df = Number(res.diff) || 0; toast(df === 0 ? 'Kasse stimmt ✓' : `Gespeichert – Differenz ${df > 0 ? '+' : ''}${money(df)}`); return true;
+      } });
+    $('#cc-counted')?.addEventListener('input', e => { const c = Number(e.target.value), live = $('#cc-live'); if (!live) return; if (e.target.value === '' || !isFinite(c)) { live.textContent = 'Differenz: –'; return; } const df = Math.round((c - Number(d.balance)) * 100) / 100; live.innerHTML = `Differenz: ${diffTxt(df)} ${df === 0 ? '– stimmt ✓' : df < 0 ? '– es fehlt Geld' : '– zu viel in der Kasse'}`; });
+  }
+  function openSaleCancel(sid) {
+    const r = S.records.find(x => x.id === sid); if (!r) return;
+    const items = Array.isArray(r.data.items) ? r.data.items : [], back = items.filter(l => l.stock_id && l.taken);
+    modal({ eyebrow: 'VERKAUF', title: 'Verkauf stornieren?', submit: 'Stornieren', danger: true,
+      body: `<p><b>${esc(r.data.product || 'Verkauf')}</b>${r.data.total ? ` · ${money(r.data.total)}` : ''}${r.data.buyer ? ` · ${esc(r.data.buyer)}` : ''}${r.data.date ? ` · ${esc(r.data.date)}` : ''}</p>
+        <ul class="storno-list">${back.length ? back.map(l => `<li>📦 ${esc(String(l.taken))}× ${esc(l.stock_name || l.name)} kommen zurück ins Lager</li>`).join('') : '<li class="muted">Kein Lagerabzug bekannt – der Bestand bleibt unverändert.</li>'}${r.data.cash_id && Number(r.data.total) > 0 ? `<li>📒 Im Kassenbuch wird eine Gegenbuchung über ${money(r.data.total)} eingetragen</li>` : '<li class="muted">Keine Kassenbuchung verknüpft – das Kassenbuch bleibt unverändert.</li>'}</ul>
+        <label class="field">Grund <small class="muted">(optional)</small><input name="reason" maxlength="200" placeholder="z. B. Falsche Menge"></label>`,
+      onSubmit: async fd => { const ok = await guarded(() => api.saleCancel(sid, String(fd.get('reason') || '').trim()), 'Verkauf storniert ↩'); if (ok) await reload(); return !!ok; } });
+  }
+  function openArchiveDays() {
+    modal({ eyebrow: 'KASSENBUCH', title: 'Archiv einstellen', submit: 'Speichern',
+      body: `<label class="field">Fertige Buchungen ins Archiv verschieben nach (Tagen)<input type="number" name="days" min="1" max="365" step="1" required value="${S.settings?.cash_archive_days || 14}"></label><p class="muted admin-hint">Fertig = Datum, Betrag und bezahlt; bei Bestellungen zusätzlich geliefert und eingelagert.</p>`,
+      onSubmit: async fd => { const n = Math.floor(Number(fd.get('days'))); const ok = await guarded(() => api.saveCashArchive(n), 'Gespeichert ✓'); if (ok) { S.settings.cash_archive_days = n; renderPharma(); } return !!ok; } });
+  }
   function renderPharma() {
     const el = $('#pharma-body'); if (!el) return;
     const tabs = subTabs('pharma', [['pharma_stock', 'Bestand', can('pstock_view')], ['recipe', 'Rezepte', can('precipe_view')], ['pharma_sale', 'Verkäufe', can('psale_view')], ['pharma_cash', 'Kassenbuch', can('pcash_view')], ['pharma_collect', 'Sammelliste', can('pcollect_view')]]);
@@ -3025,18 +3155,31 @@
       const low = r => { const a = parseFloat(String(r.data.amount || '').replace(',', '.')), t = parseFloat(String(r.data.target || '').replace(',', '.')); return !isNaN(t) && !isNaN(a) && a < t; };
       const onlyLow = !!S.recLow, list = recSearch(tab, recsOf(tab)).filter(r => !onlyLow || low(r));
       const nLow = recsOf(tab).filter(low).length;
-      html = shopHtml() + recTools(tab, `<label class="check-row inline-check"><input type="checkbox" id="rec-low" ${onlyLow ? 'checked' : ''}>Nur unter Soll (${nLow})</label>${can('inventory') ? '<button type="button" class="button ghost" data-inv-start>📋 Inventur</button>' : ''}${can('inventory') || can('pstock_view') ? '<button type="button" class="button ghost" data-inv-hist title="Frühere Inventuren">⏱</button>' : ''}`) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q || onlyLow, rowCls: r => low(r) ? 'row-low' : '' })}</div><p class="muted admin-hint">Rot markiert = Bestand liegt unter dem Soll-Bestand.</p>`;
+      html = shopHtml() + recTools(tab, `<label class="check-row inline-check"><input type="checkbox" id="rec-low" ${onlyLow ? 'checked' : ''}>Nur unter Soll (${nLow})</label>${can('inventory') ? '<button type="button" class="button ghost" data-inv-start>📋 Inventur</button>' : ''}${can('pstock_edit') ? '<button type="button" class="button ghost" data-soll-edit>🎯 Soll-Bestände</button>' : ''}${can('inventory') || can('pstock_view') ? '<button type="button" class="button ghost" data-inv-hist title="Frühere Inventuren">⏱</button>' : ''}`) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q || onlyLow, rowCls: r => low(r) ? 'row-low' : '' })}</div><p class="muted admin-hint">Rot markiert = Bestand liegt unter dem Soll-Bestand.</p>`;
     } else if (tab === 'pharma_cash') {
       const all = recsOf(tab), inc = all.reduce((s, r) => s + (Number(r.data.income) || 0), 0), exp = all.reduce((s, r) => s + (Number(r.data.expense) || 0), 0);
       const open = all.filter(r => r.data.ordered && !r.data.delivered).length, unpaid = all.filter(r => (r.data.expense || r.data.income) && !r.data.paid).length;
-      const ff = S.cashF || '', list = recSearch(tab, all).filter(r => !ff || (ff === 'open' ? r.data.ordered && !r.data.delivered : ff === 'unpaid' ? (r.data.expense || r.data.income) && !r.data.paid : ff === 'in' ? r.data.income : r.data.expense));
-      html = `<div class="admin-user-stats cash-stats"><article class="panel admin-user-stat"><span>Einnahmen</span><b class="pos">${money(inc)}</b></article><article class="panel admin-user-stat"><span>Ausgaben</span><b class="neg">${money(exp)}</b></article><article class="panel admin-user-stat"><span>Saldo</span><b class="${inc - exp >= 0 ? 'pos' : 'neg'}">${money(inc - exp)}</b></article><article class="panel admin-user-stat"><span>Offen</span><b>${open} <small>bestellt</small> · ${unpaid} <small>unbezahlt</small></b></article></div>`
-        + recTools(tab, `<select class="select-box" id="cash-filter"><option value="">Alle Einträge</option><option value="in" ${ff === 'in' ? 'selected' : ''}>Nur Einnahmen</option><option value="out" ${ff === 'out' ? 'selected' : ''}>Nur Ausgaben</option><option value="open" ${ff === 'open' ? 'selected' : ''}>Bestellt, nicht geliefert</option><option value="unpaid" ${ff === 'unpaid' ? 'selected' : ''}>Noch nicht bezahlt</option></select>`)
-        + `<div class="panel table-panel">${recTable(tab, list, { filtered: q || !!ff })}</div><p class="muted admin-hint">Die Häkchen (Bestellt, Geliefert, Eingelagert, Bezahlt) lassen sich direkt in der Tabelle anklicken.</p>`;
+      const arch = all.filter(cashArchived), inc0 = all.filter(cashIncomplete).length, showArch = !!S.cashArch;
+      const ff = S.cashF || '', base = showArch ? arch : all.filter(r => !cashArchived(r));
+      const list = byDate(tab, recSearch(tab, base).filter(r => !ff || (ff === 'open' ? r.data.ordered && !r.data.delivered : ff === 'unpaid' ? (r.data.expense || r.data.income) && !r.data.paid : ff === 'in' ? r.data.income : ff === 'out' ? r.data.expense : ff === 'incomplete' ? cashIncomplete(r) : true)));
+      const days = S.settings?.cash_archive_days || 14;
+      html = `<div class="admin-user-stats cash-stats"><article class="panel admin-user-stat"><span>Einnahmen</span><b class="pos">${money(inc)}</b></article><article class="panel admin-user-stat"><span>Ausgaben</span><b class="neg">${money(exp)}</b></article><article class="panel admin-user-stat"><span>Kassenstand</span><b class="${inc - exp >= 0 ? 'pos' : 'neg'}">${money(inc - exp)}</b></article><article class="panel admin-user-stat"><span>Offen</span><b>${open} <small>bestellt</small> · ${unpaid} <small>unbezahlt</small></b></article></div>`
+        + (inc0 && ff !== 'incomplete' ? `<div class="mr-banner warn-banner"><span>⚠ <b>${inc0} unvollständige Einträge</b> (ohne Datum oder Betrag)</span><button type="button" class="button ghost sm-btn" data-cash-f="incomplete">Anzeigen</button></div>` : '')
+        + recTools(tab, `${sortSel(tab)}<select class="select-box" id="cash-filter"><option value="">Alle Einträge</option><option value="in" ${ff === 'in' ? 'selected' : ''}>Nur Einnahmen</option><option value="out" ${ff === 'out' ? 'selected' : ''}>Nur Ausgaben</option><option value="open" ${ff === 'open' ? 'selected' : ''}>Bestellt, nicht geliefert</option><option value="unpaid" ${ff === 'unpaid' ? 'selected' : ''}>Noch nicht bezahlt</option><option value="incomplete" ${ff === 'incomplete' ? 'selected' : ''}>Unvollständig</option></select><button type="button" class="button ghost ${showArch ? 'active' : ''}" data-cash-arch>🗄 ${showArch ? 'Zurück zur Liste' : `Archiv (${arch.length})`}</button>${can('pcash_view') ? '<button type="button" class="button ghost" data-cash-check>🧮 Kassenprüfung</button>' : ''}`)
+        + (showArch ? `<p class="muted admin-hint">🗄 <b>Archiv:</b> fertige Buchungen (Datum, Betrag, bezahlt – bei Bestellungen auch geliefert und eingelagert), die älter als <b>${days} Tage</b> sind. Für den Kassenstand zählen sie weiter mit.${can('pcash_edit') ? ` <button type="button" class="text-action" data-cash-days>Tage ändern</button>` : ''}</p>` : '')
+        + `<div class="panel table-panel">${recTable(tab, list, { filtered: true, noMove: true })}</div><p class="muted admin-hint">Die Häkchen (Bestellt, Geliefert, Eingelagert, Bezahlt) lassen sich direkt in der Tabelle anklicken. Fertige Buchungen wandern nach ${days} Tagen automatisch ins Archiv.</p>`;
+    } else if (tab === 'pharma_sale') {
+      const all = recsOf(tab), sf = S.saleF || '';
+      const list = byDate(tab, recSearch(tab, all).filter(r => !sf || (sf === 'incomplete' ? saleIncomplete(r) : sf === 'cancelled' ? r.data.cancelled : !r.data.cancelled)));
+      const inc0 = all.filter(saleIncomplete).length;
+      const sellBtn = can('psale_edit') && recsOf('price').length ? '<button type="button" class="button primary" data-sell-new>＄ Verkauf</button>' : '';
+      html = salesStatsHtml(all)
+        + (inc0 && sf !== 'incomplete' ? `<div class="mr-banner warn-banner"><span>⚠ <b>${inc0} Verkäufe ohne Betrag</b> (meist aus der alten Tabelle übernommen)</span><button type="button" class="button ghost sm-btn" data-sale-f="incomplete">Anzeigen</button></div>` : '')
+        + recTools(tab, `${sortSel(tab)}<select class="select-box" id="sale-filter"><option value="">Alle Verkäufe</option><option value="active" ${sf === 'active' ? 'selected' : ''}>Ohne Stornos</option><option value="cancelled" ${sf === 'cancelled' ? 'selected' : ''}>Nur stornierte</option><option value="incomplete" ${sf === 'incomplete' ? 'selected' : ''}>Ohne Betrag</option></select>${sellBtn}`)
+        + `<div class="panel table-panel">${recTable(tab, list, { filtered: true, noMove: true, rowCls: r => r.data.cancelled ? 'row-cancelled' : '' })}</div><p class="muted admin-hint">Mit ↩ lässt sich ein Verkauf stornieren – Lager und Kassenbuch werden dabei automatisch korrigiert.</p>`;
     } else {
       const list = recSearch(tab, recsOf(tab));
-      const sellBtn = tab === 'pharma_sale' && can('psale_edit') && recsOf('price').length ? '<button type="button" class="button primary" data-sell-new>＄ Verkauf mit Preisliste</button>' : '';
-      html = recTools(tab, sellBtn) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q, rowCls: r => r.data.done ? 'row-done' : '' })}</div>`;
+      html = recTools(tab) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q, rowCls: r => r.data.done ? 'row-done' : '' })}</div>`;
     }
     el.innerHTML = tabs + html;
   }
@@ -3044,14 +3187,32 @@
   // Pharmazie-Rezepte mit Herstellungsrechner
   const normItem = x => String(x || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
   const stockOf = item => { const k = normItem(item); const r = recsOf('pharma_stock').find(x => normItem(x.data.name) === k); if (!r) return null; const n = parseFloat(String(r.data.amount ?? '').replace(',', '.')); return isNaN(n) ? null : n; };
+  const stockRec = item => { const k = normItem(item); return recsOf('pharma_stock').find(x => normItem(x.data.name) === k) || null; };
+  function unitCost(item, depth = 0) {
+    const st = stockRec(item), buy = recsOf('price').filter(p => p.data.section === 'Einkauf');
+    const bp = (st && buy.find(p => p.data.stock_id === st.id)) || buy.find(p => normItem(p.data.name) === normItem(item));
+    if (bp) return Number(bp.data.price) || 0;
+    if (depth < 3) { const rc = recsOf('recipe').find(x => (st && x.data.stock_id === st.id) || normItem(x.data.name) === normItem(item)); if (rc) { const c = recipeCost(rc, depth + 1); if (c.complete) return c.cost / (Number(rc.data.yield) || 1); } }
+    return null;
+  }
+  function recipeCost(r, depth = 0) {
+    const ing = Array.isArray(r.data.ingredients) ? r.data.ingredients : []; let cost = 0; const missing = [];
+    ing.forEach(x => { const u = unitCost(x.item, depth); if (u === null) missing.push(x.item); else cost += u * (Number(x.qty) || 0); });
+    return { cost: Math.round(cost * 100) / 100, missing, complete: ing.length > 0 && !missing.length };
+  }
   function recipeCard(r) {
     const d = r.data, n = Math.max(0, Number(S.recipeN?.[r.id]) || 0), yieldN = Number(d.yield) || 1, edit = recCan('recipe', true);
     const ing = Array.isArray(d.ingredients) ? d.ingredients : [];
     const canSee = recCan('pharma_stock', false);
     let maxBatches = Infinity;
-    const rows = ing.map(x => { const need = (Number(x.qty) || 0) * (n || 1), have = canSee ? stockOf(x.item) : null; if (have !== null && x.qty) maxBatches = Math.min(maxBatches, Math.floor(have / x.qty)); const short = n && have !== null && have < need; return `<li class="${short ? 'short' : ''}"><span class="ing-qty">${need}×</span><span>${esc(x.item)}</span>${have !== null ? `<small class="ing-have">${short ? 'nur ' : ''}${have.toLocaleString('de-DE')} im Lager</small>` : ''}</li>`; }).join('');
-    const cost = (Number(d.cost) || 0) * (n || 1);
-    return `<article class="panel recipe-card"><div class="recipe-head"><div><h3>${esc(d.name)}</h3><small class="muted">${yieldN > 1 ? `ergibt ${yieldN} Stück je Herstellung · ` : ''}Einkauf ${money(d.cost)}${yieldN > 1 ? ' je Herstellung' : ''}</small></div>${edit ? `<div class="row-actions"><button type="button" class="icon-button small-icon" data-recipe-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div>` : ''}</div>
+    const rows = ing.map(x => { const need = (Number(x.qty) || 0) * (n || 1), have = canSee ? stockOf(x.item) : null; if (have !== null && x.qty) maxBatches = Math.min(maxBatches, Math.floor(have / x.qty)); const short = n && have !== null && have < need, missing = canSee && !stockRec(x.item); return `<li class="${short || missing ? 'short' : ''}"><span class="ing-qty">${need}×</span><span>${esc(x.item)}</span>${have !== null ? `<small class="ing-have">${short ? 'nur ' : ''}${have.toLocaleString('de-DE')} im Lager</small>` : missing ? '<small class="ing-have" title="Diese Zutat gibt es nicht im Lager – sie wird beim Herstellen nicht abgezogen.">⚠ nicht im Lager</small>' : ''}</li>`; }).join('');
+    const cc = recipeCost(r), per = cc.complete ? cc.cost : (Number(d.cost) || 0), cost = per * (n || 1), auto = cc.complete;
+    const outSt = d.stock_id ? S.records.find(x => x.id === d.stock_id) : null;
+    const sp = recsOf('price').find(p => (p.data.section || 'Verkauf') !== 'Einkauf' && outSt && p.data.stock_id === outSt.id), pieceCost = per / yieldN, profit = sp ? (Number(sp.data.price) || 0) - pieceCost : null;
+    const notIn = canSee ? ing.filter(x => !stockRec(x.item)).map(x => x.item) : [];
+    return `<article class="panel recipe-card"><div class="recipe-head"><div><h3>${esc(d.name)}</h3><small class="muted">${yieldN > 1 ? `ergibt ${yieldN} Stück je Herstellung · ` : ''}Kosten ${money(per)}${yieldN > 1 ? ' je Herstellung' : ''}${auto ? ' <span class="tag" title="Aus den Einkaufspreisen der Zutaten berechnet">berechnet</span>' : cc.missing.length && ing.length ? ` <span class="tag" title="Ohne Einkaufspreis: ${esc(cc.missing.join(', '))}">von Hand</span>` : ''}</small>
+      ${outSt ? `<small class="recipe-into">→ ins Lager: <b>${esc(outSt.data.name)}</b></small>` : '<small class="recipe-into warn-txt">⚠ Kein Lagerartikel verknüpft</small>'}
+      ${sp ? `<small class="recipe-profit">Verkauf ${money(sp.data.price)} · Kosten ${money(pieceCost)} je Stück · <b class="${profit >= 0 ? 'pos' : 'neg'}">Gewinn ${money(profit)}</b></small>` : ''}</div>${edit ? `<div class="row-actions"><button type="button" class="icon-button small-icon" data-recipe-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div>` : ''}</div>
       <ul class="ing-list">${rows || '<li class="muted">Keine Zutaten eingetragen.</li>'}</ul>${d.note ? `<p class="recipe-note">${esc(d.note)}</p>` : ''}
       <div class="recipe-calc"><label>Herstellungen <input class="qty-input" type="number" min="0" max="9999" step="1" data-recipe-n="${r.id}" value="${n || ''}" placeholder="1"></label>${can('pharma_produce') ? `<button type="button" class="button primary sm-btn" data-produce="${r.id}">Herstellen${n > 1 ? ` (${n}×)` : ''}</button>` : ''}<span class="recipe-out">${n ? `= <b>${(n * yieldN).toLocaleString('de-DE')} Stück</b> · Kosten <b>${money(cost)}</b>` : ''}</span>${canSee && ing.length && isFinite(maxBatches) ? `<small class="muted recipe-max">Mit dem Lager möglich: ${maxBatches.toLocaleString('de-DE')}×</small>` : ''}</div></article>`;
   }
@@ -3069,7 +3230,8 @@
       eyebrow: 'REZEPT', title: r ? 'Rezept bearbeiten' : 'Rezept hinzufügen', submit: r ? 'Speichern' : 'Hinzufügen',
       body: `<div class="form-grid"><label class="field full-field">Produkt<input name="name" required maxlength="80" value="${esc(d.name || '')}" placeholder="z. B. Hustensaft"></label>
         <label class="field">Stück je Herstellung<input name="yield" type="number" min="1" max="100" step="1" value="${esc(d.yield || 1)}"></label>
-        <label class="field">Einkaufskosten je Herstellung ($)<input name="cost" type="number" min="0" step="0.01" value="${esc(d.cost ?? '')}"></label>
+        <label class="field">Einkaufskosten je Herstellung ($) <small class="muted">(nur nötig, wenn Zutaten keinen Einkaufspreis haben)</small><input name="cost" type="number" min="0" step="0.01" value="${esc(d.cost ?? '')}"></label>
+        <label class="field full-field">Fertiges Produkt kommt ins Lager als<select class="select-box" name="stock_id"><option value="">– neuen Lagerartikel mit dem Produktnamen anlegen –</option>${recsOf('pharma_stock').slice().sort((a, b) => String(a.data.name).localeCompare(String(b.data.name))).map(x => `<option value="${x.id}" ${x.id === d.stock_id ? 'selected' : ''}>${esc(x.data.name)}</option>`).join('')}</select></label>
         <label class="field full-field">Zutaten – eine pro Zeile, z. B. „2x Kamille“<textarea name="ing" rows="6" maxlength="1500" placeholder="1x Sauberes Trinkwasser&#10;2x Kamille">${esc((d.ingredients || []).map(x => `${x.qty}x ${x.item}`).join('\n'))}</textarea></label>
         <label class="field full-field">Hinweis (optional)<input name="note" maxlength="200" value="${esc(d.note || '')}"></label></div>
         ${stock.length ? `<p class="muted admin-hint">Tipp: Schreib die Zutaten so wie im Bestand (z. B. ${stock.slice(0, 4).map(esc).join(', ')}), dann wird der Lagerbestand angezeigt.</p>` : ''}`,
@@ -3078,7 +3240,7 @@
         const ingredients = []; let bad = '';
         String(fd.get('ing') || '').split('\n').map(l => l.trim()).filter(Boolean).forEach(l => { const m = l.match(/^(\d+)\s*[x×]?\s+(.+)$/i); if (m) ingredients.push({ qty: Number(m[1]), item: m[2].trim() }); else if (/^\d/.test(l)) bad = l; else ingredients.push({ qty: 1, item: l }); });
         if (bad) { toast(`Zeile „${bad}“ nicht verstanden – bitte wie „2x Kamille“ schreiben.`); return false; }
-        const data = { name, yield: Math.max(1, Math.floor(Number(fd.get('yield')) || 1)), ingredients };
+        const data = { name, yield: Math.max(1, Math.floor(Number(fd.get('yield')) || 1)), ingredients }; const sl = String(fd.get('stock_id') || ''); if (sl) data.stock_id = sl;
         const c = String(fd.get('cost') || '').trim(); if (c) data.cost = Math.round(Number(c.replace(',', '.')) * 100) / 100;
         const note = String(fd.get('note') || '').trim(); if (note) data.note = note;
         const ok = await guarded(() => api.saveRecord('recipe', r?.id || null, data), r ? 'Gespeichert ✓' : 'Hinzugefügt ✓');
@@ -3158,7 +3320,7 @@
   const curAbs = uid => { const t = todayStr(); return S.absences.filter(a => a.user_id === uid && a.date_from <= t && a.date_until >= t).sort((a, b) => b.date_until.localeCompare(a.date_until))[0] || null; };
   const nextAbs = uid => { const t = todayStr(); return S.absences.filter(a => a.user_id === uid && a.date_from > t).sort((a, b) => a.date_from.localeCompare(b.date_from))[0] || null; };
   const isAbsent = p => !!curAbs(p?.id);
-  const fmtDay = s => fmt(s + 'T12:00:00', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const fmtDay = s => fmt(String(s).slice(0, 10) + 'T12:00:00', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const QUALS = [['qual_vet', 'Vet.', 'Veterinär'], ['qual_aus', 'Aus.', 'Ausbilder'], ['qual_pha', 'Pha.', 'Pharmazie'], ['oath', 'Eid', 'Eid abgelegt']];
   const qualBadges = p => QUALS.filter(([k]) => p?.[k]).map(([k, s, l]) => `<span class="q-badge q-${k}" title="${l}">${s}</span>`).join('');
   const absentHint = p => { const a = curAbs(p?.id); return a ? `<span class="absent-tag" title="${esc(a.reason || 'Abgemeldet')}">Abgemeldet bis ${fmtDay(a.date_until)}${a.reason ? ' · ' + esc(a.reason) : ''}</span>` : ''; };
@@ -3431,6 +3593,14 @@
     if (d.undoClear) return guarded(() => api.undoClear(d.undoClear), 'Erledigte Einträge entfernt').then(ok => ok && renderAdmin());
     if (d.bookHist) { e.stopPropagation(); return openBookHistory(d.bookHist); }
     if (d.bookRestore) { const vid = d.bookRestore; return confirmBox('Diese Fassung wiederherstellen?', 'Der Eintrag wird auf diese frühere Fassung zurückgesetzt. Die aktuelle Fassung bleibt in den Versionen erhalten.', 'Wiederherstellen', async () => { if (await guarded(() => api.bookRestore(vid), 'Fassung wiederhergestellt ↺')) await reload(); }); }
+    if (d.stockHist) { e.stopPropagation(); return openStockHistory(d.stockHist); }
+    if (d.sollEdit !== undefined) return openSollEditor();
+    if (d.cashCheck !== undefined) return openCashCheck();
+    if (d.cashDays !== undefined) return openArchiveDays();
+    if (d.cashArch !== undefined) { S.cashArch = !S.cashArch; return renderPharma(); }
+    if (d.cashF) { S.cashF = d.cashF; S.cashArch = false; return renderPharma(); }
+    if (d.saleF) { S.saleF = d.saleF; return renderPharma(); }
+    if (d.saleCancel) return openSaleCancel(d.saleCancel);
     if (d.shopGo !== undefined) { S.sub.pharma = 'pharma_stock'; S.shopOpen = true; return go('pharma'); }
     if (d.shopClaim) return shopClaim(d.shopClaim, true);
     if (d.shopUnclaim) return shopClaim(d.shopUnclaim, false);
@@ -3536,6 +3706,8 @@
     if (t.id === 'rec-prio') { S.recPrio = t.checked; return renderPage(S.page); }
     if (t.id === 'rec-low') { S.recLow = t.checked; return renderPage(S.page); }
     if (t.id === 'cash-filter') { S.cashF = t.value; return renderPage(S.page); }
+    if (t.id === 'sale-filter') { S.saleF = t.value; return renderPage(S.page); }
+    if (t.dataset?.sortDir) { try { localStorage.setItem('arr_sort_' + t.dataset.sortDir, t.value); } catch { } return renderPage(S.page); }
     if (t.id === 'app-filter') { S.appF = t.value; return renderPage(S.page); }
     if (t.id === 'eq-status') { S.eqStatus = { ...(S.eqStatus || {}), [S.sub.equip]: t.value }; return renderPage(S.page); }
     if (t.id === 'w-old') { S.wOld = t.checked; return renderAdmin(); }

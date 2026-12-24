@@ -862,3 +862,27 @@ body.light .doc-row{background:#fff}
 .ver-main{display:grid;flex:1;min-width:180px}
 .ver-body{margin-top:8px;font-size:12.5px;border-top:1px dashed var(--line);padding-top:6px}.ver-body p{margin:6px 0}
 #modal.modal-wide{max-width:min(800px,96vw)!important;width:min(800px,96vw)!important}#modal.modal-wide>form{max-width:none;width:100%}
+/* Pharmazie v35 */
+.mini-hist{border:0;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:0 3px;opacity:.7}.mini-hist:hover{opacity:1;color:var(--text)}
+.tag-storno{color:#f3a0a0!important;border-color:#8f3b3b!important}
+.row-cancelled td{opacity:.55}
+.warn-banner{border-color:#8a6d34;background:#d4a65c12;display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.top-sales{padding:12px 14px;margin-bottom:12px}
+.top-row{display:grid;grid-template-columns:22px 1fr auto auto;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:13px}.top-row:first-of-type{border-top:0}
+.top-n{color:var(--muted);font-size:11px;text-align:center}
+.cash-stats .admin-user-stat small{display:block;font-size:11px}
+.cart-lines{display:grid;gap:8px;margin-bottom:8px}
+.cart-line{display:grid;grid-template-columns:minmax(0,2fr) 72px minmax(0,1.6fr) 86px 30px;gap:8px;align-items:center}
+.cart-line .select-box,.cart-line input{width:100%;min-width:0}
+.cl-sum{text-align:right;white-space:nowrap}.cl-stock-ro{font-size:12px}
+.cart-meta{margin-top:12px}
+.cart-warn{border:1px solid #8a6d34;background:#d4a65c14;color:#ecc77d;border-radius:9px;padding:8px 10px;font-size:12.5px;margin-top:8px}
+.cart-sum{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.recipe-into,.recipe-profit{display:block;margin-top:3px;font-size:11.5px;color:var(--muted)}.warn-txt{color:#ecc77d!important}
+.soll-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;max-height:55vh;overflow:auto;padding-right:4px}
+.soll-row{display:grid;grid-template-columns:1fr 80px;grid-template-rows:auto auto;column-gap:8px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;align-items:center}
+.soll-row .soll-name{font-weight:600;font-size:13px}.soll-row small{grid-row:2}.soll-row input{grid-row:1/3;grid-column:2;width:100%}
+.move-table td,.move-table th{font-size:12.5px}
+.storno-list{margin:8px 0 12px;padding-left:18px;display:grid;gap:4px;font-size:13px}
+.cc-live{font-size:13px;margin:4px 0 12px}
+@media (max-width:760px){.cart-line{grid-template-columns:1fr 64px;grid-template-areas:"p q" "s s" "t x"}.cart-line .cl-price{grid-area:p}.cart-line .cl-qty{grid-area:q}.cart-line .cl-stock,.cart-line .cl-stock-ro{grid-area:s}.cart-line .cl-sum{grid-area:t;text-align:left}.cart-line>button,.cart-line>span:last-child{grid-area:x;justify-self:end}.cart-line{border:1px solid var(--line);border-radius:9px;padding:8px}}

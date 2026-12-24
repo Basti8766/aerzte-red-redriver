@@ -134,3 +134,6 @@ Neue Tabellen später mit `select public.arr_undo_attach_all();` einbinden.
 
 ## Version 34 – Lehrbuch-Versionen
 `supabase/rights_v34.sql` ausführen. Jede Änderung an einem Lehrbuch-Eintrag speichert die vorherige Fassung (max. 30 je Eintrag) in `arr_book_versions`; Wiederherstellen mit Recht `book_edit`. Die Einkaufsliste im Lager braucht keine Datenbank-Änderung.
+
+## Version 35 – Pharmazie-Paket
+`supabase/rights_v35.sql` ausführen. Neu: `arr_sell_cart` (Warenkorb, Partner-Rabatt aus `partner.data.discount`, Bestandsprüfung), `arr_sale_cancel` (Storno mit Lager- und Kassen-Gegenbuchung), `arr_stock_moves` (Bestandsverlauf per Trigger), `arr_stock_add`, `arr_cash_checks` (Kassenprüfung), `arr_settings.cash_archive_days`, Datums-Trigger für Kassenbuch/Verkäufe (TT.MM.JJJJ + `ts`). Preise und Rezepte haben jetzt ein festes `stock_id` zum Lagerartikel.
