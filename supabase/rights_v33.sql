@@ -60,7 +60,7 @@ begin
   if not exists (select 1 from public.arr_profiles where id = uid and is_test) then return null; end if;
   if tg_op <> 'INSERT' then o := to_jsonb(old); end if;
   if tg_op <> 'DELETE' then n := to_jsonb(new); end if;
-  if tg_op = 'UPDATE' and (o - 'last_seen_at' - 'updated_at') = (n - 'last_seen_at' - 'updated_at') then return null; end if;
+  if tg_op = 'UPDATE' and (o - 'last_seen_at' - 'updated_at' - 'read') = (n - 'last_seen_at' - 'updated_at' - 'read') then return null; end if;
   src := coalesce(o, n);
   foreach c in array tg_argv loop k := k || jsonb_build_object(c, src -> c); end loop;
   insert into public.arr_undo_log(tx, actor, tbl, op, pk, old_row, new_row) values (txid_current(), uid, tg_table_name, tg_op, k, o, n);
@@ -128,19 +128,19 @@ begin
       from jsonb_each(l.pk) e join pg_attribute a on a.attrelid = ('public.' || quote_ident(l.tbl))::regclass and a.attname = e.key;
     execute format('select to_jsonb(t) from public.%I t where %s', l.tbl, w) into cur;
     if l.op = 'INSERT' then
-      if cur is not null and (cur - 'last_seen_at' - 'updated_at') <> (l.new_row - 'last_seen_at' - 'updated_at') then
+      if cur is not null and (cur - 'last_seen_at' - 'updated_at' - 'read') <> (l.new_row - 'last_seen_at' - 'updated_at' - 'read') then
         raise exception 'conflict:%', l.tbl;
       end if;
       if cur is not null then execute format('delete from public.%I where %s', l.tbl, w); end if;
     elsif l.op = 'UPDATE' then
       if cur is null then raise exception 'conflict:%', l.tbl; end if;
-      if (cur - 'last_seen_at' - 'updated_at') <> (l.new_row - 'last_seen_at' - 'updated_at') then raise exception 'conflict:%', l.tbl; end if;
+      if (cur - 'last_seen_at' - 'updated_at' - 'read') <> (l.new_row - 'last_seen_at' - 'updated_at' - 'read') then raise exception 'conflict:%', l.tbl; end if;
       select string_agg(format('%I', a.attname), ',') into cols from pg_attribute a
         where a.attrelid = ('public.' || quote_ident(l.tbl))::regclass and a.attnum > 0 and not a.attisdropped and l.old_row ? a.attname;
       execute format('update public.%I t set (%s) = (select %s from jsonb_populate_record(null::public.%I, %L::jsonb)) where %s', l.tbl, cols, cols, l.tbl, l.old_row, w);
     else
       if cur is not null then
-        if (cur - 'last_seen_at' - 'updated_at') = (l.old_row - 'last_seen_at' - 'updated_at') then null; else raise exception 'conflict:%', l.tbl; end if;
+        if (cur - 'last_seen_at' - 'updated_at' - 'read') = (l.old_row - 'last_seen_at' - 'updated_at' - 'read') then null; else raise exception 'conflict:%', l.tbl; end if;
       else
         select string_agg(format('%I', a.attname), ',') into cols from pg_attribute a
           where a.attrelid = ('public.' || quote_ident(l.tbl))::regclass and a.attnum > 0 and not a.attisdropped and l.old_row ? a.attname;

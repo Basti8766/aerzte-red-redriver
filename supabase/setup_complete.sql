@@ -6460,3 +6460,40 @@ begin
   delete from public.arr_undo_log where actor = p_actor and undone_at is not null;
 end $$;
 revoke all on function public.arr_undo_clear(uuid) from public, anon; grant execute on function public.arr_undo_clear(uuid) to authenticated;
+
+
+-- v33 Nachtrag: Gelesen-Status zählt nicht als Konflikt
+create or replace function public.arr_undo_tx_internal(p_tx bigint, p_actor uuid) returns text language plpgsql security definer set search_path = '' as $$
+declare l record; cur jsonb; w text; cols text; kc text;
+begin
+  perform set_config('arr.undoing', '1', true);
+  set local session_replication_role = replica;
+  for l in select * from public.arr_undo_log where tx = p_tx and actor = p_actor and undone_at is null order by id desc loop
+    select string_agg(format('%I = (%L::jsonb ->> %L)::%s', e.key, l.pk, e.key, format_type(a.atttypid, a.atttypmod)), ' and ') into w
+      from jsonb_each(l.pk) e join pg_attribute a on a.attrelid = ('public.' || quote_ident(l.tbl))::regclass and a.attname = e.key;
+    execute format('select to_jsonb(t) from public.%I t where %s', l.tbl, w) into cur;
+    if l.op = 'INSERT' then
+      if cur is not null and (cur - 'last_seen_at' - 'updated_at' - 'read') <> (l.new_row - 'last_seen_at' - 'updated_at' - 'read') then
+        raise exception 'conflict:%', l.tbl;
+      end if;
+      if cur is not null then execute format('delete from public.%I where %s', l.tbl, w); end if;
+    elsif l.op = 'UPDATE' then
+      if cur is null then raise exception 'conflict:%', l.tbl; end if;
+      if (cur - 'last_seen_at' - 'updated_at' - 'read') <> (l.new_row - 'last_seen_at' - 'updated_at' - 'read') then raise exception 'conflict:%', l.tbl; end if;
+      select string_agg(format('%I', a.attname), ',') into cols from pg_attribute a
+        where a.attrelid = ('public.' || quote_ident(l.tbl))::regclass and a.attnum > 0 and not a.attisdropped and l.old_row ? a.attname;
+      execute format('update public.%I t set (%s) = (select %s from jsonb_populate_record(null::public.%I, %L::jsonb)) where %s', l.tbl, cols, cols, l.tbl, l.old_row, w);
+    else
+      if cur is not null then
+        if (cur - 'last_seen_at' - 'updated_at' - 'read') = (l.old_row - 'last_seen_at' - 'updated_at' - 'read') then null; else raise exception 'conflict:%', l.tbl; end if;
+      else
+        select string_agg(format('%I', a.attname), ',') into cols from pg_attribute a
+          where a.attrelid = ('public.' || quote_ident(l.tbl))::regclass and a.attnum > 0 and not a.attisdropped and l.old_row ? a.attname;
+        execute format('insert into public.%I (%s) select %s from jsonb_populate_record(null::public.%I, %L::jsonb)', l.tbl, cols, cols, l.tbl, l.old_row);
+      end if;
+    end if;
+  end loop;
+  update public.arr_undo_log set undone_at = now(), undone_by = auth.uid(), conflict = null where tx = p_tx and actor = p_actor and undone_at is null;
+  set local session_replication_role = origin;
+  return 'ok';
+end $$;
