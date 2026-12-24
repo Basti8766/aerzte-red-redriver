@@ -28,7 +28,7 @@
     duty_clock: 'Ein- und ausstempeln', duty_board: 'Sehen, wer im Dienst ist', duty_settings: 'Automatische Abmeldung einstellen', manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
     meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
     book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
-    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', alerts_receive: 'Automatische Hinweise erhalten', alerts_settings: 'Hinweise einstellen', report_pdf: 'Monatsbericht erstellen', file_view: 'Personalakte ansehen', file_edit: 'Personalakte bearbeiten (Notizen)', blacklist_view: 'Blacklist ansehen', blacklist_suggest: 'Blacklist: Einträge vorschlagen', blacklist_edit: 'Blacklist: eintragen, ändern & Vorschläge freigeben', notice_view: 'Wichtige Hinweise ansehen', notice_edit: 'Wichtige Hinweise bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
+    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', alerts_receive: 'Automatische Hinweise erhalten', alerts_settings: 'Hinweise einstellen', report_pdf: 'Monatsbericht erstellen', file_view: 'Personalakte ansehen', file_edit: 'Personalakte bearbeiten (Notizen)', blacklist_view: 'Blacklist ansehen', blacklist_suggest: 'Blacklist: Einträge vorschlagen', blacklist_edit: 'Blacklist: eintragen, ändern & Vorschläge freigeben', backup_view: 'Sicherungen herunterladen & erstellen', weekly_receive: 'Wochenrückblick erhalten', must_read: 'Pflicht-Lektüre festlegen', reads_view: 'Lesebestätigungen einsehen', polls_create: 'Umfragen erstellen', activity_view: 'Aktivitäts-Warnung sehen', cert_create: 'Urkunden erstellen', inventory: 'Inventur durchführen', docs_view: 'Dokumente ansehen', docs_edit: 'Dokumente verwalten', notice_view: 'Wichtige Hinweise ansehen', notice_edit: 'Wichtige Hinweise bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
     contacts_view: 'Kontakte ansehen', contacts_edit: 'Kontakte bearbeiten', partners_view: 'Kooperationen ansehen', partners_edit: 'Kooperationen bearbeiten',
     applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_view: 'Kündigungen ansehen', resign_edit: 'Kündigungen bearbeiten',
     pstock_view: 'Bestand ansehen', pstock_edit: 'Bestand bearbeiten', psale_view: 'Verkäufe ansehen', psale_edit: 'Verkäufe eintragen & bearbeiten',
@@ -51,7 +51,9 @@
     ['Medikamente', ['meds_view', 'meds_edit']],
     ['Lehrbuch', ['book_view', 'book_edit']],
     ['Adressbuch', ['contacts_view', 'contacts_edit', 'partners_view', 'partners_edit']],
-    ['Pharmazie', ['pstock_view', 'pstock_edit', 'precipe_view', 'precipe_edit', 'pharma_produce', 'psale_view', 'psale_edit', 'pcash_view', 'pcash_edit', 'pcollect_view', 'pcollect_edit']],
+    ['Pharmazie', ['pstock_view', 'pstock_edit', 'precipe_view', 'precipe_edit', 'pharma_produce', 'psale_view', 'psale_edit', 'pcash_view', 'pcash_edit', 'pcollect_view', 'pcollect_edit', 'inventory']],
+    ['Schwarzes Brett: Pflicht-Lektüre & Umfragen', ['must_read', 'reads_view', 'polls_create']],
+    ['Berichte, Sicherung & Dokumente', ['weekly_receive', 'activity_view', 'backup_view', 'docs_view', 'docs_edit', 'cert_create']],
     ['Ausrüstung', ['horses_view', 'horses_edit', 'carriages_view', 'carriages_edit', 'weapons_view', 'weapons_edit']],
     ['Personal', ['applicants_view', 'applicants_edit', 'resign_view', 'resign_edit']],
     ['Übersicht', ['resp_view', 'resp_edit']]
@@ -68,7 +70,7 @@
 
   // ───────────── Zustand ─────────────
   const S = {
-    user: null, me: null, blacklist: [], blQ: '', blLevel: 'all', roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {}, cities: [], onDuty: [], dutyLog: null, meds: [], bookCh: [], bookEn: [], resp: [], respReady: false, records: [], recQ: {}, sub: {}, absences: [],
+    user: null, me: null, blacklist: [], myReads: new Set(), polls: [], blQ: '', blLevel: 'all', roles: [], profiles: [], posts: [], replyCounts: {}, replies: [], events: [], rsvps: [], notifications: [], adminMembers: [], warnings: [], settings: null, log: null, ranks: [], memberRoles: [], dns: {}, cities: [], onDuty: [], dutyLog: null, meds: [], bookCh: [], bookEn: [], resp: [], respReady: false, records: [], recQ: {}, sub: {}, absences: [],
     online: new Set(), page: 'overview', arg: null, forumCat: 'all', calDate: firstOfMonth(new Date()), calView: (() => { try { return localStorage.getItem('arr_cal_view') || (innerWidth < 620 ? 'list' : 'month'); } catch { return 'month'; } })(), adminTab: null,
     lastVisit: 0, entered: false
   };
@@ -143,6 +145,7 @@
   const isOnline = id => S.online.has(id);
   function avatar(p, cls = 'avatar avatar-sm') {
     const c = roleColor(p);
+    if (p?.avatar_url) return `<div class="has-img ${cls}" style="background-image:url(&quot;${esc(p.avatar_url)}&quot;);border-color:${c}99" role="img" aria-label="${esc(p.display_name || '')}"></div>`;
     return `<div class="${cls}" style="background:linear-gradient(145deg,${c}66,${c}22);border-color:${c}99">${esc(initials(p?.display_name))}</div>`;
   }
   function rolesChips(p) { const l = rolesOfP(p); return l.length ? `<span class="chips">${l.map(roleChip).join('')}</span>` : ''; }
@@ -160,9 +163,9 @@
     async join(name) { return run(db.rpc('arr_join', { p_name: name || null })); },
     async loadAll() {
       const uid = S.user.id;
-      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty, meds, bookCh, bookEn, resp, records, absences, myDuty, myDash, blacklist] = await Promise.all([
+      const [roles, profiles, posts, replies, events, rsvps, notifs, warnings, settings, ranks, memberRoles, dnRows, cities, onDuty, meds, bookCh, bookEn, resp, records, absences, myDuty, myDash, blacklist, myReads, polls] = await Promise.all([
         run(db.from('arr_roles').select('id,name,color,perms,rank,is_default,created_at').order('rank', { ascending: false })),
-        run(db.from('arr_profiles').select('id,display_name,username,tg,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at,absent_until,absent_reason,qual_vet,qual_aus,qual_pha,oath')),
+        run(db.from('arr_profiles').select('id,display_name,username,tg,discord_name,bio,rank_id,status,is_owner,show_online,notify_enabled,timeout_until,timeout_reason,last_seen_at,created_at,absent_until,absent_reason,qual_vet,qual_aus,qual_pha,oath,avatar_url')),
         run(db.from('arr_posts').select('*').order('created_at', { ascending: false }).limit(500)),
         run(db.from('arr_replies').select('post_id')),
         run(db.from('arr_events').select('*').order('starts_at').limit(1000)),
@@ -183,11 +186,13 @@
         run(db.from('arr_absences').select('*').order('date_from')).catch(() => []),
         run(db.from('arr_duty').select('id,started_at,ended_at,city_name').eq('user_id', uid).gte('started_at', new Date(Date.now() - 35 * 864e5).toISOString()).order('started_at')).catch(() => []),
         run(db.from('arr_profiles').select('dashboard').eq('id', uid).maybeSingle()).catch(() => null),
-        run(db.from('arr_blacklist').select('*').order('created_at', { ascending: false })).catch(() => [])
+        run(db.from('arr_blacklist').select('*').order('created_at', { ascending: false })).catch(() => []),
+        run(db.from('arr_post_reads').select('post_id').eq('user_id', uid)).catch(() => []),
+        run(db.from('arr_polls').select('id,post_id,question,ends_at')).catch(() => [])
       ]);
       const replyCounts = {}; replies.forEach(r => { replyCounts[r.post_id] = (replyCounts[r.post_id] || 0) + 1; });
       const dns = {}; (dnRows || []).forEach(x => { dns[x.user_id] = x.service_number; });
-      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns, cities, onDuty, meds, bookCh, bookEn, resp: resp || [], respReady: resp !== null, records, absences, myDuty, dashboard: myDash?.dashboard || null, blacklist: blacklist || [] };
+      return { roles, profiles, posts, replyCounts, events, rsvps, notifications: notifs, warnings, settings, ranks, memberRoles, dns, cities, onDuty, meds, bookCh, bookEn, resp: resp || [], respReady: resp !== null, records, absences, myDuty, dashboard: myDash?.dashboard || null, blacklist: blacklist || [], myReads: new Set((myReads || []).map(x => x.post_id)), polls: polls || [] };
     },
     async loadReplies(postId) { return run(db.from('arr_replies').select('*').eq('post_id', postId).order('created_at')); },
     async updateMe(patch) { return run(db.from('arr_profiles').update(patch).eq('id', S.user.id)); },
@@ -231,6 +236,27 @@
     async sell(o) { return run(db.rpc('arr_sell', { p_price: o.price, p_qty: o.qty, p_buyer: o.buyer || null, p_stock: o.stock || null, p_cash: !!o.cash })); },
     async dutyStats(from, to) { return run(db.rpc('arr_duty_stats', { p_from: from, p_to: to })); },
     async saveNote(b) { return run(db.rpc('arr_save_note', { p_body: b })); },
+    async confirmRead(pid) { return run(db.rpc('arr_post_confirm', { p_post: pid })); },
+    async postReaders(pid) { return run(db.rpc('arr_post_readers', { p_post: pid })); },
+    async pollCreate(pid, q, opts, multi, anon, ends) { return run(db.rpc('arr_poll_create', { p_post: pid, p_question: q, p_options: opts, p_multi: multi, p_anon: anon, p_ends: ends })); },
+    async pollVote(id, arr) { return run(db.rpc('arr_poll_vote', { p_poll: id, p_options: arr })); },
+    async pollGet(pid) { return run(db.rpc('arr_poll_get', { p_post: pid })); },
+    async pollDelete(id) { return run(db.rpc('arr_poll_delete', { p_poll: id })); },
+    async pollClose(id) { return run(db.rpc('arr_poll_close', { p_poll: id })); },
+    async inactive() { return run(db.rpc('arr_inactive_members')); },
+    async saveInactiveDays(n) { return run(db.rpc('arr_save_inactive_days', { p_days: n })); },
+    async weeklyList() { return run(db.from('arr_weekly').select('*').order('week_start', { ascending: false }).limit(12)); },
+    async weeklyPreview() { return run(db.rpc('arr_weekly_preview')); },
+    async weeklyNow() { return run(db.rpc('arr_weekly_now')); },
+    async saveWeeklyPost(b) { return run(db.rpc('arr_save_weekly_post', { p_on: b })); },
+    async backups() { const { data, error } = await db.storage.from('arr-backups').list('', { limit: 30, sortBy: { column: 'name', order: 'desc' } }); if (error) throw error; return (data || []).filter(f => f.name.endsWith('.xlsx')); },
+    async backupUrl(name) { const { data, error } = await db.storage.from('arr-backups').createSignedUrl(name, 300, { download: name }); if (error) throw error; return data.signedUrl; },
+    async backupNow() { const { data, error } = await db.functions.invoke('arr-backup', { body: { source: 'manual' } }); if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); } if (data?.error) throw new Error(data.error); return data; },
+    async certLog(uid, title) { return run(db.rpc('arr_cert_log', { p_user: uid, p_title: title })); },
+    async inventorySave(items, note) { return run(db.rpc('arr_inventory_save', { p_items: items, p_note: note || null })); },
+    async inventories() { return run(db.from('arr_inventories').select('*').order('created_at', { ascending: false }).limit(20)); },
+    async uploadAvatar(blob) { const path = `${S.me.id}/${Date.now()}.jpg`; const { error } = await db.storage.from('arr-avatars').upload(path, blob, { contentType: 'image/jpeg', upsert: false }); if (error) throw error; const url = db.storage.from('arr-avatars').getPublicUrl(path).data.publicUrl; const old = S.me.avatar_url; await run(db.rpc('arr_set_avatar', { p_url: url })); if (old) { const m = old.split('/arr-avatars/')[1]; if (m && m.startsWith(S.me.id + '/')) db.storage.from('arr-avatars').remove([m]).catch(() => {}); } return url; },
+    async removeAvatar(uid) { const p = S.profiles.find(x => x.id === uid); await run(db.rpc('arr_remove_avatar', { p_user: uid })); const m = p?.avatar_url?.split('/arr-avatars/')[1]; if (m) db.storage.from('arr-avatars').remove([m]).catch(() => {}); },
     async blSave(id, f) { return run(db.rpc('arr_blacklist_save', { p_id: id || null, p_name: f.name, p_reason: f.reason, p_level: f.level, p_features: f.features || null, p_until: f.until || null, p_tg: f.tg || null })); },
     async blDecide(id, ok, note) { return run(db.rpc('arr_blacklist_decide', { p_id: id, p_approve: ok, p_note: note || null })); },
     async blDelete(id) { return run(db.rpc('arr_blacklist_delete', { p_id: id })); },
@@ -315,7 +341,7 @@
     ];
     const posts = [
       { id: 'p1', title: 'Willkommen im neuen Ärzteportal', body: 'Hier findet ihr künftig Diensttermine, Neuigkeiten und wichtige Absprachen. Schaut euch gern um und ergänzt euer Profil.', category: 'announcements', author_id: 'u1', pinned: true, created_at: iso(now - 26 * H), updated_at: iso(now - 26 * H) },
-      { id: 'p2', title: 'Winterlicher Bereitschaftsdienst', body: 'Tragt bitte eure Verfügbarkeit für die kommenden Tage im Kalender ein, damit wir die Versorgung verlässlich planen können.', category: 'announcements', author_id: 'u1', pinned: false, created_at: iso(now - 20 * H), updated_at: iso(now - 20 * H) },
+      { must_read: true, id: 'p2', title: 'Winterlicher Bereitschaftsdienst', body: 'Tragt bitte eure Verfügbarkeit für die kommenden Tage im Kalender ein, damit wir die Versorgung verlässlich planen können.', category: 'announcements', author_id: 'u1', pinned: false, created_at: iso(now - 20 * H), updated_at: iso(now - 20 * H) },
       { id: 'p3', title: 'Neue Vorräte in Valentine', body: 'Medizinische Ausrüstung wurde am Bahnhof eingelagert. Bitte gebt kurz Bescheid, wenn etwas entnommen wird.', category: 'general', author_id: 'u2', pinned: false, created_at: iso(now - 6 * H), updated_at: iso(now - 6 * H) },
       { id: 'p4', title: 'Wer kann am Sonntag die Schicht übernehmen?', body: 'Ich suche noch Unterstützung für den Bereitschaftsdienst ab 14 Uhr in Saint Denis.', category: 'questions', author_id: 'u3', pinned: false, created_at: iso(now - 2 * H), updated_at: iso(now - 2 * H) }
     ];
@@ -366,7 +392,8 @@
       { id: 'r3', grp: 'Praxisleitung', title: 'Saint Denis', people: 'Percival Harrington – Oberarzt', sort: 3 }
     ];
     let mockDash = null, mockNote = '';
-    const mockFile = {};
+    const mockFile = {}, mockReads = new Set(), mockPolls = [], mockInv = [];
+    const mockWeekly = [{ id: 'w1', week_start: '2026-12-14', week_end: '2026-12-21', created_at: iso(now - 3 * D), data: { from: iso(now - 10 * D), to: iso(now - 3 * D), duty_total: 151200, duty_count: 23, duty: [{ id: 'u1', name: 'Mary-Beth', secs: 61200, count: 8 }, { id: 'u2', name: 'Silas', secs: 50400, count: 9 }, { id: 'u3', name: 'Abigail', secs: 39600, count: 6 }], income: 19425, expense: 6470, cash_count: 14, low_stock: [{ name: 'Druckverband', amount: '33', target: '35' }], production: [{ at: iso(now - 4 * D), by: 'Mary-Beth', detail: '10× Druckverband' }], new_members: ['Jonny Motz'], absences: [{ name: 'Gina Reed', from: '2026-12-22', until: '2026-12-27', reason: 'Urlaub' }], blacklist: [], pending_blacklist: 1, events: [{ title: 'Oberarzt-Besprechung', starts_at: iso(now + 3 * D) }], inactive: [{ name: 'Jax Carter', days: 19 }] } }];
     const blacklist = [{ id: 'bl1', tg: '6612', name: 'Silas Mercer', reason: 'Hat in Valentine einen Arzt bedroht und die Rechnung nicht bezahlt.', level: 'no_treat', features: 'Narbe am Kinn, schwarzer Hut', valid_until: null, status: 'active', created_by: 'u1', created_at: iso(now - 9 * D), decided_by: 'u1', decided_at: iso(now - 9 * D) }, { id: 'bl2', name: 'Martha Doyle', reason: 'Zahlt regelmäßig nicht.', level: 'prepay', features: null, valid_until: iso(now + 20 * D).slice(0, 10), status: 'active', created_by: 'u2', created_at: iso(now - 3 * D), decided_by: 'u1', decided_at: iso(now - 2 * D) }, { id: 'bl3', name: 'Jeb „Rattle“ Hollis', reason: 'Wurde in Saint Denis mit gestohlenen Medikamenten erwischt.', level: 'caution', features: null, valid_until: null, status: 'pending', created_by: 'u3', created_at: iso(now - 5 * H), decided_by: null, decided_at: null }];
     const absences = [{ id: 'ab1', user_id: 'u2', date_from: iso(now - D).slice(0, 10), date_until: iso(now + 5 * D).slice(0, 10), reason: 'Urlaub', created_at: iso(now) }, { id: 'ab2', user_id: 'u4', date_from: iso(now + 10 * D).slice(0, 10), date_until: iso(now + 14 * D).slice(0, 10), reason: 'Familie', created_at: iso(now) }];
     const records = [
@@ -383,6 +410,7 @@
       ['pharma_cash', { date: '08.11', staff: 'James Hunter', party: 'Lucky Horse Ranch', item: '50x Tierwasser, 50x Tierfutter', delivered: true, paid: true, income: 300 }],
       ['pharma_cash', { date: '12.11', staff: 'Rose Claymore', party: 'Katelyn Slade', item: '2000x Schwefel', ordered: true, expense: 1200 }],
       ['pharma_collect', { item: 'Orangen', amount: '500', who: 'Florence' }],
+      ['document', { title: 'RR Ärzte Changelog', url: 'https://docs.google.com/document/d/17q3tMlZB6iEh85VGgCwfHPsh9zKeM-2y2eeoZX-5sHE/view', note: 'Alle Änderungen an der Webseite' }],
       ['notice', { title: 'Feldübungen', text: 'Nur wenn mindestens 3 Ärzte im Dienst sind!' }], ['notice', { title: 'Natives', text: 'Nicht mit einer Spritze aufwecken, sondern mit Riechsalz.' }],
       ['recipe', { name: 'Hustensaft', yield: 1, cost: 3.25, ingredients: [{ qty: 1, item: 'Sauberes Trinkwasser' }, { qty: 2, item: 'Kamille' }, { qty: 1, item: 'Fenchel' }] }], ['recipe', { name: 'Morphintabletten', yield: 5, cost: 2, ingredients: [{ qty: 2, item: 'Schlafmohn' }, { qty: 1, item: 'Bandagen' }] }],
       ['price', { section: 'Verkauf', name: 'Tabletten ASS', price: 5 }], ['price', { section: 'Verkauf', name: 'Tierverband', price: 18, note: 'Nur von Tierärzten' }], ['price', { section: 'Verkauf', name: 'Seife', price: 1.75 }], ['price', { section: 'Behandlung', name: 'Spritze & Bandage', price: 40, note: 'bei Bewusstlosigkeit' }], ['price', { section: 'Einkauf', name: 'Agave', price: 0.35 }], ['price', { section: 'Einkauf', name: 'Stoff', price: 3 }],
@@ -399,7 +427,7 @@
     ];
     return {
       async join() { return clone(me()); },
-      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ blacklist, roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at), meds: [...meds].sort((a, b) => a.sort - b.sort), bookCh, bookEn, resp, respReady: true, records, absences, myDuty: duty.filter(x => x.user_id === ME), dashboard: mockDash }); },
+      async loadAll() { const dns = {}; profiles.forEach(p => { if (p.service_number) dns[p.id] = p.service_number; }); return clone({ blacklist, myReads: [...mockReads], polls: mockPolls.map(p => ({ id: p.id, post_id: p.post_id, question: p.question, ends_at: p.ends_at })), roles, profiles, posts, replyCounts: counts(), events, rsvps, notifications, warnings, settings, ranks, memberRoles, dns, cities: [...cities].sort((a, b) => a.sort - b.sort), onDuty: duty.filter(x => !x.ended_at), meds: [...meds].sort((a, b) => a.sort - b.sort), bookCh, bookEn, resp, respReady: true, records, absences, myDuty: duty.filter(x => x.user_id === ME), dashboard: mockDash }); },
       async saveBookChapter(c) { if (c.id) { Object.assign(bookCh.find(x => x.id === c.id), { name: c.name, intro: c.intro || null }); return c.id; } const n = { id: id(), name: c.name, intro: c.intro || null, sort: Math.max(0, ...bookCh.map(x => x.sort)) + 1 }; bookCh.push(n); return n.id; },
       async deleteBookChapter(cid) { bookCh.splice(bookCh.findIndex(x => x.id === cid), 1); for (let i = bookEn.length - 1; i >= 0; i--) if (bookEn[i].chapter_id === cid) bookEn.splice(i, 1); },
       async reorderBookChapters(ids) { ids.forEach((x, i) => { bookCh.find(c => c.id === x).sort = i + 1; }); },
@@ -428,6 +456,25 @@
       async saveNavOrder(order) { settings.nav_order = order; },
       async saveDashboard(l) { mockDash = l; },
       async saveNote(b) { mockNote = b; }, async loadNote() { return mockNote; },
+      async confirmRead(pid) { mockReads.add(pid); },
+      async postReaders(pid) { return clone({ read: [...mockReads].includes(pid) ? [{ id: ME, name: 'Mary-Beth', at: iso(Date.now()) }] : [], missing: profiles.filter(p => p.status === 'active' && p.id !== ME).map(p => ({ id: p.id, name: p.display_name })) }); },
+      async pollCreate(pid, q, opts, multi, anon, ends) { const pl = { id: id(), post_id: pid, question: q, options: opts.filter(Boolean), multi, anonymous: anon, ends_at: ends, created_by: ME, votes: {} }; mockPolls.push(pl); return pl.id; },
+      async pollVote(pidv, arr) { const pl = mockPolls.find(x => x.id === pidv); pl.votes[ME] = arr; },
+      async pollGet(pid) { const pl = mockPolls.find(x => x.post_id === pid); if (!pl) return null; const counts = pl.options.map((_, i) => Object.values(pl.votes).filter(v => v.includes(i)).length); return clone({ id: pl.id, question: pl.question, options: pl.options, multi: pl.multi, anonymous: pl.anonymous, ends_at: pl.ends_at, closed: !!pl.ends_at && new Date(pl.ends_at) < new Date(), created_by: pl.created_by, counts, voters: Object.keys(pl.votes).length, mine: pl.votes[ME] || [], names: pl.anonymous ? null : pl.options.map((_, i) => Object.entries(pl.votes).filter(([, v]) => v.includes(i)).map(([u]) => profiles.find(p => p.id === u)?.display_name)) }); },
+      async pollDelete(pidv) { const i = mockPolls.findIndex(x => x.id === pidv); if (i >= 0) mockPolls.splice(i, 1); },
+      async pollClose(pidv) { mockPolls.find(x => x.id === pidv).ends_at = iso(Date.now() - 1000); },
+      async inactive() { return clone(profiles.filter(p => p.status === 'active').slice(2, 4).map((p, i) => ({ user_id: p.id, name: p.display_name, last_duty: i ? null : iso(now - 19 * D), days: i ? 40 : 19 }))); },
+      async saveInactiveDays(n) { settings.inactive_days = n; },
+      async weeklyList() { return clone(mockWeekly); },
+      async weeklyPreview() { return clone(mockWeekly[0].data); },
+      async weeklyNow() {}, async saveWeeklyPost(b) { settings.weekly_post = b; },
+      async backups() { return [{ name: 'ARR_Datenbank_Backup_2026-12-24_0046.xlsx', metadata: { size: 784590 }, created_at: iso(Date.now()) }]; },
+      async backupUrl() { return '#'; }, async backupNow() { return { name: 'ARR_Datenbank_Backup_vorschau.xlsx' }; },
+      async certLog() {},
+      async inventorySave(items, note) { const res = []; items.forEach(it => { const r = records.find(x => x.id === it.id); if (!r || it.counted === '') return; res.push({ id: r.id, name: r.data.name, before: r.data.amount, counted: it.counted, target: r.data.target, diff: Number(it.counted) - (Number(r.data.amount) || 0) }); r.data.amount = it.counted; }); mockInv.unshift({ id: id(), created_by: ME, created_at: iso(Date.now()), note, items: res }); },
+      async inventories() { return clone(mockInv); },
+      async uploadAvatar(blob) { const url = URL.createObjectURL(blob); profiles.find(p => p.id === ME).avatar_url = url; return url; },
+      async removeAvatar(uid) { profiles.find(p => p.id === uid).avatar_url = null; },
       async blSave(bid, f) { const ed = can('blacklist_edit'); if (bid) { Object.assign(blacklist.find(x => x.id === bid), { name: f.name, reason: f.reason, level: f.level, features: f.features || null, valid_until: f.until || null, tg: f.tg || null }); return; } blacklist.unshift({ id: id(), name: f.name, reason: f.reason, level: f.level, features: f.features || null, tg: f.tg || null, valid_until: f.until || null, status: ed ? 'active' : 'pending', created_by: ME, created_at: iso(Date.now()), decided_by: ed ? ME : null, decided_at: ed ? iso(Date.now()) : null }); },
       async blDecide(bid, ok, note) { Object.assign(blacklist.find(x => x.id === bid), { status: ok ? 'active' : 'rejected', decided_by: ME, decided_at: iso(Date.now()), decision_note: note || null }); },
       async blDelete(bid) { const i = blacklist.findIndex(x => x.id === bid); if (i >= 0) blacklist.splice(i, 1); },
@@ -506,6 +553,7 @@
   async function reload() {
     const d = await api.loadAll();
     Object.assign(S, d);
+    if (!(S.myReads instanceof Set)) S.myReads = new Set(S.myReads || []);
     const fresh = profileById(S.user.id); if (fresh) S.me = fresh;
     if (S.page === 'post' && S.arg) S.replies = await api.loadReplies(S.arg);
     renderAll();
@@ -530,6 +578,7 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_records' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_absences' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_blacklist' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_polls' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_profiles' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_settings' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_duty' }, () => { S.dutyLog = null; scheduleReload(); })
@@ -623,7 +672,9 @@
     const me = S.me; const n = me.display_name;
     $('#side-name').textContent = n; $('#welcome-name').textContent = n.split(' ')[0];
     $('#side-avatar').outerHTML = avatar(me, 'avatar" id="side-avatar');
-    $('#top-avatar').textContent = initials(n); $('#profile-avatar').textContent = initials(n);
+    $('#top-avatar').textContent = me.avatar_url ? '' : initials(n); $('#top-avatar').style.backgroundImage = me.avatar_url ? `url("${me.avatar_url}")` : ''; $('#top-avatar').classList.toggle('has-img', !!me.avatar_url);
+    const pa = $('#profile-avatar'); if (pa) { pa.textContent = me.avatar_url ? '' : initials(n); pa.style.backgroundImage = me.avatar_url ? `url("${me.avatar_url}")` : ''; pa.classList.toggle('has-img', !!me.avatar_url); }
+    $('#avatar-remove')?.classList.toggle('hidden', !me.avatar_url);
     $('#side-role').textContent = roleLabel(me);
     renderDutyButton();
     $('#settings-email').textContent = [me.username && '@' + me.username, S.user?.email && !/@nomail\.aerzte-red-river\.de$/i.test(S.user.email) ? S.user.email : ''].filter(Boolean).join(' · ') || 'Vorschau';
@@ -740,7 +791,7 @@
         <dl class="detail-list"><dt>Fachbereiche</dt><dd class="q-line">${qualBadges(p) ? QUALS.filter(([k]) => p[k]).map(([k, s, l]) => `<span class="q-badge q-${k}">${s}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine</span>'}</dd><dt>Abmeldung</dt><dd>${(() => { const a = curAbs(p.id), n = nextAbs(p.id); return a ? `<span class="absent-tag">Abgemeldet bis ${fmtDay(a.date_until)}</span>${a.reason ? `<br><small class="muted">Grund: ${esc(a.reason)}</small>` : ''}` : n ? `<span class="muted">Geplant: ${fmtDay(n.date_from)} – ${fmtDay(n.date_until)}${n.reason ? ' · ' + esc(n.reason) : ''}</span>` : '<span class="muted">Nicht abgemeldet</span>'; })()}</dd>${p.tg ? `<dt>TG-Nummer</dt><dd><b>${esc(p.tg)}</b></dd>` : ''}${p.discord_name ? `<dt>Discord</dt><dd>${esc(p.discord_name)}</dd>` : ''}<dt>Dabei seit</dt><dd>${fmt(p.created_at, { day: '2-digit', month: 'long', year: 'numeric' })}</dd></dl>
         ${p.bio ? `<p class="sheet-bio">${esc(p.bio)}</p>` : ''}${toInfo(p)}
         ${can('warns_view') && activeWarns(p.id).length ? `<div class="wlist"><small class="muted">Verwarnungen (${activeWarns(p.id).length}${warnLimit() ? ' von ' + warnLimit() + ' bis Timeout' : ''})</small>${activeWarns(p.id).map(w => `<div class="wrow"><span>⚠️ ${esc(w.reason)}<small>${fmt(w.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })} · von ${esc(nameOf(w.by_id))}</small></span></div>`).join('')}</div>` : ''}
-        ${modButtons(p) || can('file_view') ? `<div class="item-actions modal-extra">${can('file_view') ? `<button type="button" class="button ghost sm-btn" data-file="${p.id}">🗂 Personalakte</button>` : ''}${modButtons(p)}</div>` : ''}`,
+        ${modButtons(p) || can('file_view') || (p.avatar_url && can('users_edit')) ? `<div class="item-actions modal-extra">${can('file_view') ? `<button type="button" class="button ghost sm-btn" data-file="${p.id}">🗂 Personalakte</button>` : ''}${p.avatar_url && p.id !== S.me.id && can('users_edit') ? `<button type="button" class="button ghost sm-btn danger-text" data-avatar-del="${p.id}">Bild entfernen</button>` : ''}${modButtons(p)}</div>` : ''}`,
       onSubmit: () => { S.adminTab = 'members'; S.memQ = p.display_name; setTimeout(() => go('admin'), 0); return true; }
     });
   }
@@ -752,7 +803,7 @@
     const list = sortedPosts(S.forumCat === 'all' ? S.posts : S.posts.filter(p => p.category === S.forumCat));
     $('#forum-list').innerHTML = list.map(p => {
       const isNew = new Date(p.created_at).getTime() > S.lastVisit && p.author_id !== S.me.id;
-      return `<button class="panel forum-item" data-post="${p.id}"><div class="forum-symbol">${p.pinned ? '⚑' : '▤'}</div><div class="forum-content"><span class="tag ${CATS[p.category].cls}">${CATS[p.category].tag}</span>${isNew ? '<span class="tag tag-new">NEU</span>' : ''}<h3>${esc(p.title)}</h3><p>${esc(p.body.length > 220 ? p.body.slice(0, 220) + ' …' : p.body)}</p><div class="forum-meta"><b>${esc(nameOf(p.author_id))}</b> · ${rel(p.created_at)}</div></div><div class="forum-stats">◌ ${S.replyCounts[p.id] || 0}</div></button>`;
+      return `<button class="panel forum-item" data-post="${p.id}"><div class="forum-symbol">${p.pinned ? '⚑' : '▤'}</div><div class="forum-content"><span class="tag ${CATS[p.category].cls}">${CATS[p.category].tag}</span>${isNew ? '<span class="tag tag-new">NEU</span>' : ''}${p.must_read ? (S.myReads.has(p.id) || p.author_id === S.me.id ? '<span class="tag mr-tag done">📌 Pflicht · gelesen ✓</span>' : '<span class="tag mr-tag">📌 Pflicht-Lektüre – bitte bestätigen</span>') : ''}${S.polls.some(x => x.post_id === p.id) ? '<span class="tag poll-tag">📊 Umfrage</span>' : ''}<h3>${esc(p.title)}</h3><p>${esc(p.body.length > 220 ? p.body.slice(0, 220) + ' …' : p.body)}</p><div class="forum-meta"><b>${esc(nameOf(p.author_id))}</b> · ${rel(p.created_at)}</div></div><div class="forum-stats">◌ ${S.replyCounts[p.id] || 0}</div></button>`;
     }).join('') || '<div class="panel empty-panel">In diesem Bereich gibt es noch keine Beiträge.</div>';
   }
 
@@ -764,8 +815,9 @@
     const canEditP = (mine && can('forum_edit_own')) || (can('edit_others') && above), canDelP = (mine && can('forum_delete_own')) || (can('moderate') && above);
     const edited = new Date(p.updated_at) - new Date(p.created_at) > 60000;
     $('#post-detail').innerHTML = `<div class="post-head">${avatar(author, 'member-avatar')}<div><b>${esc(nameOf(p.author_id))}</b><small>${esc(roleLabel(author))} · ${fmt(p.created_at, { day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit' })}${edited ? ' · bearbeitet' : ''}</small></div><span class="tag ${CATS[p.category].cls}">${p.pinned ? '⚑ ' : ''}${CATS[p.category].tag}</span></div>
-      <h1 class="post-title">${esc(p.title)}</h1><div class="post-body">${esc(p.body)}</div>
+      <h1 class="post-title">${esc(p.title)}</h1>${mustReadBanner(p, mine)}<div class="post-body">${esc(p.body)}</div><div id="post-poll"></div>
       <div class="item-actions">${can('pin') ? `<button class="text-action" data-post-pin="${p.id}">${p.pinned ? 'Lösen' : 'Anpinnen'}</button>` : ''}${canEditP ? `<button class="text-action" data-post-edit="${p.id}">Bearbeiten</button>` : ''}${canDelP ? `<button class="text-action danger-text" data-post-delete="${p.id}">Löschen</button>` : ''}${!mine && author ? modButtons(author).replace(/button ghost sm-btn/g, 'text-action') : ''}</div>`;
+    renderPoll(p, mine);
     $('#reply-list').innerHTML = `<p class="eyebrow reply-caption">${S.replies.length} ${S.replies.length === 1 ? 'ANTWORT' : 'ANTWORTEN'}</p>` + S.replies.map(r => {
       const a = profileById(r.author_id); const own = r.author_id === S.me.id, ab = outranks(a);
       const ed = (own && can('forum_edit_own')) || (can('edit_others') && ab), del = (own && can('forum_delete_own')) || (can('moderate') && ab);
@@ -881,6 +933,10 @@
     if (can('manage_nav')) t.push('nav');
     if (can('alerts_settings')) t.push('alerts');
     if (can('report_pdf')) t.push('report');
+    if (can('weekly_receive')) t.push('weekly');
+    if (can('activity_view')) t.push('activity');
+    if (can('backup_view')) t.push('backups');
+    if (can('docs_view') || can('docs_edit')) t.push('docs');
     return t;
   }
   const outranks = p => !!p && p.id !== S.me.id && rankOf(p) < rankOf(S.me);
@@ -934,8 +990,8 @@
     });
   }
 
-  const ADMIN_TAB_NAMES = { members: 'Mitglieder', users: 'Benutzer', applicants: 'Bewerbungen', resign: 'Kündigungen', warns: 'Verwarnungen', ranks: 'Ränge', roles: 'Rollen', duty: 'Dienst', nav: 'Menü', alerts: 'Hinweise', broadcast: 'Rundschreiben', log: 'Protokoll', report: 'Bericht' };
-  const ADMIN_GROUPS = [['people', 'Personal', '♙', ['members', 'users', 'applicants', 'resign', 'warns']], ['rights', 'Rechte & Rollen', '♜', ['roles', 'ranks']], ['config', 'Einstellungen', '⚙', ['duty', 'nav', 'alerts']], ['comm', 'Rundschreiben', '✦', ['broadcast']], ['reports', 'Berichte', '▤', ['report', 'log']]];
+  const ADMIN_TAB_NAMES = { members: 'Mitglieder', users: 'Benutzer', applicants: 'Bewerbungen', resign: 'Kündigungen', warns: 'Verwarnungen', ranks: 'Ränge', roles: 'Rollen', duty: 'Dienst', nav: 'Menü', alerts: 'Hinweise', broadcast: 'Rundschreiben', log: 'Protokoll', report: 'Bericht', weekly: 'Wochenrückblick', activity: 'Aktivität', backups: 'Sicherungen', docs: 'Dokumente' };
+  const ADMIN_GROUPS = [['people', 'Personal', '♙', ['members', 'users', 'activity', 'applicants', 'resign', 'warns']], ['rights', 'Rechte & Rollen', '♜', ['roles', 'ranks']], ['config', 'Einstellungen', '⚙', ['duty', 'nav', 'alerts']], ['comm', 'Rundschreiben', '✦', ['broadcast']], ['reports', 'Berichte', '▤', ['report', 'weekly', 'backups', 'docs', 'log']]];
   function renderAdmin() {
     const tabs = adminTabs();
     if (!tabs.includes(S.adminTab)) S.adminTab = tabs[0];
@@ -957,6 +1013,10 @@
     else if (S.adminTab === 'nav') renderAdminNav(body);
     else if (S.adminTab === 'alerts') renderAdminAlerts(body);
     else if (S.adminTab === 'report') renderAdminReport(body);
+    else if (S.adminTab === 'weekly') renderAdminWeekly(body);
+    else if (S.adminTab === 'activity') renderAdminActivity(body);
+    else if (S.adminTab === 'backups') renderAdminBackups(body);
+    else if (S.adminTab === 'docs') renderAdminDocs(body);
     else if (S.adminTab === 'log') { if (!S.log) body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Protokoll wird geladen …</p></div>'; loadLog(body); }
     else if (S.adminTab === 'broadcast') {
       body.innerHTML = `<form class="panel admin-panel" id="broadcast-form"><div class="panel-head"><div><p class="eyebrow">RUNDSCHREIBEN</p><h3>Nachricht an alle Mitglieder</h3></div></div><p class="muted admin-hint">Erscheint bei allen aktiven Mitgliedern unter Benachrichtigungen – auch bei denen, die allgemeine Hinweise ausgeschaltet haben.</p><label class="field">Titel<input name="title" maxlength="120" required placeholder="Zum Beispiel: Dienstplan geändert"></label><label class="field">Nachricht<textarea name="body" rows="4" maxlength="1000" placeholder="Was sollen alle wissen?"></textarea></label><button class="button primary" type="submit">An alle senden</button></form>`;
@@ -1667,10 +1727,10 @@
   }
 
   // ───────────── Übersicht: eigene Kacheln ─────────────
-  const TILES = { notices: 'Wichtige Hinweise', duty: 'Im Dienst', resp: 'Zuständigkeiten', hero: 'Begrüßung', stats: 'Kennzahlen', news: 'Neuigkeiten', upcoming: 'Demnächst', online: 'Gerade im Portal', mytime: 'Meine Dienstzeit', absent: 'Abgemeldet', lowstock: 'Lager unter Soll', staffing: 'Praxis-Besetzung', myequip: 'Meine Ausrüstung', cash: 'Kassenstand', pharmalog: 'Verkäufe & Herstellungen', orders: 'Offene Bestellungen', applicants: 'Neue Bewerbungen', ranking: 'Dienst-Rangliste', dates: 'Geburtstage & Jubiläen', note: 'Notizzettel', quick: 'Schnellzugriff' };
+  const TILES = { notices: 'Wichtige Hinweise', duty: 'Im Dienst', resp: 'Zuständigkeiten', hero: 'Begrüßung', stats: 'Kennzahlen', news: 'Neuigkeiten', upcoming: 'Demnächst', online: 'Gerade im Portal', mytime: 'Meine Dienstzeit', absent: 'Abgemeldet', lowstock: 'Lager unter Soll', staffing: 'Praxis-Besetzung', myequip: 'Meine Ausrüstung', cash: 'Kassenstand', pharmalog: 'Verkäufe & Herstellungen', orders: 'Offene Bestellungen', applicants: 'Neue Bewerbungen', ranking: 'Dienst-Rangliste', dates: 'Geburtstage & Jubiläen', note: 'Notizzettel', quick: 'Schnellzugriff', inactive: 'Länger nicht im Dienst' };
   const DEF_LAYOUT = [{ id: 'notices', w: 12 }, { id: 'duty', w: 12 }, { id: 'resp', w: 12 }, { id: 'hero', w: 12 }, { id: 'stats', w: 12 }, { id: 'news', w: 8, t: 1 }, { id: 'upcoming', w: 4 }, { id: 'online', w: 4 },
     { id: 'mytime', w: 4, h: 1 }, { id: 'absent', w: 4, h: 1 }, { id: 'lowstock', w: 4, h: 1 }, { id: 'staffing', w: 4, h: 1 }, { id: 'myequip', w: 4, h: 1 },
-    { id: 'quick', w: 12, h: 1 }, { id: 'cash', w: 4, h: 1 }, { id: 'orders', w: 4, h: 1 }, { id: 'pharmalog', w: 4, h: 1 }, { id: 'applicants', w: 4, h: 1 }, { id: 'ranking', w: 4, h: 1 }, { id: 'dates', w: 4, h: 1 }, { id: 'note', w: 4, h: 1 }];
+    { id: 'quick', w: 12, h: 1 }, { id: 'cash', w: 4, h: 1 }, { id: 'orders', w: 4, h: 1 }, { id: 'pharmalog', w: 4, h: 1 }, { id: 'applicants', w: 4, h: 1 }, { id: 'ranking', w: 4, h: 1 }, { id: 'dates', w: 4, h: 1 }, { id: 'note', w: 4, h: 1 }, { id: 'inactive', w: 4, h: 1 }];
   const W_OPTS = [[3, '¼'], [4, '⅓'], [6, '½'], [8, '⅔'], [12, 'voll']];
   function layoutOf(src) {
     const saved = (Array.isArray(src) ? src : []).filter(x => TILES[x?.id]).map(x => ({ id: x.id, w: [3, 4, 6, 8, 12].includes(x.w) ? x.w : 4, t: x.t ? 1 : 0, h: x.h ? 1 : 0 }));
@@ -1725,7 +1785,13 @@
     // 0 Wichtige Hinweise
     if ($('#ov-notices')) {
       const list = recsOf('notice'), edit = recCan('notice', true);
-      set('#ov-notices', (list.length ? `<ol class="notice-list">${list.map((r, i) => `<li><div class="notice-body"><b>${esc(r.data.title || '')}</b><span>${esc(r.data.text || '')}</span></div>${edit ? `<div class="row-actions"><button type="button" class="icon-button small-icon" data-rec-move="-1" data-rec-id="${r.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="icon-button small-icon" data-rec-move="1" data-rec-id="${r.id}" aria-label="Nach unten" ${i === list.length - 1 ? 'disabled' : ''}>▼</button><button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div>` : ''}</li>`).join('')}</ol>` : '<p class="muted empty-line">Keine Hinweise eingetragen.</p>') + (edit ? '<button type="button" class="button ghost wide" data-rec-new="notice">＋ Hinweis hinzufügen</button>' : ''));
+      const must = can('forum_read') ? S.posts.filter(p => p.must_read && p.author_id !== S.me.id && !S.myReads.has(p.id)) : [];
+      set('#ov-notices', (must.length ? `<div class="mr-banner ov-mr"><span>📌 <b>Bitte lesen & bestätigen:</b> ${must.slice(0, 3).map(p => `<button type="button" class="text-action" data-post="${p.id}">${esc(p.title)}</button>`).join(', ')}${must.length > 3 ? ` und ${must.length - 3} weitere` : ''}</span></div>` : '') + (list.length ? `<ol class="notice-list">${list.map((r, i) => `<li><div class="notice-body"><b>${esc(r.data.title || '')}</b><span>${esc(r.data.text || '')}</span></div>${edit ? `<div class="row-actions"><button type="button" class="icon-button small-icon" data-rec-move="-1" data-rec-id="${r.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="icon-button small-icon" data-rec-move="1" data-rec-id="${r.id}" aria-label="Nach unten" ${i === list.length - 1 ? 'disabled' : ''}>▼</button><button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" title="Löschen" aria-label="Löschen">🗑</button></div>` : ''}</li>`).join('')}</ol>` : '<p class="muted empty-line">Keine Hinweise eingetragen.</p>') + (edit ? '<button type="button" class="button ghost wide" data-rec-new="notice">＋ Hinweis hinzufügen</button>' : ''));
+    }
+    // Länger nicht im Dienst
+    if ($('#ov-inactive') && tileOn('inactive') && can('activity_view')) {
+      const ia = ovAsync('inactive', () => api.inactive());
+      set('#ov-inactive', ia == null ? '<p class="muted empty-line">Lade …</p>' : ia.length ? `<div class="ov-mini-list">${ia.slice(0, 6).map(x => `<button type="button" class="ov-mini-row" data-${can('file_view') ? 'file' : 'member'}="${x.user_id}"><span>${esc(x.name)}</span><small class="muted">${x.days} Tage</small></button>`).join('')}</div>${ia.length > 6 ? `<button type="button" class="text-action" data-ov-admin-tab="activity" data-page="admin">Alle ${ia.length} anzeigen</button>` : ''}` : '<p class="muted empty-line">Alle waren in letzter Zeit im Dienst. 👍</p>');
     }
     // 1 Kassenstand
     if ($('#ov-cash')) {
@@ -2079,6 +2145,201 @@
   }
 
   // ───────────── Menü „Zusammenarbeit“ sortieren ─────────────
+  // ───────────── Charakterbild ─────────────
+  async function pickAvatar() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = async () => {
+      const f = inp.files?.[0]; if (!f) return;
+      if (!/^image\//.test(f.type)) return toast('Bitte ein Bild auswählen.');
+      if (f.size > 15 * 1024 * 1024) return toast('Das Bild ist zu groß (max. 15 MB vor dem Verkleinern).');
+      try {
+        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Bild konnte nicht gelesen werden.')); i.src = URL.createObjectURL(f); });
+        const S2 = 320, c = document.createElement('canvas'); c.width = S2; c.height = S2; const g = c.getContext('2d');
+        const m = Math.min(img.naturalWidth, img.naturalHeight); g.fillStyle = '#0b1118'; g.fillRect(0, 0, S2, S2);
+        g.drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, S2, S2);
+        const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
+        const url = await guarded(() => api.uploadAvatar(blob), 'Charakterbild gespeichert ✓'); if (!url) return;
+        S.me.avatar_url = url; const pr = profileById(S.me.id); if (pr) pr.avatar_url = url; renderIdentity(); renderPage(S.page);
+      } catch (e) { toast(errMsg(e)); }
+    };
+    inp.click();
+  }
+  // ───────────── Urkunden ─────────────
+  function openCertEditor(uid) {
+    const p = profileById(uid); if (!p) return;
+    const rk = rankOfP(p), quals = QUALS.filter(([k]) => p[k] && k !== 'oath');
+    const kinds = [['promo', `Beförderung${rk ? ' zum ' + rk.name : ''}`], ['oath', 'Ablegung des ärztlichen Eides'], ...quals.map(([k, , l]) => ['q_' + k, 'Fachbereich ' + l]), ['free', 'Eigener Text']];
+    modal({ eyebrow: 'URKUNDE', title: 'Urkunde für ' + p.display_name, submit: '🏅 PDF erstellen',
+      body: `<label class="field">Anlass<select class="select-box" name="kind">${kinds.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
+        <label class="field">Rang / Titel <small class="muted">(bei Beförderung)</small><select class="select-box" name="rank">${S.ranks.map(r => `<option value="${esc(r.name)}" ${rk && rk.id === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
+        <label class="field">Eigener Text <small class="muted">(nur bei „Eigener Text“)</small><input name="free" maxlength="140" placeholder="z. B. für außergewöhnlichen Einsatz beim Brand in Valentine"></label>
+        <div class="form-grid"><label class="field">Ort<input name="place" maxlength="40" value="Valentine"></label><label class="field">Datum<input name="date" type="date" value="${todayStr()}"></label></div>
+        <div class="form-grid"><label class="field">Unterschrift 1<input name="sig1" maxlength="60" value="${esc(S.me.display_name)}"></label><label class="field">Funktion<input name="role1" maxlength="60" value="${esc(roleLabel(S.me))}"></label></div>
+        <div class="form-grid"><label class="field">Unterschrift 2 <small class="muted">(optional)</small><input name="sig2" maxlength="60"></label><label class="field">Funktion<input name="role2" maxlength="60" placeholder="z. B. Direktor"></label></div>`,
+      onSubmit: async fd => {
+        const kind = String(fd.get('kind')), rank = String(fd.get('rank') || ''), q = quals.find(([k]) => 'q_' + k === kind);
+        const line = kind === 'promo' ? ['in Anerkennung der geleisteten Dienste', 'zum', rank, 'ernannt wurde.'] : kind === 'oath' ? ['vor den Ärzten Red River', 'den', 'Ärztlichen Eid', 'abgelegt und sich verpflichtet hat, jedem Hilfesuchenden beizustehen.'] : q ? ['die Ausbildung im Fachbereich', '', q[2], 'erfolgreich abgeschlossen hat.'] : ['', 'für', String(fd.get('free') || '').trim() || 'besondere Verdienste', 'ausgezeichnet wurde.'];
+        try { await certPdf(p, line, String(fd.get('place') || ''), String(fd.get('date') || todayStr()), [[fd.get('sig1'), fd.get('role1')], [fd.get('sig2'), fd.get('role2')]]); } catch (e) { toast('PDF konnte nicht erstellt werden: ' + errMsg(e)); return false; }
+        api.certLog(p.id, (kind === 'promo' ? 'Beförderung: ' + rank : kind === 'oath' ? 'Eid' : q ? 'Fachbereich ' + q[2] : 'Urkunde') ).catch(() => {});
+        S.fileData = null; return true;
+      } });
+  }
+  async function certPdf(p, line, place, date, sigs) {
+    const JsPDF = await pdfLib(); const doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const W = 297, H = 210, ink = [52, 36, 20], gold = [150, 112, 48], red = [130, 24, 30];
+    doc.setFillColor(244, 233, 207); doc.rect(0, 0, W, H, 'F');
+    for (let i = 0; i < 60; i++) { doc.setFillColor(232 + (i % 3) * 3, 218 + (i % 4) * 2, 186); doc.circle((i * 53) % W, (i * 37) % H, 18 + (i % 5) * 4, 'F'); }
+    doc.setFillColor(244, 233, 207); doc.rect(14, 14, W - 28, H - 28, 'F');
+    doc.setDrawColor(...gold); doc.setLineWidth(1.6); doc.rect(10, 10, W - 20, H - 20); doc.setLineWidth(0.4); doc.rect(14, 14, W - 28, H - 28);
+    [[14, 14], [W - 14, 14], [14, H - 14], [W - 14, H - 14]].forEach(([x, y]) => { doc.setFillColor(...gold); doc.circle(x, y, 2.2, 'F'); });
+    doc.setTextColor(...gold); doc.setFont('times', 'normal'); doc.setFontSize(11); doc.text('ÄRZTE RED RIVER  ·  NEW HANOVER  ·  GEGRÜNDET 1899', W / 2, 30, { align: 'center' });
+    doc.setTextColor(...ink); doc.setFont('times', 'bolditalic'); doc.setFontSize(46); doc.text('Urkunde', W / 2, 52, { align: 'center' });
+    doc.setDrawColor(...gold); doc.setLineWidth(0.5); doc.line(W / 2 - 55, 58, W / 2 + 55, 58);
+    doc.setFont('times', 'italic'); doc.setFontSize(15); doc.text('Hiermit wird bekundet, dass', W / 2, 72, { align: 'center' });
+    doc.setFont('times', 'bold'); doc.setFontSize(30); doc.text(p.display_name, W / 2, 88, { align: 'center' });
+    doc.setFont('times', 'italic'); doc.setFontSize(15); if (line[0]) doc.text(line[0], W / 2, 102, { align: 'center' });
+    if (line[1]) doc.text(line[1], W / 2, 111, { align: 'center' });
+    doc.setFont('times', 'bold'); doc.setFontSize(24); doc.setTextColor(...red); doc.text(doc.splitTextToSize(line[2], W - 80), W / 2, line[1] ? 124 : 118, { align: 'center' });
+    doc.setTextColor(...ink); doc.setFont('times', 'italic'); doc.setFontSize(15); if (line[3]) doc.text(doc.splitTextToSize(line[3], W - 80), W / 2, 136, { align: 'center' });
+    const dt = new Date(date + 'T12:00:00'); doc.setFontSize(12); doc.text(`${place || 'New Hanover'}, den ${dt.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })} 1899`, W / 2, 150, { align: 'center' });
+    const ss = sigs.filter(([n]) => String(n || '').trim()); const xs = ss.length === 2 ? [80, W - 80] : [W / 2];
+    ss.forEach(([n, r], i) => { const x = xs[i]; doc.setDrawColor(...ink); doc.setLineWidth(0.3); doc.line(x - 40, 175, x + 40, 175); doc.setFont('times', 'bolditalic'); doc.setFontSize(16); doc.text(String(n), x, 172, { align: 'center' }); doc.setFont('times', 'normal'); doc.setFontSize(10); doc.text(String(r || ''), x, 181, { align: 'center' }); });
+    const sx = ss.length === 2 ? W / 2 : W - 62, sy = 172; doc.setFillColor(...red); doc.circle(sx, sy, 14, 'F'); doc.setDrawColor(240, 210, 150); doc.setLineWidth(0.6); doc.circle(sx, sy, 11.5); doc.setTextColor(250, 230, 190); doc.setFont('times', 'bold'); doc.setFontSize(11); doc.text('ÄRR', sx, sy + 1.5, { align: 'center' }); doc.setFontSize(5.5); doc.text('RED RIVER', sx, sy + 6, { align: 'center' });
+    doc.save(`Urkunde_${p.display_name.replace(/[^\wÄÖÜäöüß -]/g, '').replace(/\s+/g, '_')}.pdf`);
+  }
+  // ───────────── Diagnose-Hilfe ─────────────
+  const normTxt = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+  function diagnose(q) {
+    const words = normTxt(q).split(/[\s,;/+]+/).map(w => w.trim()).filter(w => w.length > 2); if (!words.length) return [];
+    return S.bookEn.map(e => { const sym = normTxt(e.symptoms), tit = normTxt(e.title), all = sym + ' ' + tit + ' ' + normTxt(e.treatment); let score = 0, hits = 0; words.forEach(w => { const stem = w.length > 5 ? w.slice(0, -1) : w; if (sym.includes(stem)) { score += 3; hits++; } else if (tit.includes(stem)) { score += 2; hits++; } else if (all.includes(stem)) { score += 1; hits++; } }); return { e, score: score + (hits === words.length ? 2 : 0), hits }; })
+      .filter(x => x.score > 0).sort((a, b) => b.score - a.score || b.hits - a.hits).slice(0, 6);
+  }
+  function diagHtml(q) {
+    if (!q.trim()) return '<p class="muted diag-hint">Beschwerden eingeben, z. B. „Husten, Fieber“ oder „Bauchschmerzen Übelkeit“ – die passenden Lehrbuch-Einträge erscheinen hier.</p>';
+    const res = diagnose(q); if (!res.length) return '<p class="muted diag-hint">Keine passenden Einträge gefunden. Probiere andere Wörter.</p>';
+    const meds = S.meds || [];
+    return res.map(({ e, hits }) => { const words = normTxt(q).split(/[\s,;/+]+/).filter(w => w.length > 2), ch = S.bookCh.find(c => c.id === e.chapter_id); const mm = meds.filter(m => m.name && normTxt(e.treatment + ' ' + e.aftercare).includes(normTxt(m.name))).slice(0, 4);
+      return `<div class="diag-card"><div class="diag-top"><b>${esc(e.title)}</b><span class="tag">${hits}/${words.length} passend</span>${ch ? `<small class="muted">${esc(ch.name)}</small>` : ''}</div>${e.symptoms ? `<p><small class="muted">Symptome:</small> ${esc(e.symptoms)}</p>` : ''}${e.treatment ? `<p><small class="muted">Behandlung:</small> ${esc(e.treatment)}</p>` : ''}${mm.length ? `<p class="diag-meds">${mm.map(m => `<button type="button" class="tag" data-med-view="${m.id}">💊 ${esc(m.name)}${m.price ? ' · ' + esc(m.price) : ''}</button>`).join(' ')}</p>` : ''}<button type="button" class="text-action" data-diag-open="${e.id}">Im Lehrbuch öffnen →</button></div>`; }).join('');
+  }
+  // ───────────── Inventur ─────────────
+  function openInventory() {
+    const items = recsOf('pharma_stock').slice().sort((a, b) => String(a.data.name).localeCompare(String(b.data.name), 'de'));
+    modal({ eyebrow: 'PHARMAZIE', title: 'Inventur', submit: 'Inventur buchen', wide: true,
+      body: `<p class="muted admin-hint">Trage bei jedem gezählten Artikel die tatsächliche Menge ein. Leere Felder werden nicht verändert. Beim Buchen wird der Bestand auf die gezählte Menge gesetzt und die Inventur mit allen Abweichungen gespeichert.</p>
+        <label class="search-box"><span>⌕</span><input data-inv-search placeholder="Artikel suchen …"></label>
+        <div class="inv-table"><div class="inv-row inv-headr"><span>Artikel</span><span>Bestand</span><span>Gezählt</span><span>Abweichung</span></div>${items.map(r => `<div class="inv-row" data-inv-name="${esc(normTxt(r.data.name))}"><span>${esc(r.data.name)}${r.data.target ? `<small class="muted"> · Soll ${esc(r.data.target)}</small>` : ''}</span><span>${esc(r.data.amount || '0')}</span><span><input class="inv-in" name="inv_${r.id}" inputmode="decimal" data-inv-id="${r.id}" data-inv-before="${esc(r.data.amount || '0')}" autocomplete="off"></span><span class="inv-diff" id="invd_${r.id}"></span></div>`).join('')}</div>
+        <label class="field">Notiz <small class="muted">(optional)</small><input name="note" maxlength="500" placeholder="z. B. Monatsinventur Valentine"></label><p class="muted" id="inv-sum">Noch nichts gezählt.</p>`,
+      onSubmit: async fd => {
+        const its = items.map(r => ({ id: r.id, counted: String(fd.get('inv_' + r.id) || '').trim().replace(',', '.') })).filter(x => x.counted !== '');
+        if (!its.length) { toast('Bitte mindestens einen Artikel zählen.'); return false; }
+        if (its.some(x => isNaN(Number(x.counted)))) { toast('Bitte nur Zahlen eintragen.'); return false; }
+        const ok = await guarded(() => api.inventorySave(its, String(fd.get('note') || '').trim()), `Inventur gebucht: ${its.length} Artikel`); if (ok === false) return false; await reload(); return true;
+      } });
+  }
+  async function showInventories() {
+    let list = []; try { list = await api.inventories(); } catch (e) { return toast(errMsg(e)); }
+    modal({ eyebrow: 'PHARMAZIE', title: 'Frühere Inventuren', submit: null, wide: true,
+      body: list.length ? list.map(iv => { const dev = (iv.items || []).filter(x => Number(x.diff)); return `<details class="inv-hist"><summary><b>${fmt(iv.created_at, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</b> · ${esc(nameOf(iv.created_by))} · ${(iv.items || []).length} Artikel · <span class="${dev.length ? 'neg' : ''}">${dev.length} Abweichungen</span>${iv.note ? ` · <i>${esc(iv.note)}</i>` : ''}</summary><div class="inv-table">${(iv.items || []).map(x => `<div class="inv-row"><span>${esc(x.name)}</span><span>${esc(x.before ?? '–')}</span><span>${esc(x.counted)}</span><span class="${Number(x.diff) < 0 ? 'neg' : Number(x.diff) > 0 ? 'pos' : 'muted'}">${Number(x.diff) > 0 ? '+' : ''}${Number(x.diff) || '±0'}</span></div>`).join('')}</div></details>`; }).join('') : '<p class="muted">Noch keine Inventur durchgeführt.</p>' });
+  }
+  // ───────────── Was ist neu? ─────────────
+  const NEWS = [
+    { v: '2026-12-24', t: 'Weihnachts-Update 🎄', i: ['📌 Pflicht-Lektüre: wichtige Beiträge im Schwarzen Brett müssen mit „Gelesen ✓“ bestätigt werden', '📊 Umfragen direkt im Schwarzen Brett', '🖼 Eigenes Charakterbild im Profil hochladen', '🩺 Diagnose-Hilfe im Lehrbuch: Symptome eingeben, passende Behandlung finden', '📋 Inventur in der Pharmazie', '🏅 Urkunden als PDF (Leitung, in der Personalakte)', '📈 Wochenrückblick, Aktivitäts-Warnung, automatische Datensicherung und Dokumente (Verwaltung → Berichte)', '✦ Rundschreiben jetzt auch über „＋ Neu“'] },
+    { v: '2026-12-23', t: 'Personalakte, App & Blacklist', i: ['🗂 Personalakte für jedes Mitglied (Leitung)', '📱 Portal als App installieren + Push-Mitteilungen (Einstellungen)', '⏰ Erinnerung vor Terminen, Zusagen direkt in der Kalender-Liste', '⛔ Blacklist mit Vorschlägen und Freigabe', '☆ Favoriten im Menü, Gruppen einklappbar, Leiste unten am Handy', '＋ Neu-Knopf oben rechts', 'ⓘ Hilfe auf jeder Seite'] },
+    { v: '2026-12-22', t: 'Übersicht & Pharmazie', i: ['🧩 Übersicht selbst einrichten (Kacheln, Größe, Reihenfolge)', '⚗ Rezepte & Herstellen, Verkauf buchen', '❗ Wichtige Hinweise und feste Besprechungen im Kalender'] }
+  ];
+  function showNews(all) {
+    const list = all ? NEWS : NEWS.slice(0, 1);
+    modal({ eyebrow: 'WAS IST NEU?', title: all ? 'Alle Neuerungen' : list[0].t, submit: null,
+      body: list.map(n => `<div class="news-block">${all ? `<p class="eyebrow">${fmtDay(n.v)} · ${esc(n.t)}</p>` : `<p class="eyebrow">${fmtDay(n.v)}</p>`}<ul class="news-list">${n.i.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('') + (all ? '' : '<button type="button" class="text-action" data-news-all>Alle früheren Neuerungen ansehen →</button>') });
+    try { localStorage.setItem('arr_news_seen', NEWS[0].v); } catch {}
+  }
+  function maybeNews() { let seen = null; try { seen = localStorage.getItem('arr_news_seen'); } catch { return; } if (!seen) { try { localStorage.setItem('arr_news_seen', NEWS[0].v); } catch {} return; } if (seen < NEWS[0].v) setTimeout(() => { if (!$('#modal').open) showNews(false); }, 1200); }
+  // ───────────── Pflicht-Lektüre & Umfragen ─────────────
+  function mustReadBanner(p, mine) {
+    if (!p.must_read && !(can('must_read') && mine)) return '';
+    const seeReads = can('reads_view') || (mine && can('must_read'));
+    if (!p.must_read) return '';
+    const done = S.myReads.has(p.id);
+    return `<div class="mr-banner ${done || mine ? 'done' : ''}"><span>📌 <b>Pflicht-Lektüre</b> – ${mine ? 'alle müssen diesen Beitrag bestätigen.' : done ? 'du hast diesen Beitrag als gelesen bestätigt ✓' : 'bitte lies den Beitrag und bestätige es.'}</span><span class="mr-actions">${!mine && !done ? `<button type="button" class="button primary sm-btn" data-read-confirm="${p.id}">Gelesen ✓</button>` : ''}${seeReads ? `<button type="button" class="button ghost sm-btn" data-read-list="${p.id}">Wer hat gelesen?</button>` : ''}</span></div>`;
+  }
+  async function showReaders(pid) {
+    let r; try { r = await api.postReaders(pid); } catch (e) { return toast(errMsg(e)); }
+    modal({ eyebrow: 'PFLICHT-LEKTÜRE', title: `Gelesen: ${r.read.length} von ${r.read.length + r.missing.length}`, submit: null,
+      body: `<div class="reads-grid"><div><p class="eyebrow">✓ GELESEN (${r.read.length})</p>${r.read.map(x => `<p class="rd-row"><b>${esc(x.name)}</b><small class="muted">${fmt(x.at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></p>`).join('') || '<p class="muted">Noch niemand.</p>'}</div><div><p class="eyebrow">⏳ NOCH NICHT (${r.missing.length})</p>${r.missing.map(x => `<p class="rd-row">${esc(x.name)}</p>`).join('') || '<p class="muted">Alle haben gelesen. 🎉</p>'}</div></div><p class="muted admin-hint">Wer noch nicht bestätigt hat, wird eine Woche lang täglich erinnert.</p>` });
+  }
+  async function renderPoll(p, mine) {
+    const box = $('#post-poll'); if (!box) return;
+    const has = S.polls.some(x => x.post_id === p.id);
+    if (!has) { box.innerHTML = can('polls_create') && (mine || can('moderate')) ? `<button type="button" class="text-action" data-poll-add="${p.id}">📊 Umfrage anhängen</button>` : ''; return; }
+    let pl; try { pl = await api.pollGet(p.id); } catch (e) { box.innerHTML = `<p class="muted">${esc(errMsg(e))}</p>`; return; }
+    if (!pl || S.arg !== p.id) return;
+    const total = pl.counts.reduce((a, b) => a + b, 0), voted = pl.mine.length > 0, show = voted || pl.closed, own = pl.created_by === S.me.id || can('moderate');
+    box.innerHTML = `<div class="poll ${pl.closed ? 'closed' : ''}" data-poll-id="${pl.id}"><div class="poll-head"><span>📊</span><div><b>${esc(pl.question)}</b><small class="muted">${pl.multi ? 'Mehrere Antworten möglich' : 'Eine Antwort'} · ${pl.anonymous ? 'anonym' : 'mit Namen'} · ${pl.voters} ${pl.voters === 1 ? 'Stimme' : 'Stimmen'}${pl.closed ? ' · <b>beendet</b>' : pl.ends_at ? ' · endet ' + fmt(pl.ends_at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}</small></div></div>
+      <form class="poll-opts" id="poll-form">${pl.options.map((o, i) => { const c = pl.counts[i] || 0, pc = total ? Math.round(c / total * 100) : 0, me = pl.mine.includes(i); return `<label class="poll-opt ${me ? 'mine' : ''}">${pl.closed ? '' : `<input type="${pl.multi ? 'checkbox' : 'radio'}" name="opt" value="${i}" ${me ? 'checked' : ''}>`}<span class="po-text">${esc(o)}${me ? ' <small>(deine Wahl)</small>' : ''}</span>${show ? `<span class="po-bar"><i style="width:${pc}%"></i></span><span class="po-num">${c} · ${pc} %</span>` : ''}${show && pl.names && pl.names[i]?.length ? `<small class="po-names muted">${pl.names[i].map(esc).join(', ')}</small>` : ''}</label>`; }).join('')}
+      <div class="poll-actions">${pl.closed ? '' : `<button type="submit" class="button primary sm-btn">${voted ? 'Stimme ändern' : 'Abstimmen'}</button>`}${!show ? '<small class="muted">Ergebnisse siehst du nach deiner Abstimmung.</small>' : ''}${own && !pl.closed ? `<button type="button" class="text-action" data-poll-close="${pl.id}">Umfrage beenden</button>` : ''}${own ? `<button type="button" class="text-action danger-text" data-poll-del="${pl.id}">Umfrage löschen</button>` : ''}</div></form></div>`;
+    $('#poll-form')?.addEventListener('submit', async e => { e.preventDefault(); const sel = [...e.target.querySelectorAll('input[name=opt]:checked')].map(x => Number(x.value)); if (!sel.length) return toast('Bitte wähle eine Antwort.'); if (await guarded(() => api.pollVote(pl.id, sel), 'Stimme gespeichert ✓')) renderPoll(p, mine); });
+  }
+  const pollFields = () => `<div class="poll-fields"><label class="field">Frage<input name="poll_q" maxlength="200" placeholder="z. B. Welcher Tag passt für die Feldübung?"></label><label class="field">Antworten <small class="muted">(eine pro Zeile, 2–10)</small><textarea name="poll_opts" rows="4" placeholder="Samstag&#10;Sonntag&#10;Egal"></textarea></label><div class="form-grid"><label class="check-row"><input type="checkbox" name="poll_multi">Mehrere Antworten erlaubt</label><label class="check-row"><input type="checkbox" name="poll_anon">Anonym abstimmen</label></div><label class="field">Endet am <small class="muted">(optional)</small><input type="datetime-local" name="poll_ends"></label></div>`;
+  const readPoll = fd => { const q = String(fd.get('poll_q') || '').trim(), opts = String(fd.get('poll_opts') || '').split('\n').map(x => x.trim()).filter(Boolean); const en = String(fd.get('poll_ends') || ''); return { q, opts, multi: !!fd.get('poll_multi'), anon: !!fd.get('poll_anon'), ends: en ? new Date(en).toISOString() : null }; };
+  function openPollEditor(pid) {
+    modal({ eyebrow: 'SCHWARZES BRETT', title: 'Umfrage anhängen', submit: 'Umfrage erstellen', body: pollFields(),
+      onSubmit: async fd => { const pq = readPoll(fd); if (pq.q.length < 3) { toast('Bitte eine Frage eingeben.'); return false; } if (pq.opts.length < 2 || pq.opts.length > 10) { toast('Bitte 2 bis 10 Antworten angeben.'); return false; } const ok = await guarded(() => api.pollCreate(pid, pq.q, pq.opts, pq.multi, pq.anon, pq.ends), 'Umfrage erstellt ✓'); if (ok) await reload(); return !!ok; } });
+  }
+  // ───────────── Verwaltung: Wochenrückblick, Aktivität, Sicherungen, Dokumente ─────────────
+  const hrs1 = sec => (Math.round((sec || 0) / 360) / 10).toLocaleString('de-DE') + ' Std.';
+  function weeklyHtml(w, title) {
+    const d = w || {}, L = (arr, fn, empty) => arr && arr.length ? `<ul class="wk-list">${arr.map(fn).join('')}</ul>` : `<p class="muted empty-line">${empty}</p>`;
+    const maxS = Math.max(1, ...(d.duty || []).map(x => x.secs || 0));
+    return `<div class="wk"><div class="wk-head"><h3>${esc(title)}</h3><span class="muted">${fmtDay(String(d.from || '').slice(0, 10))} – ${fmtDay(String(d.to || '').slice(0, 10))}</span></div>
+      <div class="file-stats wk-stats"><div class="panel file-stat"><small>Dienststunden</small><b>${hrs1(d.duty_total)}</b><span class="muted">${d.duty_count || 0} Dienste</span></div><div class="panel file-stat"><small>Aktive Ärzte</small><b>${(d.duty || []).length}</b></div><div class="panel file-stat"><small>Einnahmen</small><b>${money(d.income || 0)}</b></div><div class="panel file-stat"><small>Ausgaben</small><b>${money(d.expense || 0)}</b><span class="muted">${d.cash_count || 0} Buchungen</span></div><div class="panel file-stat"><small>Herstellungen</small><b>${(d.production || []).length}</b></div><div class="panel file-stat"><small>Unter Soll</small><b>${(d.low_stock || []).length}</b></div></div>
+      <div class="wk-grid">
+        <article class="panel file-col"><p class="eyebrow">DIENSTZEIT PRO ARZT</p>${(d.duty || []).length ? (d.duty || []).map((x, i) => `<div class="city-bar"><span>${i < 3 ? ['🥇', '🥈', '🥉'][i] + ' ' : ''}${esc(x.name)}</span><i style="--w:${Math.round((x.secs || 0) / maxS * 100)}%"></i><small>${hrs1(x.secs)}</small></div>`).join('') : '<p class="muted empty-line">Keine Dienste.</p>'}</article>
+        <article class="panel file-col"><p class="eyebrow">LAGER UNTER SOLL</p>${L(d.low_stock, x => `<li><b>${esc(x.name)}</b> <span class="muted">${esc(x.amount || '0')} / ${esc(x.target)}</span></li>`, 'Alles auf Soll. 👍')}<p class="eyebrow" style="margin-top:14px">HERSTELLUNGEN</p>${L((d.production || []).slice(0, 10), x => `<li>${esc(x.detail || '')} <span class="muted">· ${esc(x.by)}</span></li>`, 'Keine Herstellungen.')}</article>
+        <article class="panel file-col"><p class="eyebrow">TEAM</p>${L(d.absences, x => `<li><b>${esc(x.name)}</b> <span class="muted">${fmtDay(x.from)} – ${fmtDay(x.until)}${x.reason ? ' · ' + esc(x.reason) : ''}</span></li>`, 'Keine Abmeldungen.')}${(d.new_members || []).length ? `<p class="eyebrow" style="margin-top:14px">NEU FREIGESCHALTET</p><p>${d.new_members.map(esc).join(', ')}</p>` : ''}<p class="eyebrow" style="margin-top:14px">LÄNGER NICHT IM DIENST</p>${L(d.inactive, x => `<li>${esc(x.name)} <span class="muted">· ${x.days} Tage</span></li>`, 'Niemand. 👍')}</article>
+        <article class="panel file-col"><p class="eyebrow">TERMINE DER NÄCHSTEN WOCHE</p>${L(d.events, x => `<li><b>${esc(x.title)}</b> <span class="muted">${fmt(x.starts_at, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></li>`, 'Keine Termine.')}<p class="eyebrow" style="margin-top:14px">BLACKLIST</p><p>${(d.blacklist || []).length} neue Einträge${d.pending_blacklist ? ` · <b>${d.pending_blacklist} offene Vorschläge</b>` : ''}</p></article>
+      </div></div>`;
+  }
+  async function renderAdminWeekly(body) {
+    body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Lade Wochenrückblicke …</p></div>';
+    let list = [], prev = null;
+    try { [list, prev] = await Promise.all([api.weeklyList(), api.weeklyPreview()]); } catch (e) { body.innerHTML = `<div class="panel admin-panel"><p class="muted empty-line">${esc(errMsg(e))}</p></div>`; return; }
+    if (S.adminTab !== 'weekly') return;
+    const sel = S.weeklySel || 'live', cur = sel === 'live' ? prev : list.find(w => w.id === sel)?.data;
+    const st = S.settings || {}, setp = can('alerts_settings');
+    body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">BERICHTE</p><h3>Wochenrückblick</h3></div>${setp ? '<button type="button" class="button ghost sm-btn" data-weekly-now>Jetzt verschicken</button>' : ''}</div>
+      <p class="muted admin-hint">Wird jeden Sonntag um 20 Uhr automatisch erstellt und an alle mit dem Recht „Wochenrückblick erhalten“ geschickt (auch als Push). „Letzte 7 Tage“ zeigt den aktuellen Stand.</p>
+      ${setp ? `<label class="check-row"><input type="checkbox" data-weekly-post ${st.weekly_post ? 'checked' : ''}>Zusätzlich als Beitrag ins Schwarze Brett stellen (für das ganze Team, ohne Geldbeträge)</label>` : ''}
+      <div class="chip-row" style="margin-top:12px"><button type="button" class="chip-btn ${sel === 'live' ? 'active' : ''}" data-weekly-sel="live">Letzte 7 Tage</button>${list.map(w => `<button type="button" class="chip-btn ${sel === w.id ? 'active' : ''}" data-weekly-sel="${w.id}">${fmtDay(w.week_start)} – ${fmtDay(w.week_end)}</button>`).join('')}</div></div>
+      ${cur ? weeklyHtml(cur, sel === 'live' ? 'Letzte 7 Tage (aktuell)' : 'Wochenrückblick') : '<div class="panel empty-panel">Noch kein Wochenrückblick vorhanden.</div>'}`;
+  }
+  async function renderAdminActivity(body) {
+    body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Lade …</p></div>';
+    let list = []; try { list = await api.inactive(); } catch (e) { body.innerHTML = `<div class="panel admin-panel"><p class="muted empty-line">${esc(errMsg(e))}</p></div>`; return; }
+    if (S.adminTab !== 'activity') return;
+    S.inactive = list; const days = S.settings?.inactive_days || 14, setp = can('alerts_settings');
+    body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">PERSONAL</p><h3>Länger nicht im Dienst</h3></div><span class="pill">${list.length}</span></div>
+      <p class="muted admin-hint">Alle freigeschalteten Mitglieder, die seit mindestens ${days} Tagen nicht eingestempelt waren. Wer gerade abgemeldet oder im Dienst ist, zählt nicht. Die Liste erscheint auch im Wochenrückblick.</p>
+      ${setp ? `<form class="alert-form" id="inactive-form"><label class="field">Ab wie vielen Tagen?<input type="number" name="days" min="1" max="365" value="${days}"></label><button class="button primary" type="submit">Speichern</button></form>` : ''}
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Rang</th><th>Letzter Dienst</th><th>Tage</th><th></th></tr></thead><tbody>${list.map(x => { const p = profileById(x.user_id); return `<tr><td>${p ? avatar(p) : ''} <b>${esc(x.name)}</b></td><td>${p ? roleTag(p) : ''}</td><td>${x.last_duty ? fmt(x.last_duty, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '<span class="muted">noch nie</span>'}</td><td><span class="tag ${x.days >= days * 2 ? 'bl-red' : 'bl-gold'}">${x.days} Tage</span></td><td class="right">${can('file_view') ? `<button type="button" class="button ghost sm-btn" data-file="${x.user_id}">Akte</button>` : `<button type="button" class="button ghost sm-btn" data-member="${x.user_id}">Profil</button>`}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">Alle waren in letzter Zeit im Dienst. 👍</td></tr>'}</tbody></table></div></div>`;
+    $('#inactive-form')?.addEventListener('submit', async e => { e.preventDefault(); const n = Number(new FormData(e.target).get('days')); if (await guarded(() => api.saveInactiveDays(n), 'Gespeichert ✓')) { S.settings.inactive_days = n; renderAdminActivity(body); } });
+  }
+  async function renderAdminBackups(body) {
+    body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Lade Sicherungen …</p></div>';
+    let list = []; try { list = await api.backups(); } catch (e) { body.innerHTML = `<div class="panel admin-panel"><p class="muted empty-line">${esc(errMsg(e))}</p></div>`; return; }
+    if (S.adminTab !== 'backups') return;
+    const size = b => b ? (b / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB' : '';
+    const when = n => { const m = n.match(/(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}, ${m[4]}:${m[5]} Uhr` : n; };
+    body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">BERICHTE</p><h3>Datensicherungen</h3></div><button type="button" class="button primary sm-btn" data-backup-now>Jetzt sichern</button></div>
+      <p class="muted admin-hint">Jeden Sonntag um 3 Uhr wird automatisch eine Excel-Sicherung aller Inhalte erstellt (Mitglieder, Pharmazie, Kassenbuch, Ausrüstung, Blacklist, Dienstzeiten, Protokoll …). Die letzten 8 Sicherungen bleiben erhalten. Nicht enthalten sind Passwörter, E-Mails und private Notizzettel.</p>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Sicherung</th><th>Größe</th><th></th></tr></thead><tbody>${list.map((f, i) => `<tr><td><b>${when(f.name)}</b>${i === 0 ? ' <span class="tag bl-st-active">neueste</span>' : ''}<br><small class="muted">${esc(f.name)}</small></td><td>${size(f.metadata?.size)}</td><td class="right"><button type="button" class="button ghost sm-btn" data-backup-dl="${esc(f.name)}">⬇ Herunterladen</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Noch keine Sicherung vorhanden.</td></tr>'}</tbody></table></div></div>`;
+  }
+  function renderAdminDocs(body) {
+    const list = recsOf('document'), edit = recCan('document', true);
+    body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">BERICHTE</p><h3>Dokumente</h3></div>${edit ? '<button type="button" class="button primary sm-btn" data-rec-new="document">＋ Dokument</button>' : ''}</div>
+      <p class="muted admin-hint">Wichtige Dokumente und Links an einem Ort, z. B. das Changelog der Webseite. Die Links öffnen sich in einem neuen Tab.</p>
+      <div class="doc-list">${list.map((r, i) => `<div class="doc-row"><span class="doc-ic">${/docs\.google/.test(r.data.url || '') ? '📄' : /sheets|spreadsheet/.test(r.data.url || '') ? '📊' : '🔗'}</span><div class="doc-main"><a href="${esc(safeUrl(r.data.url))}" target="_blank" rel="noopener noreferrer"><b>${esc(r.data.title || r.data.url)}</b></a>${r.data.note ? `<small class="muted">${esc(r.data.note)}</small>` : ''}</div><a class="button ghost sm-btn" href="${esc(safeUrl(r.data.url))}" target="_blank" rel="noopener noreferrer">Öffnen ↗</a>${edit ? `<span class="row-actions"><button type="button" class="icon-button small-icon" data-rec-move="-1" data-rec-id="${r.id}" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben">▲</button><button type="button" class="icon-button small-icon" data-rec-move="1" data-rec-id="${r.id}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Nach unten">▼</button><button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" aria-label="Löschen">🗑</button></span>` : ''}</div>`).join('') || '<p class="muted empty-line">Noch keine Dokumente.</p>'}</div></div>`;
+  }
+  const safeUrl = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : '#';
   // ───────────── Blacklist ─────────────
   const BL_LEVELS = { no_treat: ['⛔', 'Keine Behandlung', 'bl-red'], prepay: ['＄', 'Nur gegen Vorkasse', 'bl-gold'], caution: ['⚠', 'Vorsicht', 'bl-blue'] };
   const blExpired = b => b.valid_until && b.valid_until < todayStr();
@@ -2151,7 +2412,7 @@
       <article class="panel file-head">${avatar(p, 'profile-avatar')}<div class="file-who"><h2>${esc(p.display_name)}</h2><div>${roleTag(p)}${rolesChips(p)}</div>
         <p class="muted">${dnr ? 'DN ' + esc(dnr) + ' · ' : ''}${p.tg ? 'TG ' + esc(p.tg) + ' · ' : ''}Mitglied seit ${fmt(f.joined, { day: '2-digit', month: '2-digit', year: 'numeric' })}${f.last_seen ? ' · zuletzt gesehen ' + rel(f.last_seen) : ''}</p>
         <p class="q-line">${qualBadges(p) ? QUALS.filter(([k]) => p[k]).map(([k, sh, l]) => `<span class="q-badge q-${k}">${sh}</span> ${l}`).join(' &nbsp; ') : '<span class="muted">Keine Fachbereiche</span>'}</p></div>
-        <div class="file-actions"><button type="button" class="button ghost sm-btn" data-member="${p.id}">Profil</button>${canManage(p) && adminTabs().includes('members') ? `<button type="button" class="button ghost sm-btn" data-file-manage="${p.id}">Verwalten</button>` : ''}</div></article>
+        <div class="file-actions">${can('cert_create') ? `<button type="button" class="button ghost sm-btn" data-cert="${p.id}">🏅 Urkunde</button>` : ''}<button type="button" class="button ghost sm-btn" data-member="${p.id}">Profil</button>${canManage(p) && adminTabs().includes('members') ? `<button type="button" class="button ghost sm-btn" data-file-manage="${p.id}">Verwalten</button>` : ''}</div></article>
       <div class="file-stats">${stat('Dienst · 7 Tage', hrs(du.d7))}${stat('Dienst · 30 Tage', hrs(du.d30))}${stat('Dienst gesamt', hrs(du.total), (du.count || 0) + ' Dienste')}${stat('Letzter Dienst', du.last ? rel(du.last) : '–')}${stat('Verwarnungen', String((f.warnings || []).length))}${stat('Abmeldungen', String((f.absences || []).length), (f.absences || []).some(a => a.until >= todayStr()) ? 'aktuell abgemeldet' : '')}</div>
       <div class="file-grid">
         <article class="panel file-col"><div class="panel-head"><div><p class="eyebrow">LEITUNG</p><h3>Notizen &amp; Gespräche</h3></div></div>
@@ -2372,6 +2633,7 @@
     if (can('blacklist_edit') || can('blacklist_suggest')) a.push(['data-bl-add', '⛔', can('blacklist_edit') ? 'Blacklist-Eintrag' : 'Blacklist-Vorschlag']);
     if (recCan('pharma_cash', true)) a.push(['data-rec-new="pharma_cash"', '🧾', 'Kassenbuch-Eintrag']);
     if (recCan('contact', true)) a.push(['data-rec-new="contact"', '✉', 'Kontakt']);
+    if (can('broadcast')) a.push(['data-broadcast-new', '✦', 'Rundschreiben']);
     if (can('invite')) a.push(['data-user-new', '＋', 'Benutzer anlegen']);
     return a;
   }
@@ -2451,6 +2713,7 @@
     horse: { name: 'Pferd', view: 'horses_view', edit: 'horses_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('sex', 'Geschlecht', 'select', { opts: ['Stute', 'Hengst', 'Wallach'] }), F('stall', 'Stall-ID'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von'), F('info', 'Infos', 'area')], cols: ['name', 'sex', 'stall', 'status', 'recipient', 'issued_at', 'issued_by', 'info'] },
     carriage: { name: 'Kutsche', view: 'carriages_view', edit: 'carriages_edit', title: r => r.name, fields: [F('name', 'Kutsche', 'text', { req: true }), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('issued_by', 'Ausgegeben von')], cols: ['name', 'status', 'recipient', 'issued_at', 'issued_by'] },
     price: { name: 'Preis', view: 'prices_view', edit: 'prices_edit', title: r => r.name, fields: [F('section', 'Bereich', 'select', { opts: ['Verkauf', 'Behandlung', 'Einkauf'], req: true }), F('name', 'Artikel / Leistung', 'text', { req: true }), F('price', 'Preis ($)', 'money', { req: true }), F('note', 'Hinweis', 'text', { ph: 'z. B. Nur von Tierärzten' })], cols: ['name', 'price', 'note'] },
+    document: { name: 'Dokument', view: 'docs_view', edit: 'docs_edit', title: r => r.title, fields: [F('title', 'Titel', 'text', { req: true, ph: 'z. B. RR Ärzte Changelog' }), F('url', 'Link', 'text', { req: true, ph: 'https://…' }), F('note', 'Beschreibung', 'text', { ph: 'Optional' })], cols: ['title', 'url', 'note'] },
     notice: { name: 'Hinweis', view: 'notice_view', edit: 'notice_edit', title: r => r.title, fields: [F('title', 'Überschrift', 'text', { req: true, ph: 'z. B. Feldübungen' }), F('text', 'Hinweis', 'area', { req: true })], cols: ['title', 'text'] },
     recipe: { name: 'Rezept', view: 'precipe_view', edit: 'precipe_edit', title: r => r.name, fields: [F('name', 'Produkt', 'text', { req: true })], cols: ['name'] },
     weapon: { name: 'Waffe', view: 'weapons_view', edit: 'weapons_edit', title: r => [r.model, r.serial].filter(Boolean).join(' · ') || 'Waffe', fields: [F('model', 'Modell', 'select', { opts: ['Navy', 'LeMat', 'Cattleman', 'Schofield', 'Volcanic', 'Mauser'], free: true }), F('serial', 'Seriennummer'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('approved_by', 'Genehmigt von')], cols: ['model', 'serial', 'status', 'recipient', 'issued_at', 'approved_by'] }
@@ -2590,7 +2853,7 @@
       const low = r => { const a = parseFloat(String(r.data.amount || '').replace(',', '.')), t = parseFloat(String(r.data.target || '').replace(',', '.')); return !isNaN(t) && !isNaN(a) && a < t; };
       const onlyLow = !!S.recLow, list = recSearch(tab, recsOf(tab)).filter(r => !onlyLow || low(r));
       const nLow = recsOf(tab).filter(low).length;
-      html = recTools(tab, `<label class="check-row inline-check"><input type="checkbox" id="rec-low" ${onlyLow ? 'checked' : ''}>Nur unter Soll (${nLow})</label>${nLow ? '<button type="button" class="button ghost" data-order-list>🧾 Bestellliste</button>' : ''}`) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q || onlyLow, rowCls: r => low(r) ? 'row-low' : '' })}</div><p class="muted admin-hint">Rot markiert = Bestand liegt unter dem Soll-Bestand.</p>`;
+      html = recTools(tab, `<label class="check-row inline-check"><input type="checkbox" id="rec-low" ${onlyLow ? 'checked' : ''}>Nur unter Soll (${nLow})</label>${nLow ? '<button type="button" class="button ghost" data-order-list>🧾 Bestellliste</button>' : ''}${can('inventory') ? '<button type="button" class="button ghost" data-inv-start>📋 Inventur</button>' : ''}${can('inventory') || can('pstock_view') ? '<button type="button" class="button ghost" data-inv-hist title="Frühere Inventuren">⏱</button>' : ''}`) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q || onlyLow, rowCls: r => low(r) ? 'row-low' : '' })}</div><p class="muted admin-hint">Rot markiert = Bestand liegt unter dem Soll-Bestand.</p>`;
     } else if (tab === 'pharma_cash') {
       const all = recsOf(tab), inc = all.reduce((s, r) => s + (Number(r.data.income) || 0), 0), exp = all.reduce((s, r) => s + (Number(r.data.expense) || 0), 0);
       const open = all.filter(r => r.data.ordered && !r.data.delivered).length, unpaid = all.filter(r => (r.data.expense || r.data.income) && !r.data.paid).length;
@@ -2730,7 +2993,8 @@
 
   // ───────────── Modal ─────────────
   let modalSubmit = null;
-  function modal({ eyebrow = 'ÄRR PORTAL', title, body, submit = 'Speichern', onSubmit, danger = false }) {
+  function modal({ eyebrow = 'ÄRR PORTAL', title, body, submit = 'Speichern', onSubmit, danger = false, wide = false }) {
+    $('#modal').classList.toggle('modal-wide', !!wide);
     $('#modal-eyebrow').textContent = eyebrow; $('#modal-title').textContent = title;
     $('#modal-fields').innerHTML = body;
     const btn = $('#modal-submit');
@@ -2761,13 +3025,17 @@
     const cats = Object.entries(CATS).filter(([k]) => k !== 'announcements' || can('announce') || p.category === 'announcements');
     modal({
       eyebrow: 'SCHWARZES BRETT', title: pid ? 'Beitrag bearbeiten' : 'Beitrag erstellen', submit: pid ? 'Speichern' : 'Veröffentlichen',
-      body: `<label class="field">Titel<input name="title" minlength="3" maxlength="120" required value="${esc(p.title)}" placeholder="Worum geht es?"></label><label class="field">Bereich<select name="category" class="select-box">${cats.map(([k, v]) => `<option value="${k}" ${p.category === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label><label class="field">Nachricht<textarea name="body" rows="7" maxlength="6000" required placeholder="Schreibe deine Nachricht …">${esc(p.body)}</textarea></label>`,
+      body: `<label class="field">Titel<input name="title" minlength="3" maxlength="120" required value="${esc(p.title)}" placeholder="Worum geht es?"></label><label class="field">Bereich<select name="category" class="select-box">${cats.map(([k, v]) => `<option value="${k}" ${p.category === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label><label class="field">Nachricht<textarea name="body" rows="7" maxlength="6000" required placeholder="Schreibe deine Nachricht …">${esc(p.body)}</textarea></label>${can('must_read') ? `<label class="check-row"><input type="checkbox" name="must_read" ${p.must_read ? 'checked' : ''}>📌 Pflicht-Lektüre – alle müssen den Beitrag als gelesen bestätigen</label>` : ''}${!pid && can('polls_create') ? `<details class="poll-details"><summary>📊 Umfrage anhängen</summary>${pollFields()}</details>` : ''}`,
       onSubmit: async fd => {
         const row = { title: String(fd.get('title')).trim(), body: String(fd.get('body')).trim(), category: String(fd.get('category')) };
+        if (can('must_read')) row.must_read = !!fd.get('must_read');
+        const pq = !pid && can('polls_create') ? readPoll(fd) : null;
+        if (pq && (pq.q || pq.opts.length) && (pq.q.length < 3 || pq.opts.length < 2 || pq.opts.length > 10)) { toast('Umfrage: bitte Frage und 2 bis 10 Antworten angeben – oder die Felder leer lassen.'); return false; }
         if (row.title.length < 3) { toast('Der Titel braucht mindestens 3 Zeichen.'); return false; }
         if (!row.body) { toast('Bitte schreib eine Nachricht.'); return false; }
         const res = await guarded(() => pid ? api.updatePost(pid, row) : api.createPost(row), pid ? 'Beitrag gespeichert.' : 'Beitrag veröffentlicht.');
         if (!res) return false;
+        if (pq && pq.q && res?.id) await guarded(() => api.pollCreate(res.id, pq.q, pq.opts, pq.multi, pq.anon, pq.ends), 'Umfrage angehängt ✓');
         await reload();
         if (!pid && res?.id) go('post', res.id);
         return true;
@@ -2973,6 +3241,30 @@
     if (d.pickColor) { const inp = t.closest('form')?.querySelector('input[name=color]'); if (inp) inp.value = d.pickColor; return; }
     if (d.notifF) { S.notifF = d.notifF; return renderNotifications(); }
     if (d.memberReset !== undefined) return resetMemberFilters();
+    if (d.avatarPick !== undefined) return pickAvatar();
+    if (d.avatarRemove !== undefined) { if (await guarded(() => api.removeAvatar(S.me.id), 'Bild entfernt')) { S.me.avatar_url = null; await reload(); renderIdentity(); } return; }
+    if (d.avatarDel) { const uid = d.avatarDel; return confirmBox('Charakterbild entfernen?', `Das Bild von ${nameOf(uid)} wird entfernt.`, 'Entfernen', async () => { const ok = await guarded(() => api.removeAvatar(uid), 'Bild entfernt'); if (ok !== false) await reload(); return ok !== false; }); }
+    if (d.cert) return openCertEditor(d.cert);
+    if (d.invStart !== undefined) return openInventory();
+    if (d.invHist !== undefined) return showInventories();
+    if (d.newsAll !== undefined) return showNews(true);
+    if (t.id === 'news-open') return showNews(true);
+    if (d.diagOpen) { const e = S.bookEn.find(x => x.id === d.diagOpen); if (e) { S.bookSel = e.chapter_id; S.bookOpen = e.id; S.diagQ = ''; renderBook(); setTimeout(() => document.querySelector(`[data-be-id="${e.id}"], [data-book-entry="${e.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); } return; }
+    if (d.broadcastNew !== undefined) {
+      const n = S.profiles.filter(p => p.status === 'active').length;
+      return modal({ eyebrow: 'RUNDSCHREIBEN', title: 'Nachricht an alle Mitglieder', submit: `An alle ${n} senden`,
+        body: `<p class="muted admin-hint">Erscheint bei allen ${n} freigeschalteten Mitgliedern unter Benachrichtigungen – auch bei denen, die Hinweise ausgeschaltet haben – und kommt bei eingeschalteten Push-Mitteilungen aufs Handy.</p><label class="field">Betreff<input name="title" required minlength="3" maxlength="120" placeholder="z. B. Wichtige Info zur Besprechung"></label><label class="field">Nachricht<textarea name="body" rows="5" maxlength="1000" placeholder="Was sollen alle wissen?"></textarea></label>`,
+        onSubmit: async fd => { const ti = String(fd.get('title') || '').trim(); if (ti.length < 3) { toast('Bitte einen Betreff angeben.'); return false; } const r = await guarded(() => api.broadcast(ti, String(fd.get('body') || '').trim())); if (r === false) return false; toast(`Rundschreiben an ${r} Mitglieder gesendet.`); await reload(); return true; } });
+    }
+    if (d.readConfirm) { const pid = d.readConfirm; if (await guarded(() => api.confirmRead(pid), 'Danke – als gelesen bestätigt ✓')) { S.myReads.add(pid); renderPage(S.page); renderBadges(); } return; }
+    if (d.readList) return showReaders(d.readList);
+    if (d.pollAdd) return openPollEditor(d.pollAdd);
+    if (d.pollClose) { const pid = d.pollClose; return confirmBox('Umfrage beenden?', 'Danach kann niemand mehr abstimmen. Die Ergebnisse bleiben sichtbar.', 'Beenden', async () => { const ok = await guarded(() => api.pollClose(pid), 'Umfrage beendet'); if (ok) { await reload(); } return !!ok; }); }
+    if (d.pollDel) { const pid = d.pollDel; return confirmBox('Umfrage löschen?', 'Die Umfrage und alle Stimmen werden gelöscht.', 'Löschen', async () => { const ok = await guarded(() => api.pollDelete(pid), 'Umfrage gelöscht'); if (ok) await reload(); return !!ok; }); }
+    if (d.weeklySel) { S.weeklySel = d.weeklySel; return renderAdmin(); }
+    if (d.weeklyNow !== undefined) { if (await guarded(() => api.weeklyNow(), 'Wochenrückblick erstellt und verschickt')) { S.weeklySel = null; renderAdmin(); } return; }
+    if (d.backupNow !== undefined) { t.disabled = true; t.textContent = 'Wird erstellt …'; const r = await guarded(() => api.backupNow(), 'Sicherung erstellt ✓'); if (S.adminTab === 'backups') renderAdmin(); return; }
+    if (d.backupDl) { try { const url = await api.backupUrl(d.backupDl); if (url && url !== '#') location.href = url; else toast('In der Vorschau nicht verfügbar.'); } catch (err) { toast(errMsg(err)); } return; }
     if (d.blAdd !== undefined) return openBlEditor(null);
     if (d.blEdit) return openBlEditor(d.blEdit);
     if (d.blOk) return decideBl(d.blOk, true);
@@ -3030,6 +3322,7 @@
 
   document.addEventListener('change', async e => {
     const t = e.target;
+    if (t.matches?.('[data-weekly-post]')) { const on = t.checked; if (await guarded(() => api.saveWeeklyPost(on), on ? 'Wird ab jetzt auch ins Schwarze Brett gestellt' : 'Nur noch an die Leitung')) S.settings.weekly_post = on; else t.checked = !on; return; }
     if (t.id === 'cal-series') { try { localStorage.setItem('arr_cal_series', t.checked ? '1' : '0'); } catch {} return renderCalendar(); }
     if (t.dataset.a) {
       const uid = t.dataset.a, p = profileById(uid), was = p?.status;
@@ -3063,6 +3356,9 @@
   });
   document.addEventListener('input', e => {
     const t = e.target;
+    if (t.matches?.('[data-inv-id]')) { const b = Number(String(t.dataset.invBefore).replace(',', '.')) || 0, v = t.value.trim().replace(',', '.'), el = $('#invd_' + t.dataset.invId); if (el) { if (v === '') { el.textContent = ''; el.className = 'inv-diff'; } else if (isNaN(Number(v))) { el.textContent = 'keine Zahl'; el.className = 'inv-diff neg'; } else { const df = Number(v) - b; el.textContent = df > 0 ? '+' + df : df === 0 ? '±0' : String(df); el.className = 'inv-diff ' + (df < 0 ? 'neg' : df > 0 ? 'pos' : 'muted'); } } const all = [...document.querySelectorAll('[data-inv-id]')], n = all.filter(x => x.value.trim()).length, dv = all.filter(x => x.value.trim() && Number(x.value.replace(',', '.')) !== (Number(String(x.dataset.invBefore).replace(',', '.')) || 0)).length; const sm = $('#inv-sum'); if (sm) sm.textContent = n ? `${n} Artikel gezählt · ${dv} Abweichungen` : 'Noch nichts gezählt.'; return; }
+    if (t.matches?.('[data-inv-search]')) { const q = normTxt(t.value); document.querySelectorAll('.inv-row[data-inv-name]').forEach(r => r.classList.toggle('hidden', !!q && !r.dataset.invName.includes(q))); return; }
+    if (t.matches?.('[data-diag]')) { S.diagQ = t.value; const box = $('#diag-results'); if (box) box.innerHTML = diagHtml(S.diagQ); return; }
     if (t.matches?.('[data-bl-search]')) { S.blQ = t.value; const pos = t.selectionStart; renderBlacklist(); const n = $('[data-bl-search]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } return; }
     if (t.matches?.('[data-perm-search]')) { const q = t.value.trim().toLowerCase(), root = t.closest('form') || document; root.querySelectorAll('.pgroups .perms').forEach(g => { const gm = g.querySelector('h4 span')?.textContent.toLowerCase().includes(q); let any = false; g.querySelectorAll('label').forEach(l => { const hit = !q || gm || l.textContent.toLowerCase().includes(q); l.classList.toggle('p-hide', !hit); any = any || hit; }); g.classList.toggle('p-hide', !any); }); return; }
     if (t.id === 'mem-search') { S.memQ = t.value; renderAdmin(); }
@@ -3291,6 +3587,7 @@
     } catch { S.lastVisit = Date.now() - 3 * 86400e3; }
     await api.dutyPing().catch(() => {});
     Object.assign(S, await api.loadAll());
+    if (!(S.myReads instanceof Set)) S.myReads = new Set(S.myReads || []);
     S.me = profileById(S.user.id) || S.me;
     S.entered = true;
     showOnly('#app-shell');
@@ -3302,6 +3599,7 @@
     fromHash();
     addPageHelp();
     maybeTour();
+    maybeNews();
     currentSub().then(sub => { if (sub && !preview) api.pushSubscribe(sub, deviceLabel()).catch(() => {}); });
   }
 

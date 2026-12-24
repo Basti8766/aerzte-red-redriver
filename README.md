@@ -118,3 +118,11 @@ Nach Änderungen an `app.js`, `styles.css` oder `config.js` die Versionsnummer `
 - Rechte: `blacklist_view` (ansehen), `blacklist_suggest` (vorschlagen), `blacklist_edit` (direkt eintragen, ändern, löschen, Vorschläge freigeben/ablehnen).
 - Vorschläge benachrichtigen alle mit `blacklist_edit`; die Entscheidung benachrichtigt den Vorschlagenden.
 - Mitgliederliste: Hinweis „Filter aktiv – zurücksetzen“; Filter werden beim Verlassen der Seite zurückgesetzt.
+
+### Weihnachts-Update (v30/v31)
+- **Datensicherung:** Edge Function `arr-backup` (Quelltext in `supabase/functions/arr-backup`) erstellt eine Excel-Datei aller Inhalte im privaten Speicher `arr-backups` (Cron `arr-backup`, sonntags 02:00 UTC; letzte 8 bleiben). Verwaltung → Berichte → Sicherungen (Recht `backup_view`).
+- **Wochenrückblick:** `arr_weekly_run()` (Cron `arr-weekly`, sonntags 19:00 UTC), Tabelle `arr_weekly`, Recht `weekly_receive`; optional als Beitrag (`arr_settings.weekly_post`).
+- **Pflicht-Lektüre:** `arr_posts.must_read`, `arr_post_reads`, Erinnerung per Cron `arr-post-remind`; Rechte `must_read`, `reads_view`.
+- **Umfragen:** `arr_polls`, `arr_poll_votes`, RPCs `arr_poll_*`; Recht `polls_create`.
+- **Aktivitäts-Warnung:** `arr_inactive_members()`, Einstellung `arr_settings.inactive_days`; Recht `activity_view`.
+- **Urkunden** (jsPDF, Recht `cert_create`), **Inventur** (`arr_inventories`, `arr_inventory_save`, Recht `inventory`), **Charakterbild** (öffentlicher Speicher `arr-avatars`, `arr_profiles.avatar_url`), **Diagnose-Hilfe** (Lehrbuch), **Was ist neu?** (Liste `NEWS` in `app.js` – bei jedem Update ergänzen), **Dokumente** (Datensatz-Art `document`, Rechte `docs_view`/`docs_edit`).
