@@ -283,6 +283,8 @@
     async saveBookChapter(c) { return run(db.rpc('arr_save_book_chapter', { p_id: c.id || null, p_name: c.name, p_intro: c.intro || null })); },
     async deleteBookChapter(id) { return run(db.rpc('arr_delete_book_chapter', { p_id: id })); },
     async reorderBookChapters(ids) { return run(db.rpc('arr_reorder_book_chapters', { p_ids: ids })); },
+    async bookVersions(eid) { return run(db.rpc('arr_book_versions_of', { p_entry: eid })); },
+    async bookRestore(vid) { return run(db.rpc('arr_book_restore', { p_version: vid })); },
     async saveSynonyms(list) { return run(db.rpc('arr_save_synonyms', { p: list })); },
     async saveBookEntry(e) { const { id, ...p } = e; return run(db.rpc('arr_save_book_entry', { p_id: id || null, p })); },
     async deleteBookEntry(id) { return run(db.rpc('arr_delete_book_entry', { p_id: id })); },
@@ -441,6 +443,8 @@
       async saveBookChapter(c) { if (c.id) { Object.assign(bookCh.find(x => x.id === c.id), { name: c.name, intro: c.intro || null }); return c.id; } const n = { id: id(), name: c.name, intro: c.intro || null, sort: Math.max(0, ...bookCh.map(x => x.sort)) + 1 }; bookCh.push(n); return n.id; },
       async deleteBookChapter(cid) { bookCh.splice(bookCh.findIndex(x => x.id === cid), 1); for (let i = bookEn.length - 1; i >= 0; i--) if (bookEn[i].chapter_id === cid) bookEn.splice(i, 1); },
       async reorderBookChapters(ids) { ids.forEach((x, i) => { bookCh.find(c => c.id === x).sort = i + 1; }); },
+      async bookVersions(eid) { const e = bookEn.find(x => x.id === eid); return e ? [{ id: 'v1', snapshot: { title: e.title, symptoms: (e.symptoms || '') + ' (alte Fassung)', treatment: e.treatment, aftercare: e.aftercare, urgency: null, chapter_id: e.chapter_id }, version_at: iso(Date.now() - 5 * D), version_by: 'u2', replaced_at: iso(Date.now() - 2 * D), replaced_by: 'u1' }] : []; },
+      async bookRestore() { },
       async saveSynonyms(list) { settings.diag_synonyms = list; },
       async saveBookEntry(e) { if (e.id) { const x = bookEn.find(y => y.id === e.id); if (x.chapter_id !== e.chapter_id) x.sort = Math.max(0, ...bookEn.filter(y => y.chapter_id === e.chapter_id).map(y => y.sort)) + 1; Object.assign(x, e); return e.id; } const n = { ...e, id: id(), sort: Math.max(0, ...bookEn.filter(y => y.chapter_id === e.chapter_id).map(y => y.sort)) + 1 }; bookEn.push(n); return n.id; },
       async deleteBookEntry(eid) { bookEn.splice(bookEn.findIndex(x => x.id === eid), 1); },
@@ -1172,8 +1176,27 @@
     const cols = [['Symptome & Erkennen', '🩺', e.symptoms, 'sym'], ['Vorgehen & Behandlung', '⚕', e.treatment, 'tre'], ['Nachsorge & Nachbehandlung', '↻', e.aftercare, 'aft']].filter(c => c[2]);
     return `<article class="bk-card panel ${open ? 'open' : ''}" data-entry="${e.id}"><div class="bk-card-head" data-book-toggle="${e.id}" role="button" tabindex="0" aria-expanded="${open}">
       <div class="bk-card-title">${showCh && ch ? `<span class="bk-ch-tag">${esc(ch.name)}</span>` : ''}<h3>${q ? fmtBook(t1, q).replace(/^<p>|<\/p>$/g, '') : esc(t1)}</h3>${tRest.length ? `<small>${esc(tRest.join(' '))}</small>` : ''}</div>
-      <div class="bk-card-meta">${natives ? '<span class="nat-chip ok" title="Enthält Hinweise für Natives">Natives</span>' : ''}${edit && !showCh ? `<span class="mv" data-stop><button type="button" class="mvb" data-be-move="-1" data-be-id="${e.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-be-move="1" data-be-id="${e.id}" aria-label="Nach unten" ${i === n - 1 ? 'disabled' : ''}>▼</button></span>` : ''}${edit ? `<button type="button" class="icon-button small-icon" data-book-en-edit="${e.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-book-en-del="${e.id}" title="Löschen" aria-label="Löschen">🗑</button>` : ''}<span class="bk-chev">⌄</span></div></div>
-      <div class="bk-card-body"><div class="bk-cols cols-${cols.length}">${cols.map(([l, ic, v, k]) => `<section class="bk-col ${k}"><h4><span>${ic}</span>${l}</h4>${fmtBook(v, q)}</section>`).join('')}</div></div></article>`;
+      <div class="bk-card-meta">${natives ? '<span class="nat-chip ok" title="Enthält Hinweise für Natives">Natives</span>' : ''}${edit && !showCh ? `<span class="mv" data-stop><button type="button" class="mvb" data-be-move="-1" data-be-id="${e.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-be-move="1" data-be-id="${e.id}" aria-label="Nach unten" ${i === n - 1 ? 'disabled' : ''}>▼</button></span>` : ''}${edit ? `<button type="button" class="icon-button small-icon" data-book-en-edit="${e.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-book-en-del="${e.id}" title="Löschen" aria-label="Löschen">🗑</button>` : ''}${!showCh ? `<button type="button" class="icon-button small-icon" data-book-hist="${e.id}" title="Versionen & Änderungen" aria-label="Versionen">⏱</button>` : ''}<span class="bk-chev">⌄</span></div></div>
+      <div class="bk-card-body"><div class="bk-cols cols-${cols.length}">${cols.map(([l, ic, v, k]) => `<section class="bk-col ${k}"><h4><span>${ic}</span>${l}</h4>${fmtBook(v, q)}</section>`).join('')}</div>${e.updated_at ? `<p class="bk-stamp">Zuletzt geändert ${e.updated_by && profileById(e.updated_by) ? `von <b>${esc(profileById(e.updated_by).display_name)}</b> ` : ''}am ${esc(fmt(new Date(e.updated_at), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}</p>` : ''}</div></article>`;
+  }
+  // ───────────── Lehrbuch-Versionen ─────────────
+  function versionDiff(a, b) {
+    const L = [['title', 'Titel'], ['symptoms', 'Symptome'], ['treatment', 'Behandlung'], ['aftercare', 'Nachsorge'], ['urgency', 'Dringlichkeit']];
+    return L.filter(([k]) => String(a?.[k] ?? '') !== String(b?.[k] ?? '')).map(([, l]) => l);
+  }
+  async function openBookHistory(eid) {
+    const e = S.bookEn.find(x => x.id === eid); if (!e) return;
+    let vs = []; try { vs = await api.bookVersions(eid) || []; } catch (err) { return toast(errMsg(err)); }
+    const nm = id => esc(profileById(id)?.display_name || 'Unbekannt'), dt = t => t ? esc(fmt(new Date(t), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })) : '–';
+    const cur = { title: e.title, symptoms: e.symptoms, treatment: e.treatment, aftercare: e.aftercare, urgency: e.urgency };
+    const edit = can('book_edit');
+    const rows = vs.map((v, i) => { const newer = i === 0 ? cur : vs[i - 1].snapshot, ch = versionDiff(v.snapshot, newer), sn = v.snapshot;
+      return `<details class="ver-row"><summary><span class="ver-main"><b>Fassung vom ${dt(v.version_at)}</b><small class="muted">${v.version_by ? 'von ' + nm(v.version_by) + ' · ' : ''}ersetzt am ${dt(v.replaced_at)}${v.replaced_by ? ' durch ' + nm(v.replaced_by) : ''}${ch.length ? ' · danach geändert: ' + esc(ch.join(', ')) : ''}</small></span>${edit ? `<button type="button" class="button ghost sm-btn" data-book-restore="${v.id}">↺ Wiederherstellen</button>` : ''}</summary>
+        <div class="ver-body">${[['Titel', sn.title], ['Symptome', sn.symptoms], ['Behandlung', sn.treatment], ['Nachsorge', sn.aftercare]].filter(x => x[1]).map(([l, t]) => `<p><small class="muted">${l}</small><br>${esc(t).replace(/\n/g, '<br>')}</p>`).join('')}</div></details>`; }).join('');
+    modal({ eyebrow: 'LEHRBUCH · VERSIONEN', title: e.title.split('\n')[0], submit: '', wide: true,
+      body: `<p class="muted admin-hint">Aktuelle Fassung${e.updated_by ? ' von <b>' + nm(e.updated_by) + '</b>' : ''}${e.updated_at ? ' vom ' + dt(e.updated_at) : ''}. Darunter die früheren Fassungen (die letzten 30). Beim Wiederherstellen wird die aktuelle Fassung ebenfalls aufbewahrt – das lässt sich also jederzeit wieder umkehren.</p>
+        <div class="ver-list">${rows || '<p class="muted empty-line">Noch keine früheren Fassungen – sie entstehen ab jetzt bei jeder Änderung.</p>'}</div>`,
+      onSubmit: async () => true });
   }
   function openBookChapterEditor(cid) {
     const c = cid ? S.bookCh.find(x => x.id === cid) : null;
@@ -1903,7 +1926,7 @@
     if (ls) {
       const n = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(x) ? null : x; };
       const low = recsOf('pharma_stock').map(r => ({ r, a: n(r.data.amount), t: n(r.data.target) })).filter(x => x.a !== null && x.t !== null && x.a < x.t).sort((x, y) => x.a / x.t - y.a / y.t);
-      ls.innerHTML = low.length ? `<div class="ov-stock">${low.slice(0, 8).map(x => `<div class="ov-stock-row"><span>${esc(x.r.data.name)}</span><span class="ov-bar"><i style="width:${Math.round(x.a / x.t * 100)}%"></i></span><b>${x.a} / ${x.t}</b></div>`).join('')}</div>${low.length > 8 ? `<p class="muted ov-sub">… und ${low.length - 8} weitere</p>` : ''}<button type="button" class="button ghost wide" data-order-list>🧾 Bestellliste</button>` : '<p class="muted empty-line">Alles über Soll. 👍</p>';
+      ls.innerHTML = low.length ? `<div class="ov-stock">${low.slice(0, 8).map(x => `<div class="ov-stock-row"><span>${esc(x.r.data.name)}</span><span class="ov-bar"><i style="width:${Math.round(x.a / x.t * 100)}%"></i></span><b>${x.a} / ${x.t}</b></div>`).join('')}</div>${low.length > 8 ? `<p class="muted ov-sub">… und ${low.length - 8} weitere</p>` : ''}<div class="ov-btn-row"><button type="button" class="button primary" data-shop-go>🛒 Einkaufsliste</button><button type="button" class="button ghost" data-order-list>🧾 Bestellliste</button></div>` : '<p class="muted empty-line">Alles über Soll. 👍</p>';
     }
     // Praxis-Besetzung
     const sf = $('#ov-staffing');
@@ -1977,6 +2000,43 @@
     $('#order-copy')?.addEventListener('click', () => { const txt = low.map(x => { const q = Math.max(0, Number($(`[name="q_${x.r.id}"]`)?.value) || 0); return q ? `${q}x ${x.r.data.name}` : ''; }).filter(Boolean).join('\n'); (navigator.clipboard?.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Bestellliste kopiert ✓'), () => toast('Kopieren nicht möglich – bitte markieren.')); });
   }
 
+  // ───────────── Einkaufsliste (aus dem Lager) ─────────────
+  const numV = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(n) ? null : n; };
+  const normN2 = x => String(x || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
+  function buyPrice(name) { const buy = recsOf('price').filter(r => r.data.section === 'Einkauf'), n = normN2(name); const r = buy.find(x => normN2(x.data.name) === n) || buy.find(x => normN2(x.data.name).length > 2 && (n.includes(normN2(x.data.name)) || normN2(x.data.name).includes(n))); return r ? Number(r.data.price) || 0 : null; }
+  function shopItems() { return recsOf('pharma_stock').map(r => { const a = numV(r.data.amount), t = numV(r.data.target); return { r, a, t, miss: a !== null && t !== null ? Math.ceil(t - a) : 0, p: buyPrice(r.data.name) }; }).filter(x => x.miss > 0).sort((x, y) => (x.a / x.t) - (y.a / y.t)); }
+  function shopHtml() {
+    const items = shopItems(); if (!items.length) return '';
+    const ed = can('pstock_edit'), total = items.reduce((s, x) => s + (x.p || 0) * x.miss, 0), open = S.shopOpen !== false;
+    return `<details class="panel shop-panel" ${open ? 'open' : ''} id="shop-panel"><summary class="shop-head"><span class="shop-title">🛒 <b>Einkaufsliste</b> <span class="tag">${items.length} Artikel</span>${total ? `<span class="muted">ca. ${money(total)}</span>` : ''}</span><span class="shop-actions"><button type="button" class="button ghost sm-btn" data-shop-copy>Kopieren</button><button type="button" class="button ghost sm-btn" data-order-list>🧾 Bestellung</button></span></summary>
+      <p class="muted admin-hint">Entsteht automatisch aus allen Artikeln unter Soll-Bestand. Mit „Übernehme ich“ sehen die anderen, dass du dich darum kümmerst. „Eingekauft“ bucht die Menge direkt ins Lager${can('pcash_edit') ? ' und auf Wunsch die Ausgabe ins Kassenbuch' : ''}.</p>
+      <div class="shop-list">${items.map(x => { const b = x.r.data.buyer, mine = b?.id === S.me.id, pct = Math.max(0, Math.min(100, Math.round(x.a / x.t * 100)));
+        return `<div class="shop-row ${b ? 'claimed' : ''}"><div class="shop-main"><b>${esc(x.r.data.name)}</b><small class="muted">Bestand ${x.a} von ${x.t} · <b class="shop-miss">${x.miss} fehlen</b>${x.p !== null ? ` · ca. ${money(x.p * x.miss)}` : ''}</small><span class="shop-bar"><i style="width:${pct}%"></i></span>${b ? `<small class="shop-buyer">🙋 ${mine ? 'Du kümmerst dich darum' : esc(b.name) + ' kauft ein'}${b.at ? ' · seit ' + esc(fmt(new Date(b.at), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) : ''}</small>` : ''}</div>
+          ${ed ? `<span class="shop-btns">${!b ? `<button type="button" class="button ghost sm-btn" data-shop-claim="${x.r.id}">🙋 Übernehme ich</button>` : mine || can('pstock_edit') ? `<button type="button" class="button ghost sm-btn" data-shop-unclaim="${x.r.id}">${mine ? 'Doch nicht' : 'Freigeben'}</button>` : ''}<button type="button" class="button primary sm-btn" data-shop-bought="${x.r.id}">✓ Eingekauft</button></span>` : ''}</div>`; }).join('')}</div></details>`;
+  }
+  async function shopClaim(rid, on) {
+    const r = recsOf('pharma_stock').find(x => x.id === rid); if (!r) return;
+    const data = { ...r.data }; if (on) data.buyer = { id: S.me.id, name: S.me.display_name, at: new Date().toISOString() }; else delete data.buyer;
+    if (await guarded(() => api.saveRecord('pharma_stock', rid, data), on ? 'Eingetragen – die anderen sehen, dass du einkaufst' : 'Freigegeben')) await reload();
+  }
+  function openShopBought(rid) {
+    const x = shopItems().find(i => i.r.id === rid); if (!x) return;
+    const cash = can('pcash_edit');
+    modal({ eyebrow: 'EINKAUFSLISTE', title: `${x.r.data.name} eingekauft`, submit: 'Ins Lager buchen',
+      body: `<p class="muted">Bestand jetzt <b>${x.a}</b>, Soll <b>${x.t}</b>.</p>
+        <label class="field">Gekaufte Menge<input type="number" name="qty" min="1" step="1" required value="${x.miss}" id="shop-qty"></label>
+        ${cash ? `<label class="check-row"><input type="checkbox" name="cash" id="shop-cash" ${x.p !== null ? 'checked' : ''}>Ausgabe ins Kassenbuch eintragen</label>
+        <div class="grid-2" id="shop-cash-fields"><label class="field">Betrag gesamt ($)<input type="number" name="cost" min="0" step="0.01" id="shop-cost" value="${x.p !== null ? (x.p * x.miss).toFixed(2) : ''}"></label><label class="field">Gekauft bei <small class="muted">(optional)</small><input name="party" maxlength="80" placeholder="z. B. Gemischtwarenladen"></label></div>` : ''}`,
+      onSubmit: async fd => {
+        const q = Math.floor(Number(fd.get('qty')) || 0); if (q <= 0) { toast('Bitte eine Menge eintragen.'); return false; }
+        const r = recsOf('pharma_stock').find(y => y.id === rid), data = { ...r.data, amount: String((numV(r.data.amount) || 0) + q) }; delete data.buyer;
+        const ok = await guarded(() => api.saveRecord('pharma_stock', rid, data)); if (!ok) return false;
+        if (cash && fd.get('cash')) { const d = new Date(), dd = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`, cost = Number(fd.get('cost')) || 0, cd = { date: dd, staff: S.me.display_name, accepted: S.me.display_name, item: `Einkauf: ${q}x ${r.data.name}`, delivered: true, delivery_date: dd, stored: true, paid: true }; const party = String(fd.get('party') || '').trim(); if (party) cd.party = party; if (cost) cd.expense = cost; await guarded(() => api.saveRecord('pharma_cash', null, cd)); }
+        toast(`✓ ${q}x ${r.data.name} eingelagert`); await reload(); return true;
+      } });
+    const upd = () => { const c = $('#shop-cost'), q = Number($('#shop-qty')?.value) || 0; if (c && x.p !== null && !c.dataset.touched) c.value = (x.p * q).toFixed(2); $('#shop-cash-fields')?.classList.toggle('hidden', !$('#shop-cash')?.checked); };
+    $('#shop-qty')?.addEventListener('input', upd); $('#shop-cash')?.addEventListener('change', upd); $('#shop-cost')?.addEventListener('input', e => { e.target.dataset.touched = '1'; }); upd();
+  }
   // ───────────── Monatsbericht (PDF) ─────────────
   function renderAdminReport(body) {
     const now = new Date(), months = Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - i, 1));
@@ -2323,7 +2383,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
-    { v: '2026-12-24', t: 'Weihnachts-Update 🎄', i: ['📌 Pflicht-Lektüre: wichtige Beiträge im Schwarzen Brett müssen mit „Gelesen ✓“ bestätigt werden', '📊 Umfragen direkt im Schwarzen Brett', '🖼 Eigenes Charakterbild im Profil hochladen', '🩺 Diagnose-Hilfe im Lehrbuch: Symptome eingeben, passende Behandlung finden', '📋 Inventur in der Pharmazie', '🏅 Urkunden als PDF (Leitung, in der Personalakte)', '📈 Wochenrückblick, Aktivitäts-Warnung, automatische Datensicherung und Dokumente (Verwaltung → Berichte)', '✦ Rundschreiben jetzt auch über „＋ Neu“', '🩺 Diagnose-Hilfe erweitert: Symptome zum Anklicken, ähnliche Wörter & Tippfehler, Dringlichkeit 🔴🟡🟢, Mensch/Native/Tier, direkt verkaufen und Behandlung als Checkliste', '🧪 Testkonten: Änderungen eines Testkontos lassen sich in der Verwaltung unter Berichte → Testkonten einzeln oder komplett rückgängig machen'] },
+    { v: '2026-12-24', t: 'Weihnachts-Update 🎄', i: ['📌 Pflicht-Lektüre: wichtige Beiträge im Schwarzen Brett müssen mit „Gelesen ✓“ bestätigt werden', '📊 Umfragen direkt im Schwarzen Brett', '🖼 Eigenes Charakterbild im Profil hochladen', '🩺 Diagnose-Hilfe im Lehrbuch: Symptome eingeben, passende Behandlung finden', '📋 Inventur in der Pharmazie', '🏅 Urkunden als PDF (Leitung, in der Personalakte)', '📈 Wochenrückblick, Aktivitäts-Warnung, automatische Datensicherung und Dokumente (Verwaltung → Berichte)', '✦ Rundschreiben jetzt auch über „＋ Neu“', '🩺 Diagnose-Hilfe erweitert: Symptome zum Anklicken, ähnliche Wörter & Tippfehler, Dringlichkeit 🔴🟡🟢, Mensch/Native/Tier, direkt verkaufen und Behandlung als Checkliste', '🧪 Testkonten: Änderungen eines Testkontos lassen sich in der Verwaltung unter Berichte → Testkonten einzeln oder komplett rückgängig machen', '🛒 Einkaufsliste im Lager: fehlende Artikel automatisch, „Übernehme ich“ und „Eingekauft“ bucht direkt ins Lager', '⏱ Lehrbuch-Versionen: wer was wann geändert hat, frühere Fassungen wiederherstellen'] },
     { v: '2026-12-23', t: 'Personalakte, App & Blacklist', i: ['🗂 Personalakte für jedes Mitglied (Leitung)', '📱 Portal als App installieren + Push-Mitteilungen (Einstellungen)', '⏰ Erinnerung vor Terminen, Zusagen direkt in der Kalender-Liste', '⛔ Blacklist mit Vorschlägen und Freigabe', '☆ Favoriten im Menü, Gruppen einklappbar, Leiste unten am Handy', '＋ Neu-Knopf oben rechts', 'ⓘ Hilfe auf jeder Seite'] },
     { v: '2026-12-22', t: 'Übersicht & Pharmazie', i: ['🧩 Übersicht selbst einrichten (Kacheln, Größe, Reihenfolge)', '⚗ Rezepte & Herstellen, Verkauf buchen', '❗ Wichtige Hinweise und feste Besprechungen im Kalender'] }
   ];
@@ -2965,7 +3025,7 @@
       const low = r => { const a = parseFloat(String(r.data.amount || '').replace(',', '.')), t = parseFloat(String(r.data.target || '').replace(',', '.')); return !isNaN(t) && !isNaN(a) && a < t; };
       const onlyLow = !!S.recLow, list = recSearch(tab, recsOf(tab)).filter(r => !onlyLow || low(r));
       const nLow = recsOf(tab).filter(low).length;
-      html = recTools(tab, `<label class="check-row inline-check"><input type="checkbox" id="rec-low" ${onlyLow ? 'checked' : ''}>Nur unter Soll (${nLow})</label>${nLow ? '<button type="button" class="button ghost" data-order-list>🧾 Bestellliste</button>' : ''}${can('inventory') ? '<button type="button" class="button ghost" data-inv-start>📋 Inventur</button>' : ''}${can('inventory') || can('pstock_view') ? '<button type="button" class="button ghost" data-inv-hist title="Frühere Inventuren">⏱</button>' : ''}`) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q || onlyLow, rowCls: r => low(r) ? 'row-low' : '' })}</div><p class="muted admin-hint">Rot markiert = Bestand liegt unter dem Soll-Bestand.</p>`;
+      html = shopHtml() + recTools(tab, `<label class="check-row inline-check"><input type="checkbox" id="rec-low" ${onlyLow ? 'checked' : ''}>Nur unter Soll (${nLow})</label>${can('inventory') ? '<button type="button" class="button ghost" data-inv-start>📋 Inventur</button>' : ''}${can('inventory') || can('pstock_view') ? '<button type="button" class="button ghost" data-inv-hist title="Frühere Inventuren">⏱</button>' : ''}`) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q || onlyLow, rowCls: r => low(r) ? 'row-low' : '' })}</div><p class="muted admin-hint">Rot markiert = Bestand liegt unter dem Soll-Bestand.</p>`;
     } else if (tab === 'pharma_cash') {
       const all = recsOf(tab), inc = all.reduce((s, r) => s + (Number(r.data.income) || 0), 0), exp = all.reduce((s, r) => s + (Number(r.data.expense) || 0), 0);
       const open = all.filter(r => r.data.ordered && !r.data.delivered).length, unpaid = all.filter(r => (r.data.expense || r.data.income) && !r.data.paid).length;
@@ -3369,6 +3429,13 @@
     if (d.undoAll) { const p = profileById(d.undoAll), n = (S.undoList || []).filter(g => g.actor === d.undoAll && !g.undone).length;
       return confirmBox('Alle Änderungen rückgängig machen?', `Alle ${n} offenen Aktionen von ${p?.display_name || 'diesem Testkonto'} werden – von der neuesten bis zur ältesten – auf den Stand vor dem Test zurückgesetzt.`, 'Alles rückgängig', async () => { try { const r = await api.undoAll(d.undoAll); toast(`↺ ${r?.ok || 0} Aktion(en) zurückgesetzt${r?.conflicts ? ` · ⚠ ${r.conflicts} Konflikt(e) – bitte prüfen` : ''}`); await reload(); renderAdmin(); } catch (e) { toast(errMsg(e)); } }); }
     if (d.undoClear) return guarded(() => api.undoClear(d.undoClear), 'Erledigte Einträge entfernt').then(ok => ok && renderAdmin());
+    if (d.bookHist) { e.stopPropagation(); return openBookHistory(d.bookHist); }
+    if (d.bookRestore) { const vid = d.bookRestore; return confirmBox('Diese Fassung wiederherstellen?', 'Der Eintrag wird auf diese frühere Fassung zurückgesetzt. Die aktuelle Fassung bleibt in den Versionen erhalten.', 'Wiederherstellen', async () => { if (await guarded(() => api.bookRestore(vid), 'Fassung wiederhergestellt ↺')) await reload(); }); }
+    if (d.shopGo !== undefined) { S.sub.pharma = 'pharma_stock'; S.shopOpen = true; return go('pharma'); }
+    if (d.shopClaim) return shopClaim(d.shopClaim, true);
+    if (d.shopUnclaim) return shopClaim(d.shopUnclaim, false);
+    if (d.shopBought) return openShopBought(d.shopBought);
+    if (d.shopCopy !== undefined) { e.preventDefault(); const txt = 'Einkaufsliste:\n' + shopItems().map(x => `${x.miss}x ${x.r.data.name}${x.r.data.buyer ? ' (' + x.r.data.buyer.name + ')' : ''}`).join('\n'); return (navigator.clipboard?.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Einkaufsliste kopiert ✓'), () => toast('Kopieren nicht möglich.')); }
     if (d.diagChip) { const parts = (S.diagQ || '').split(/[\s,]+/).filter(Boolean), n = normTxt(d.diagChip), has = parts.some(x => normTxt(x) === n); S.diagQ = (has ? parts.filter(x => normTxt(x) !== n) : [...parts, d.diagChip]).join(' '); const inp = $('[data-diag]'); if (inp) inp.value = S.diagQ; S.diagRun = null; return renderDiag(); }
     if (d.diagPt) { S.diagPatient = d.diagPt; return renderDiag(); }
     if (d.diagRun) { S.diagRun = S.diagRun === d.diagRun ? null : d.diagRun; return renderDiag(); }
@@ -3728,6 +3795,8 @@
     maybeNews();
     currentSub().then(sub => { if (sub && !preview) api.pushSubscribe(sub, deviceLabel()).catch(() => {}); });
   }
+
+  document.addEventListener('toggle', e => { if (e.target?.id === 'shop-panel') S.shopOpen = e.target.open; }, true);
 
   if (preview) {
     boot({ id: ME, email: 'vorschau@aerr.local', user_metadata: {} });

@@ -131,3 +131,6 @@ Nach Änderungen an `app.js`, `styles.css` oder `config.js` die Versionsnummer `
 `supabase/rights_v33.sql` ausführen. Nur der Owner kann unter Verwaltung → Berichte → Testkonten ein Mitglied als Testkonto markieren.
 Alle Änderungen eines Testkontos (inkl. Folgen wie Benachrichtigungen) werden in `arr_undo_log` mit altem Stand gespeichert und können je Aktion oder komplett zurückgenommen werden (Recht `test_undo`). Bei späteren Änderungen durch andere wird nichts überschrieben (Konflikt).
 Neue Tabellen später mit `select public.arr_undo_attach_all();` einbinden.
+
+## Version 34 – Lehrbuch-Versionen
+`supabase/rights_v34.sql` ausführen. Jede Änderung an einem Lehrbuch-Eintrag speichert die vorherige Fassung (max. 30 je Eintrag) in `arr_book_versions`; Wiederherstellen mit Recht `book_edit`. Die Einkaufsliste im Lager braucht keine Datenbank-Änderung.
