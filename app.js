@@ -238,6 +238,7 @@
     async stockAdd(id, qty, reason) { return run(db.rpc('arr_stock_add', { p_stock: id, p_qty: qty, p_reason: reason || null })); },
     async cashChecks() { return run(db.rpc('arr_cash_checks_list')); },
     async cashCheckAdd(counted, note) { return run(db.rpc('arr_cash_check_add', { p_counted: counted, p_note: note || null })); },
+    async saveSaleArchive(n) { return run(db.rpc('arr_save_sale_archive', { p: n })); },
     async saveCashArchive(n) { return run(db.rpc('arr_save_cash_archive', { p: n })); },
     async produce(rid, n, force) { return run(db.rpc('arr_produce', { p_recipe: rid, p_times: n, p_force: !!force })); },
     async sell(o) { return run(db.rpc('arr_sell', { p_price: o.price, p_qty: o.qty, p_buyer: o.buyer || null, p_stock: o.stock || null, p_cash: !!o.cash })); },
@@ -366,7 +367,7 @@
       { id: 'p4', title: 'Wer kann am Sonntag die Schicht übernehmen?', body: 'Ich suche noch Unterstützung für den Bereitschaftsdienst ab 14 Uhr in Saint Denis.', category: 'questions', author_id: 'u3', pinned: false, created_at: iso(now - 2 * H), updated_at: iso(now - 2 * H) }
     ];
     const warnings = [{ id: 'w1', target: 'u5', by_id: 'u1', reason: 'Dienst ohne Abmeldung verlassen', created_at: iso(now - 3 * D) }];
-    const settings = { id: 1, warn_limit: 3, warn_timeout_hours: 24, warn_days: 90, duty_auto_off: true, duty_timeout_min: 10, alert_stock: true, alert_absence: true, alert_staff_min: 30, event_remind_min: 60, cash_archive_days: 14 };
+    const settings = { id: 1, warn_limit: 3, warn_timeout_hours: 24, warn_days: 90, duty_auto_off: true, duty_timeout_min: 10, alert_stock: true, alert_absence: true, alert_staff_min: 30, event_remind_min: 60, cash_archive_days: 14, sale_archive_days: 7 };
     const log = [
       { id: 'l1', actor: 'u1', action: 'hat freigeschaltet:', target: 'u6', detail: '→ Sanitäter', created_at: iso(now - 2 * D) },
       { id: 'l2', actor: ME, action: 'hat verwarnt:', target: 'u5', detail: 'Dienst ohne Abmeldung verlassen', created_at: iso(now - 3 * D) }
@@ -530,6 +531,7 @@
       async cashChecks() { const bal = records.filter(x => x.kind === 'pharma_cash').reduce((a, r) => a + (Number(r.data.income) || 0) - (Number(r.data.expense) || 0), 0); return { balance: bal, checks: cashChecksMock }; },
       async cashCheckAdd(counted, note) { const bal = records.filter(x => x.kind === 'pharma_cash').reduce((a, r) => a + (Number(r.data.income) || 0) - (Number(r.data.expense) || 0), 0); const c = { at: iso(Date.now()), by: ME, counted, expected: bal, diff: Math.round((counted - bal) * 100) / 100, note }; cashChecksMock.unshift(c); return c; },
       async saveCashArchive(n) { settings.cash_archive_days = n; },
+      async saveSaleArchive(n) { settings.sale_archive_days = n; },
       async recentProduction() { return [{ created_at: iso(Date.now() - 2 * H), actor: 'Rosie Bolt', detail: '10× Hustensaft' }]; },
       async produce(rid, n, force) { const r = records.find(x => x.id === rid), norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, ''), st = x => records.find(y => y.kind === 'pharma_stock' && norm(y.data.name) === norm(x)); const short = [], used = [];
         (r.data.ingredients || []).forEach(i => { const s = st(i.item), have = s ? parseFloat(s.data.amount) : NaN; if (!isNaN(have) && have < i.qty * n) short.push(`${i.item} (${have} von ${i.qty * n})`); });
@@ -2429,7 +2431,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
-    { v: '2026-12-24.2', t: 'Pharmazie-Paket 💊', i: ['🛒 Verkauf mit Warenkorb: mehrere Produkte auf einmal, Partner-Rabatt, Warnung bei zu wenig Bestand', '↩ Verkäufe stornieren – Lager und Kassenbuch werden automatisch korrigiert', '⏱ Bestandsverlauf je Lagerartikel (wer hat wann wie viel gebucht)', '🧮 Kassenprüfung: gezähltes Geld mit dem Kassenbuch vergleichen', '📒 Kassenbuch & Verkäufe sortierbar, fertige Buchungen wandern ins Archiv', '📊 Verkaufs-Übersicht mit Summen und Bestsellern', '⚗ Rezepte: Kosten automatisch, Gewinn pro Stück, feste Verknüpfung zum Lager', '🎯 Soll-Bestände für alle Artikel auf einen Blick festlegen'] },
+    { v: '2026-12-24.2', t: 'Pharmazie-Paket 💊', i: ['🛒 Verkauf mit Warenkorb: mehrere Produkte auf einmal, Partner-Rabatt, Warnung bei zu wenig Bestand', '↩ Verkäufe stornieren – Lager und Kassenbuch werden automatisch korrigiert', '⏱ Bestandsverlauf je Lagerartikel (wer hat wann wie viel gebucht)', '🧮 Kassenprüfung: gezähltes Geld mit dem Kassenbuch vergleichen', '📒 Kassenbuch & Verkäufe sortierbar, fertige Buchungen wandern ins Archiv', '📊 Verkaufs-Übersicht mit Summen und Bestsellern', '⚗ Rezepte: Kosten automatisch, Gewinn pro Stück, feste Verknüpfung zum Lager', '🎯 Soll-Bestände für alle Artikel auf einen Blick festlegen', '🗄 Archiv auch für Verkäufe (Tage einstellbar)'] },
     { v: '2026-12-24', t: 'Weihnachts-Update 🎄', i: ['📌 Pflicht-Lektüre: wichtige Beiträge im Schwarzen Brett müssen mit „Gelesen ✓“ bestätigt werden', '📊 Umfragen direkt im Schwarzen Brett', '🖼 Eigenes Charakterbild im Profil hochladen', '🩺 Diagnose-Hilfe im Lehrbuch: Symptome eingeben, passende Behandlung finden', '📋 Inventur in der Pharmazie', '🏅 Urkunden als PDF (Leitung, in der Personalakte)', '📈 Wochenrückblick, Aktivitäts-Warnung, automatische Datensicherung und Dokumente (Verwaltung → Berichte)', '✦ Rundschreiben jetzt auch über „＋ Neu“', '🩺 Diagnose-Hilfe erweitert: Symptome zum Anklicken, ähnliche Wörter & Tippfehler, Dringlichkeit 🔴🟡🟢, Mensch/Native/Tier, direkt verkaufen und Behandlung als Checkliste', '🧪 Testkonten: Änderungen eines Testkontos lassen sich in der Verwaltung unter Berichte → Testkonten einzeln oder komplett rückgängig machen', '🛒 Einkaufsliste im Lager: fehlende Artikel automatisch, „Übernehme ich“ und „Eingekauft“ bucht direkt ins Lager', '⏱ Lehrbuch-Versionen: wer was wann geändert hat, frühere Fassungen wiederherstellen'] },
     { v: '2026-12-23', t: 'Personalakte, App & Blacklist', i: ['🗂 Personalakte für jedes Mitglied (Leitung)', '📱 Portal als App installieren + Push-Mitteilungen (Einstellungen)', '⏰ Erinnerung vor Terminen, Zusagen direkt in der Kalender-Liste', '⛔ Blacklist mit Vorschlägen und Freigabe', '☆ Favoriten im Menü, Gruppen einklappbar, Leiste unten am Handy', '＋ Neu-Knopf oben rechts', 'ⓘ Hilfe auf jeder Seite'] },
     { v: '2026-12-22', t: 'Übersicht & Pharmazie', i: ['🧩 Übersicht selbst einrichten (Kacheln, Größe, Reihenfolge)', '⚗ Rezepte & Herstellen, Verkauf buchen', '❗ Wichtige Hinweise und feste Besprechungen im Kalender'] }
@@ -3084,6 +3086,7 @@
   const cashComplete = r => !cashIncomplete(r) && !!r.data.paid && (!r.data.ordered || (r.data.delivered && r.data.stored));
   const cashArchived = r => cashComplete(r) && (Date.now() - tsOf(r)) > (S.settings?.cash_archive_days || 14) * DAY_MS;
   const saleIncomplete = r => !r.data.cancelled && !(Number(r.data.total) > 0);
+  const saleArchived = r => !saleIncomplete(r) && (Date.now() - tsOf(r)) > (S.settings?.sale_archive_days || 7) * DAY_MS;
   function salesStatsHtml(all) {
     const ok = all.filter(r => !r.data.cancelled), now = new Date(), sod = new Date(now); sod.setHours(0, 0, 0, 0);
     const wk = new Date(sod); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7)); const mo = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -3169,14 +3172,15 @@
         + (showArch ? `<p class="muted admin-hint">🗄 <b>Archiv:</b> fertige Buchungen (Datum, Betrag, bezahlt – bei Bestellungen auch geliefert und eingelagert), die älter als <b>${days} Tage</b> sind. Für den Kassenstand zählen sie weiter mit.${can('pcash_edit') ? ` <button type="button" class="text-action" data-cash-days>Tage ändern</button>` : ''}</p>` : '')
         + `<div class="panel table-panel">${recTable(tab, list, { filtered: true, noMove: true })}</div><p class="muted admin-hint">Die Häkchen (Bestellt, Geliefert, Eingelagert, Bezahlt) lassen sich direkt in der Tabelle anklicken. Fertige Buchungen wandern nach ${days} Tagen automatisch ins Archiv.</p>`;
     } else if (tab === 'pharma_sale') {
-      const all = recsOf(tab), sf = S.saleF || '';
-      const list = byDate(tab, recSearch(tab, all).filter(r => !sf || (sf === 'incomplete' ? saleIncomplete(r) : sf === 'cancelled' ? r.data.cancelled : !r.data.cancelled)));
+      const all = recsOf(tab), sf = S.saleF || '', sArch = all.filter(saleArchived), showSA = !!S.saleArch, sdays = S.settings?.sale_archive_days || 7;
+      const list = byDate(tab, recSearch(tab, showSA ? sArch : all.filter(r => !saleArchived(r))).filter(r => !sf || (sf === 'incomplete' ? saleIncomplete(r) : sf === 'cancelled' ? r.data.cancelled : !r.data.cancelled)));
       const inc0 = all.filter(saleIncomplete).length;
       const sellBtn = can('psale_edit') && recsOf('price').length ? '<button type="button" class="button primary" data-sell-new>＄ Verkauf</button>' : '';
       html = salesStatsHtml(all)
         + (inc0 && sf !== 'incomplete' ? `<div class="mr-banner warn-banner"><span>⚠ <b>${inc0} Verkäufe ohne Betrag</b> (meist aus der alten Tabelle übernommen)</span><button type="button" class="button ghost sm-btn" data-sale-f="incomplete">Anzeigen</button></div>` : '')
-        + recTools(tab, `${sortSel(tab)}<select class="select-box" id="sale-filter"><option value="">Alle Verkäufe</option><option value="active" ${sf === 'active' ? 'selected' : ''}>Ohne Stornos</option><option value="cancelled" ${sf === 'cancelled' ? 'selected' : ''}>Nur stornierte</option><option value="incomplete" ${sf === 'incomplete' ? 'selected' : ''}>Ohne Betrag</option></select>${sellBtn}`)
-        + `<div class="panel table-panel">${recTable(tab, list, { filtered: true, noMove: true, rowCls: r => r.data.cancelled ? 'row-cancelled' : '' })}</div><p class="muted admin-hint">Mit ↩ lässt sich ein Verkauf stornieren – Lager und Kassenbuch werden dabei automatisch korrigiert.</p>`;
+        + recTools(tab, `${sortSel(tab)}<select class="select-box" id="sale-filter"><option value="">Alle Verkäufe</option><option value="active" ${sf === 'active' ? 'selected' : ''}>Ohne Stornos</option><option value="cancelled" ${sf === 'cancelled' ? 'selected' : ''}>Nur stornierte</option><option value="incomplete" ${sf === 'incomplete' ? 'selected' : ''}>Ohne Betrag</option></select><button type="button" class="button ghost ${showSA ? 'active' : ''}" data-sale-arch>🗄 ${showSA ? 'Zurück zur Liste' : `Archiv (${sArch.length})`}</button>${sellBtn}`)
+        + (showSA ? `<p class="muted admin-hint">🗄 <b>Archiv:</b> Verkäufe, die älter als <b>${sdays} Tage</b> sind (auch stornierte). Für Übersicht, Bestseller und Storno zählen sie weiter mit.${can('psale_edit') ? ' <button type="button" class="text-action" data-sale-days>Tage ändern</button>' : ''}</p>` : '')
+        + `<div class="panel table-panel">${recTable(tab, list, { filtered: true, noMove: true, rowCls: r => r.data.cancelled ? 'row-cancelled' : '' })}</div><p class="muted admin-hint">Mit ↩ lässt sich ein Verkauf stornieren – Lager und Kassenbuch werden dabei automatisch korrigiert. Verkäufe wandern nach ${sdays} Tagen automatisch ins Archiv.</p>`;
     } else {
       const list = recSearch(tab, recsOf(tab));
       html = recTools(tab) + `<div class="panel table-panel">${recTable(tab, list, { filtered: q, rowCls: r => r.data.done ? 'row-done' : '' })}</div>`;
@@ -3597,9 +3601,13 @@
     if (d.sollEdit !== undefined) return openSollEditor();
     if (d.cashCheck !== undefined) return openCashCheck();
     if (d.cashDays !== undefined) return openArchiveDays();
+    if (d.saleArch !== undefined) { S.saleArch = !S.saleArch; return renderPharma(); }
+    if (d.saleDays !== undefined) return modal({ eyebrow: 'VERKÄUFE', title: 'Archiv einstellen', submit: 'Speichern',
+      body: `<label class="field">Verkäufe ins Archiv verschieben nach (Tagen)<input type="number" name="days" min="1" max="365" step="1" required value="${S.settings?.sale_archive_days || 7}"></label><p class="muted admin-hint">Verkäufe ohne Betrag bleiben in der normalen Liste, bis sie nachgetragen sind.</p>`,
+      onSubmit: async fd => { const n = Math.floor(Number(fd.get('days'))); const ok = await guarded(() => api.saveSaleArchive(n), 'Gespeichert ✓'); if (ok !== false) { S.settings.sale_archive_days = n; renderPharma(); } return ok !== false; } });
     if (d.cashArch !== undefined) { S.cashArch = !S.cashArch; return renderPharma(); }
     if (d.cashF) { S.cashF = d.cashF; S.cashArch = false; return renderPharma(); }
-    if (d.saleF) { S.saleF = d.saleF; return renderPharma(); }
+    if (d.saleF) { S.saleF = d.saleF; S.saleArch = false; return renderPharma(); }
     if (d.saleCancel) return openSaleCancel(d.saleCancel);
     if (d.shopGo !== undefined) { S.sub.pharma = 'pharma_stock'; S.shopOpen = true; return go('pharma'); }
     if (d.shopClaim) return shopClaim(d.shopClaim, true);

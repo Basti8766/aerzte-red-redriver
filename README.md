@@ -137,3 +137,6 @@ Neue Tabellen später mit `select public.arr_undo_attach_all();` einbinden.
 
 ## Version 35 – Pharmazie-Paket
 `supabase/rights_v35.sql` ausführen. Neu: `arr_sell_cart` (Warenkorb, Partner-Rabatt aus `partner.data.discount`, Bestandsprüfung), `arr_sale_cancel` (Storno mit Lager- und Kassen-Gegenbuchung), `arr_stock_moves` (Bestandsverlauf per Trigger), `arr_stock_add`, `arr_cash_checks` (Kassenprüfung), `arr_settings.cash_archive_days`, Datums-Trigger für Kassenbuch/Verkäufe (TT.MM.JJJJ + `ts`). Preise und Rezepte haben jetzt ein festes `stock_id` zum Lagerartikel.
+
+## Version 36 – Archiv für Verkäufe
+`supabase/rights_v36.sql` ausführen (`arr_settings.sale_archive_days`, Standard 7, RPC `arr_save_sale_archive`).
