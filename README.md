@@ -147,3 +147,7 @@ Veröffentlichung: Die GitHub-Action baut jetzt nach `_site` (nur Webseiten-Date
 
 ## Version 38 – IT-Anliegen
 `supabase/rights_v38.sql` ausführen: Tabelle `arr_it_tickets`, RPCs `arr_it_list/save/status/delete`, Rechte `it_create`, `it_edit` (Leitung & Administrator) und `it_status` (zunächst nur Owner).
+
+## Version 39/40 – Dateien & Archiv bei Dokumenten
+`rights_v39.sql`: privater Bucket `arr-docs` (25 MB, PDF/Bilder/Office/Text/ZIP; lesen `docs_view`, hochladen/löschen `docs_edit`).
+`rights_v40.sql`: Archiv für Dokumente – Rechte `docs_archive` (archivieren & zurückholen) und `docs_archive_view` (Archiv ansehen, per RLS erzwungen), RPC `arr_doc_archive`, Schutz-Trigger gegen Ändern des Archiv-Status über normales Speichern.
