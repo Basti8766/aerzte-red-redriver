@@ -28,7 +28,7 @@
     duty_clock: 'Ein- und ausstempeln', duty_board: 'Sehen, wer im Dienst ist', duty_settings: 'Automatische Abmeldung einstellen', manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
     meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
     book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
-    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', alerts_receive: 'Automatische Hinweise erhalten', alerts_settings: 'Hinweise einstellen', report_pdf: 'Monatsbericht erstellen', file_view: 'Personalakte ansehen', file_edit: 'Personalakte bearbeiten (Notizen)', blacklist_view: 'Blacklist ansehen', blacklist_suggest: 'Blacklist: Einträge vorschlagen', blacklist_edit: 'Blacklist: eintragen, ändern & Vorschläge freigeben', backup_view: 'Sicherungen herunterladen & erstellen', weekly_receive: 'Wochenrückblick erhalten', must_read: 'Pflicht-Lektüre festlegen', reads_view: 'Lesebestätigungen einsehen', polls_create: 'Umfragen erstellen', activity_view: 'Aktivitäts-Warnung sehen', cert_create: 'Urkunden erstellen', inventory: 'Inventur durchführen', docs_view: 'Dokumente ansehen', docs_edit: 'Dokumente verwalten', test_undo: 'Teständerungen ansehen & rückgängig machen', errors_view: 'Fehlerberichte ansehen', notice_view: 'Wichtige Hinweise ansehen', notice_edit: 'Wichtige Hinweise bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
+    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', alerts_receive: 'Automatische Hinweise erhalten', alerts_settings: 'Hinweise einstellen', report_pdf: 'Monatsbericht erstellen', file_view: 'Personalakte ansehen', file_edit: 'Personalakte bearbeiten (Notizen)', blacklist_view: 'Blacklist ansehen', blacklist_suggest: 'Blacklist: Einträge vorschlagen', blacklist_edit: 'Blacklist: eintragen, ändern & Vorschläge freigeben', backup_view: 'Sicherungen herunterladen & erstellen', weekly_receive: 'Wochenrückblick erhalten', must_read: 'Pflicht-Lektüre festlegen', reads_view: 'Lesebestätigungen einsehen', polls_create: 'Umfragen erstellen', activity_view: 'Aktivitäts-Warnung sehen', cert_create: 'Urkunden erstellen', inventory: 'Inventur durchführen', docs_view: 'Dokumente ansehen', docs_edit: 'Dokumente verwalten', test_undo: 'Teständerungen ansehen & rückgängig machen', errors_view: 'Fehlerberichte ansehen', it_create: 'IT-Anliegen erstellen', it_edit: 'IT-Anliegen bearbeiten & löschen', it_status: 'IT-Anliegen: Status abhaken (In Bearbeitung / Erledigt)', notice_view: 'Wichtige Hinweise ansehen', notice_edit: 'Wichtige Hinweise bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
     contacts_view: 'Kontakte ansehen', contacts_edit: 'Kontakte bearbeiten', partners_view: 'Kooperationen ansehen', partners_edit: 'Kooperationen bearbeiten',
     applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_view: 'Kündigungen ansehen', resign_edit: 'Kündigungen bearbeiten',
     pstock_view: 'Bestand ansehen', pstock_edit: 'Bestand bearbeiten', psale_view: 'Verkäufe ansehen', psale_edit: 'Verkäufe eintragen & bearbeiten',
@@ -54,6 +54,7 @@
     ['Pharmazie', ['pstock_view', 'pstock_edit', 'precipe_view', 'precipe_edit', 'pharma_produce', 'psale_view', 'psale_edit', 'pcash_view', 'pcash_edit', 'pcollect_view', 'pcollect_edit', 'inventory']],
     ['Schwarzes Brett: Pflicht-Lektüre & Umfragen', ['must_read', 'reads_view', 'polls_create']],
     ['Berichte, Sicherung & Dokumente', ['weekly_receive', 'activity_view', 'backup_view', 'docs_view', 'docs_edit', 'cert_create', 'test_undo', 'errors_view']],
+    ['IT-Anliegen', ['it_create', 'it_edit', 'it_status']],
     ['Ausrüstung', ['horses_view', 'horses_edit', 'carriages_view', 'carriages_edit', 'weapons_view', 'weapons_edit']],
     ['Personal', ['applicants_view', 'applicants_edit', 'resign_view', 'resign_edit']],
     ['Übersicht', ['resp_view', 'resp_edit']]
@@ -257,6 +258,10 @@
     async weeklyPreview() { return run(db.rpc('arr_weekly_preview')); },
     async weeklyNow() { return run(db.rpc('arr_weekly_now')); },
     async saveWeeklyPost(b) { return run(db.rpc('arr_save_weekly_post', { p_on: b })); },
+    async itList() { return run(db.rpc('arr_it_list')); },
+    async itSave(id, p) { return run(db.rpc('arr_it_save', { p_id: id || null, p })); },
+    async itStatus(id, ip, done, note) { return run(db.rpc('arr_it_status', { p_id: id, p_in_progress: ip, p_done: done, p_note: note ?? null })); },
+    async itDelete(id) { return run(db.rpc('arr_it_delete', { p_id: id })); },
     async reportError(e) { return run(db.rpc('arr_report_error', { p_msg: e.msg, p_stack: e.stack || null, p_page: e.page || null, p_ua: e.ua || null, p_version: e.version || null })); },
     async errorsList() { return run(db.rpc('arr_errors_list')); },
     async errorsClear(ids) { return run(db.rpc('arr_errors_clear', { p_ids: ids || null })); },
@@ -348,6 +353,10 @@
     ];
     const memberRoles = ['u2', 'u3', 'u4', 'u5', 'u6'].map(u => ({ user_id: u, role_id: 'r0' })).concat([{ user_id: 'u2', role_id: 'r1' }, { user_id: 'u4', role_id: 'r2' }, { user_id: 'u4', role_id: 'r3' }]);
     const uname = n => n.toLowerCase().replace(/^dr\.\s*/, '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '');
+    const itMock = [
+      { id: 'it1', title: 'Dienstplan als Kalender-Abo', kind: 'idea', prio: 'normal', body: 'Es wäre gut, wenn man die Termine im Handy-Kalender abonnieren könnte.', in_progress: true, done: false, created_by: 'u2', created_at: iso(Date.now() - 3 * D), updated_at: iso(Date.now() - 3 * D), status_by: 'u1', status_at: iso(Date.now() - D) },
+      { id: 'it2', title: 'Preisliste: Spalte für Natives', kind: 'change', prio: 'high', body: 'In der Preisliste soll man sehen, ob ein Produkt für Natives geeignet ist.', in_progress: false, done: false, created_by: 'u1', created_at: iso(Date.now() - D), updated_at: iso(Date.now() - D) },
+      { id: 'it3', title: 'Lagerliste druckbar', kind: 'idea', prio: 'low', body: '', in_progress: false, done: true, status_note: 'Über Bestellliste möglich', created_by: 'u3', created_at: iso(Date.now() - 9 * D), updated_at: iso(Date.now() - 9 * D), done_at: iso(Date.now() - 5 * D) }];
     const errMock = [{ id: 'e1', first_at: iso(Date.now() - 2 * D), last_at: iso(Date.now() - 3600e3), user_id: 'u3', msg: "TypeError: Cannot read properties of undefined (reading 'name')", stack: 'at renderPharma (app.js:3051:12)', page: 'pharma', ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Safari', version: '202612262213', count: 4 }];
     const stockMovesMock = [], cashChecksMock = [{ at: iso(Date.now() - 4 * D), by: 'u2', counted: 1200, expected: 1210, diff: -10, note: 'Wechselgeld fehlte' }];
     const undoMock = [
@@ -496,6 +505,10 @@
       async weeklyList() { return clone(mockWeekly); },
       async weeklyPreview() { return clone(mockWeekly[0].data); },
       async weeklyNow() {}, async saveWeeklyPost(b) { settings.weekly_post = b; },
+      async itList() { return clone(itMock); },
+      async itSave(tid, p) { if (tid) { Object.assign(itMock.find(x => x.id === tid), p, { updated_at: iso(Date.now()) }); return tid; } const n = { id: id(), in_progress: false, done: false, created_by: ME, created_at: iso(Date.now()), updated_at: iso(Date.now()), kind: 'idea', prio: 'normal', ...p }; itMock.unshift(n); return n.id; },
+      async itStatus(tid, ip, done, note) { const t = itMock.find(x => x.id === tid); if (done !== null && done !== undefined) { t.done = done; t.done_at = done ? iso(Date.now()) : null; } if (ip !== null && ip !== undefined) t.in_progress = ip; if (t.done) t.in_progress = false; if (note !== null && note !== undefined) t.status_note = note || null; t.status_by = ME; t.status_at = iso(Date.now()); },
+      async itDelete(tid) { const i = itMock.findIndex(x => x.id === tid); if (i >= 0) itMock.splice(i, 1); },
       async reportError(e) { errMock.unshift({ id: id(), first_at: iso(Date.now()), last_at: iso(Date.now()), user_id: ME, count: 1, ...e }); },
       async errorsList() { return clone(errMock); },
       async errorsClear(ids) { if (!ids) errMock.length = 0; else ids.forEach(x => { const i = errMock.findIndex(e => e.id === x); if (i >= 0) errMock.splice(i, 1); }); },
@@ -1026,6 +1039,7 @@
     if (can('docs_view') || can('docs_edit')) t.push('docs');
     if (can('test_undo') || S.me?.is_owner) t.push('testundo');
     if (can('errors_view')) t.push('errors');
+    if (['it_create', 'it_edit', 'it_status'].some(can)) t.push('it');
     return t;
   }
   const outranks = p => !!p && p.id !== S.me.id && rankOf(p) < rankOf(S.me);
@@ -1079,8 +1093,8 @@
     });
   }
 
-  const ADMIN_TAB_NAMES = { members: 'Mitglieder', users: 'Benutzer', applicants: 'Bewerbungen', resign: 'Kündigungen', warns: 'Verwarnungen', ranks: 'Ränge', roles: 'Rollen', duty: 'Dienst', nav: 'Menü', alerts: 'Hinweise', broadcast: 'Rundschreiben', log: 'Protokoll', report: 'Bericht', weekly: 'Wochenrückblick', activity: 'Aktivität', backups: 'Sicherungen', docs: 'Dokumente', testundo: 'Testkonten', errors: 'Fehlerberichte' };
-  const ADMIN_GROUPS = [['people', 'Personal', '♙', ['members', 'users', 'activity', 'applicants', 'resign', 'warns']], ['rights', 'Rechte & Rollen', '♜', ['roles', 'ranks']], ['config', 'Einstellungen', '⚙', ['duty', 'nav', 'alerts']], ['comm', 'Rundschreiben', '✦', ['broadcast']], ['reports', 'Berichte', '▤', ['report', 'weekly', 'backups', 'docs', 'testundo', 'errors', 'log']]];
+  const ADMIN_TAB_NAMES = { members: 'Mitglieder', users: 'Benutzer', applicants: 'Bewerbungen', resign: 'Kündigungen', warns: 'Verwarnungen', ranks: 'Ränge', roles: 'Rollen', duty: 'Dienst', nav: 'Menü', alerts: 'Hinweise', broadcast: 'Rundschreiben', log: 'Protokoll', report: 'Bericht', weekly: 'Wochenrückblick', activity: 'Aktivität', backups: 'Sicherungen', docs: 'Dokumente', testundo: 'Testkonten', errors: 'Fehlerberichte', it: 'IT-Anliegen' };
+  const ADMIN_GROUPS = [['people', 'Personal', '♙', ['members', 'users', 'activity', 'applicants', 'resign', 'warns']], ['rights', 'Rechte & Rollen', '♜', ['roles', 'ranks']], ['config', 'Einstellungen', '⚙', ['duty', 'nav', 'alerts']], ['comm', 'Rundschreiben', '✦', ['broadcast']], ['reports', 'Berichte', '▤', ['report', 'weekly', 'backups', 'docs', 'testundo', 'errors', 'log']], ['itg', 'IT-Anliegen', '💻', ['it']]];
   function renderAdmin() {
     const tabs = adminTabs();
     if (!tabs.includes(S.adminTab)) S.adminTab = tabs[0];
@@ -1108,6 +1122,7 @@
     else if (S.adminTab === 'docs') renderAdminDocs(body);
     else if (S.adminTab === 'testundo') renderAdminTestUndo(body);
     else if (S.adminTab === 'errors') renderAdminErrors(body);
+    else if (S.adminTab === 'it') renderAdminIT(body);
     else if (S.adminTab === 'log') { if (!S.log) body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Protokoll wird geladen …</p></div>'; loadLog(body); }
     else if (S.adminTab === 'broadcast') {
       body.innerHTML = `<form class="panel admin-panel" id="broadcast-form"><div class="panel-head"><div><p class="eyebrow">RUNDSCHREIBEN</p><h3>Nachricht an alle Mitglieder</h3></div></div><p class="muted admin-hint">Erscheint bei allen aktiven Mitgliedern unter Benachrichtigungen – auch bei denen, die allgemeine Hinweise ausgeschaltet haben.</p><label class="field">Titel<input name="title" maxlength="120" required placeholder="Zum Beispiel: Dienstplan geändert"></label><label class="field">Nachricht<textarea name="body" rows="4" maxlength="1000" placeholder="Was sollen alle wissen?"></textarea></label><button class="button primary" type="submit">An alle senden</button></form>`;
@@ -2472,7 +2487,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
-    { v: '2026-12-27', t: 'Schneller & stabiler ⚡', i: ['⚡ Schnellerer Start: die Seite zeigt sofort den zuletzt geladenen Stand und aktualisiert im Hintergrund', '📦 Code und Design werden verkleinert und auf dem Gerät zwischengespeichert', '🔄 Live-Aktualisierung schlauer: kein ständiges Neuladen mehr, und nie während du tippst oder ein Fenster offen ist', '🧹 Alte Benachrichtigungen (60 Tage) und Protokolleinträge (180 Tage) werden automatisch aufgeräumt', '🐞 Fehlerberichte: technische Fehler werden gesammelt und sind in der Verwaltung sichtbar', '📱 Kopfzeile am Handy: das Profilbild wird nicht mehr abgeschnitten'] },
+    { v: '2026-12-27', t: 'Schneller & stabiler ⚡', i: ['⚡ Schnellerer Start: die Seite zeigt sofort den zuletzt geladenen Stand und aktualisiert im Hintergrund', '📦 Code und Design werden verkleinert und auf dem Gerät zwischengespeichert', '🔄 Live-Aktualisierung schlauer: kein ständiges Neuladen mehr, und nie während du tippst oder ein Fenster offen ist', '🧹 Alte Benachrichtigungen (60 Tage) und Protokolleinträge (180 Tage) werden automatisch aufgeräumt', '🐞 Fehlerberichte: technische Fehler werden gesammelt und sind in der Verwaltung sichtbar', '📱 Kopfzeile am Handy: das Profilbild wird nicht mehr abgeschnitten', '💻 Neuer Bereich IT-Anliegen in der Verwaltung: Vorschläge, Änderungswünsche und Fehler melden, Status In Bearbeitung / Erledigt'] },
     { v: '2026-12-24.2', t: 'Pharmazie-Paket 💊', i: ['🛒 Verkauf mit Warenkorb: mehrere Produkte auf einmal, Partner-Rabatt, Warnung bei zu wenig Bestand', '↩ Verkäufe stornieren – Lager und Kassenbuch werden automatisch korrigiert', '⏱ Bestandsverlauf je Lagerartikel (wer hat wann wie viel gebucht)', '🧮 Kassenprüfung: gezähltes Geld mit dem Kassenbuch vergleichen', '📒 Kassenbuch & Verkäufe sortierbar, fertige Buchungen wandern ins Archiv', '📊 Verkaufs-Übersicht mit Summen und Bestsellern', '⚗ Rezepte: Kosten automatisch, Gewinn pro Stück, feste Verknüpfung zum Lager', '🎯 Soll-Bestände für alle Artikel auf einen Blick festlegen', '🗄 Archiv auch für Verkäufe (Tage einstellbar)', '🗄 Bewerbungen lassen sich archivieren (und zurückholen)'] },
     { v: '2026-12-24', t: 'Weihnachts-Update 🎄', i: ['📌 Pflicht-Lektüre: wichtige Beiträge im Schwarzen Brett müssen mit „Gelesen ✓“ bestätigt werden', '📊 Umfragen direkt im Schwarzen Brett', '🖼 Eigenes Charakterbild im Profil hochladen', '🩺 Diagnose-Hilfe im Lehrbuch: Symptome eingeben, passende Behandlung finden', '📋 Inventur in der Pharmazie', '🏅 Urkunden als PDF (Leitung, in der Personalakte)', '📈 Wochenrückblick, Aktivitäts-Warnung, automatische Datensicherung und Dokumente (Verwaltung → Berichte)', '✦ Rundschreiben jetzt auch über „＋ Neu“', '🩺 Diagnose-Hilfe erweitert: Symptome zum Anklicken, ähnliche Wörter & Tippfehler, Dringlichkeit 🔴🟡🟢, Mensch/Native/Tier, direkt verkaufen und Behandlung als Checkliste', '🧪 Testkonten: Änderungen eines Testkontos lassen sich in der Verwaltung unter Berichte → Testkonten einzeln oder komplett rückgängig machen', '🛒 Einkaufsliste im Lager: fehlende Artikel automatisch, „Übernehme ich“ und „Eingekauft“ bucht direkt ins Lager', '⏱ Lehrbuch-Versionen: wer was wann geändert hat, frühere Fassungen wiederherstellen'] },
     { v: '2026-12-23', t: 'Personalakte, App & Blacklist', i: ['🗂 Personalakte für jedes Mitglied (Leitung)', '📱 Portal als App installieren + Push-Mitteilungen (Einstellungen)', '⏰ Erinnerung vor Terminen, Zusagen direkt in der Kalender-Liste', '⛔ Blacklist mit Vorschlägen und Freigabe', '☆ Favoriten im Menü, Gruppen einklappbar, Leiste unten am Handy', '＋ Neu-Knopf oben rechts', 'ⓘ Hilfe auf jeder Seite'] },
@@ -2571,6 +2586,40 @@
       <div class="doc-list">${list.map((r, i) => `<div class="doc-row"><span class="doc-ic">${/docs\.google/.test(r.data.url || '') ? '📄' : /sheets|spreadsheet/.test(r.data.url || '') ? '📊' : '🔗'}</span><div class="doc-main"><a href="${esc(safeUrl(r.data.url))}" target="_blank" rel="noopener noreferrer"><b>${esc(r.data.title || r.data.url)}</b></a>${r.data.note ? `<small class="muted">${esc(r.data.note)}</small>` : ''}</div><a class="button ghost sm-btn" href="${esc(safeUrl(r.data.url))}" target="_blank" rel="noopener noreferrer">Öffnen ↗</a>${edit ? `<span class="row-actions"><button type="button" class="icon-button small-icon" data-rec-move="-1" data-rec-id="${r.id}" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben">▲</button><button type="button" class="icon-button small-icon" data-rec-move="1" data-rec-id="${r.id}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Nach unten">▼</button><button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" aria-label="Löschen">🗑</button></span>` : ''}</div>`).join('') || '<p class="muted empty-line">Noch keine Dokumente.</p>'}</div></div>`;
   }
   const safeUrl = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : '#';
+  // ───────────── IT-Anliegen ─────────────
+  const IT_KIND = { idea: ['💡', 'Vorschlag'], change: ['✎', 'Änderungswunsch'], bug: ['🐞', 'Fehler'] };
+  const IT_PRIO = { high: ['🔴', 'Hoch'], normal: ['🟡', 'Normal'], low: ['🟢', 'Niedrig'] };
+  async function renderAdminIT(body) {
+    body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Lädt …</p></div>';
+    let list = []; try { list = await api.itList() || []; } catch (e) { body.innerHTML = `<div class="panel admin-panel"><p class="muted empty-line">${esc(errMsg(e))}</p></div>`; return; }
+    S.itList = list;
+    const f = S.itF || 'open', q = normTxt(S.itQ || ''), st = can('it_status'), ed = can('it_edit');
+    const cnt = { open: list.filter(t => !t.done && !t.in_progress).length, progress: list.filter(t => t.in_progress && !t.done).length, done: list.filter(t => t.done).length };
+    const shown = list.filter(t => (f === 'all' || (f === 'open' ? !t.done : f === 'new' ? !t.done && !t.in_progress : f === 'progress' ? t.in_progress && !t.done : t.done)) && (!q || normTxt(t.title + ' ' + (t.body || '')).includes(q)))
+      .sort((a, b) => (a.done - b.done) || ({ high: 0, normal: 1, low: 2 }[a.prio] - { high: 0, normal: 1, low: 2 }[b.prio]) || String(b.created_at).localeCompare(String(a.created_at)));
+    const dt = t => t ? esc(fmt(new Date(t), { day: '2-digit', month: '2-digit', year: '2-digit' })) : '';
+    const nm = id => esc(profileById(id)?.display_name || 'Unbekannt');
+    body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">VERWALTUNG</p><h3>IT-Anliegen</h3></div>${can('it_create') ? '<button type="button" class="button primary" data-it-new>＋ Neues Anliegen</button>' : ''}</div>
+      <p class="muted admin-hint">Vorschläge, Änderungswünsche und Fehler rund um die Webseite. ${st ? 'Hake rechts ab, was in Bearbeitung oder erledigt ist – der Ersteller bekommt dann eine Benachrichtigung.' : 'Den Status (In Bearbeitung / Erledigt) setzt der Owner – du bekommst eine Benachrichtigung, sobald sich bei deinem Anliegen etwas tut.'}</p>
+      <div class="it-stats"><button type="button" class="chip-btn ${f === 'open' ? 'active' : ''}" data-it-f="open">Offen <b>${cnt.open + cnt.progress}</b></button><button type="button" class="chip-btn ${f === 'new' ? 'active' : ''}" data-it-f="new">Neu <b>${cnt.open}</b></button><button type="button" class="chip-btn ${f === 'progress' ? 'active' : ''}" data-it-f="progress">In Bearbeitung <b>${cnt.progress}</b></button><button type="button" class="chip-btn ${f === 'done' ? 'active' : ''}" data-it-f="done">Erledigt <b>${cnt.done}</b></button><button type="button" class="chip-btn ${f === 'all' ? 'active' : ''}" data-it-f="all">Alle <b>${list.length}</b></button>
+        <label class="search-box it-search"><span>⌕</span><input data-it-q placeholder="Suchen …" value="${esc(S.itQ || '')}"></label></div>
+      <div class="it-list">${shown.map(t => { const k = IT_KIND[t.kind] || IT_KIND.idea, pr = IT_PRIO[t.prio] || IT_PRIO.normal;
+        return `<article class="it-card ${t.done ? 'is-done' : t.in_progress ? 'is-progress' : ''}"><div class="it-main"><div class="it-top"><span class="tag">${k[0]} ${k[1]}</span><span class="tag" title="Priorität">${pr[0]} ${pr[1]}</span><b class="it-title">${esc(t.title)}</b></div>
+          ${t.body ? `<p class="it-body">${esc(t.body).replace(/\n/g, '<br>')}</p>` : ''}
+          <small class="muted">von ${nm(t.created_by)} · ${dt(t.created_at)}${t.done && t.done_at ? ` · erledigt am ${dt(t.done_at)}` : t.in_progress && t.status_at ? ` · in Bearbeitung seit ${dt(t.status_at)}` : ''}</small>
+          ${t.status_note ? `<p class="it-note">💬 ${esc(t.status_note)}</p>` : ''}</div>
+          <div class="it-side"><label class="check-row it-check ${st ? '' : 'ro'}"><input type="checkbox" data-it-ip="${t.id}" ${t.in_progress ? 'checked' : ''} ${st && !t.done ? '' : 'disabled'}>In Bearbeitung</label><label class="check-row it-check ${st ? '' : 'ro'}"><input type="checkbox" data-it-done="${t.id}" ${t.done ? 'checked' : ''} ${st ? '' : 'disabled'}>Erledigt</label>
+            <span class="row-actions">${st ? `<button type="button" class="icon-button small-icon" data-it-note="${t.id}" title="Notiz zum Status" aria-label="Notiz">💬</button>` : ''}${ed ? `<button type="button" class="icon-button small-icon" data-it-edit="${t.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-it-del="${t.id}" title="Löschen" aria-label="Löschen">🗑</button>` : ''}</span></div></article>`; }).join('') || `<p class="muted empty-line">${list.length ? 'Nichts in dieser Ansicht.' : 'Noch keine IT-Anliegen.'}</p>`}</div></div>`;
+  }
+  function openItEditor(tid) {
+    const t = tid ? (S.itList || []).find(x => x.id === tid) : null;
+    modal({ eyebrow: 'IT-ANLIEGEN', title: t ? 'Anliegen bearbeiten' : 'Neues Anliegen', submit: t ? 'Speichern' : 'Anliegen eröffnen',
+      body: `<label class="field">Titel<input name="title" required maxlength="140" value="${esc(t?.title || '')}" placeholder="z. B. Kalender soll Wochenansicht haben"></label>
+        <div class="grid-2"><label class="field">Art<select class="select-box" name="kind">${Object.entries(IT_KIND).map(([k, [ic, l]]) => `<option value="${k}" ${(t?.kind || 'idea') === k ? 'selected' : ''}>${ic} ${l}</option>`).join('')}</select></label>
+        <label class="field">Priorität<select class="select-box" name="prio">${Object.entries(IT_PRIO).map(([k, [ic, l]]) => `<option value="${k}" ${(t?.prio || 'normal') === k ? 'selected' : ''}>${ic} ${l}</option>`).join('')}</select></label></div>
+        <label class="field">Beschreibung<textarea name="body" rows="6" maxlength="4000" placeholder="Was genau soll sich ändern? Wo auf der Seite? Warum?">${esc(t?.body || '')}</textarea></label>`,
+      onSubmit: async fd => { const p = { title: String(fd.get('title') || '').trim(), kind: fd.get('kind'), prio: fd.get('prio'), body: String(fd.get('body') || '').trim() }; const ok = await guarded(() => api.itSave(tid, p), t ? 'Gespeichert ✓' : 'Anliegen eröffnet ✓'); if (ok) renderAdmin(); return !!ok; } });
+  }
   // ───────────── Fehlerberichte ─────────────
   const APP_VER = (document.querySelector('script[src*="app.js"]')?.src.match(/v=(\d+)/) || [])[1] || '';
   const errSeen = new Set();
@@ -3523,7 +3572,7 @@
       const [kind, ref] = String(n.link || '').split(':');
       if (kind === 'post' && ref) return go('post', ref);
       if (kind === 'event' && ref) { const ev = S.events.find(x => x.id === ref); if (ev) S.calDate = firstOfMonth(new Date(ev.starts_at)); go('calendar'); return setTimeout(() => openEvent(ref), 50); }
-      if (kind === 'admin') { S.adminTab = 'requests'; return go('admin'); }
+      if (kind === 'admin') { S.adminTab = ref && (ref !== 'it' || adminTabs().includes('it')) ? ref : 'requests'; return go('admin'); }
       if (PAGE_NAMES[kind]) return go(kind);
       return;
     }
@@ -3670,6 +3719,11 @@
     if (d.sollEdit !== undefined) return openSollEditor();
     if (d.cashCheck !== undefined) return openCashCheck();
     if (d.cashDays !== undefined) return openArchiveDays();
+    if (d.itNew !== undefined) return openItEditor(null);
+    if (d.itEdit) return openItEditor(d.itEdit);
+    if (d.itF) { S.itF = d.itF; return renderAdmin(); }
+    if (d.itDel) { const t = (S.itList || []).find(x => x.id === d.itDel); return confirmBox('Anliegen löschen?', `„${t?.title || ''}“ wird endgültig gelöscht.`, 'Löschen', async () => { if (await guarded(() => api.itDelete(d.itDel), 'Gelöscht')) renderAdmin(); }); }
+    if (d.itNote) { const t = (S.itList || []).find(x => x.id === d.itNote); return modal({ eyebrow: 'IT-ANLIEGEN', title: 'Notiz zum Status', submit: 'Speichern', body: `<p class="muted">${esc(t?.title || '')}</p><label class="field">Notiz <small class="muted">(sehen alle, die IT-Anliegen sehen)</small><textarea name="note" rows="3" maxlength="500" placeholder="z. B. Kommt mit dem nächsten Update">${esc(t?.status_note || '')}</textarea></label>`, onSubmit: async fd => { const ok = await guarded(() => api.itStatus(d.itNote, null, null, String(fd.get('note') || '').trim()), 'Notiz gespeichert'); if (ok) renderAdmin(); return !!ok; } }); }
     if (d.errClear) return guarded(() => api.errorsClear([d.errClear]), 'Als erledigt entfernt').then(ok => ok && renderAdmin());
     if (d.errClearAll !== undefined) return confirmBox('Alle Fehlerberichte löschen?', 'Die Liste wird geleert. Neue Fehler werden weiter gesammelt.', 'Alle löschen', async () => { if (await guarded(() => api.errorsClear(null), 'Fehlerberichte gelöscht')) renderAdmin(); });
     if (d.errCopy) { const er = (S.errList || []).find(x => x.id === d.errCopy); if (!er) return; const txt = [er.msg, er.stack, 'Seite: ' + (er.page || '–'), 'Version: ' + (er.version || '–'), 'Gerät: ' + (er.ua || '–'), `${er.count}× · zuletzt ${er.last_at}`].join('\n'); return (navigator.clipboard?.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Kopiert ✓'), () => toast('Kopieren nicht möglich.')); }
@@ -3768,6 +3822,7 @@
   document.addEventListener('change', async e => {
     const t = e.target;
     if (t.matches?.('[data-weekly-post]')) { const on = t.checked; if (await guarded(() => api.saveWeeklyPost(on), on ? 'Wird ab jetzt auch ins Schwarze Brett gestellt' : 'Nur noch an die Leitung')) S.settings.weekly_post = on; else t.checked = !on; return; }
+    if (t.dataset?.itIp || t.dataset?.itDone) { const isDone = !!t.dataset.itDone, tid = t.dataset.itIp || t.dataset.itDone; t.disabled = true; const ok = await guarded(() => api.itStatus(tid, isDone ? null : t.checked, isDone ? t.checked : null, null), isDone ? (t.checked ? 'Als erledigt markiert ✓' : 'Wieder geöffnet') : (t.checked ? 'In Bearbeitung' : 'Nicht mehr in Bearbeitung')); if (!ok) t.checked = !t.checked; return renderAdmin(); }
     if (t.matches?.('[data-step]')) { const [eid, i] = t.dataset.step.split(':'); S.diagDone = S.diagDone || {}; const arr = new Set(S.diagDone[eid] || []); t.checked ? arr.add(Number(i)) : arr.delete(Number(i)); S.diagDone[eid] = [...arr]; t.closest('.diag-step')?.classList.toggle('done', t.checked); return; }
     if (t.id === 'cal-series') { try { localStorage.setItem('arr_cal_series', t.checked ? '1' : '0'); } catch {} return renderCalendar(); }
     if (t.dataset.a) {
@@ -3806,6 +3861,7 @@
     const t = e.target;
     if (t.matches?.('[data-inv-id]')) { const b = Number(String(t.dataset.invBefore).replace(',', '.')) || 0, v = t.value.trim().replace(',', '.'), el = $('#invd_' + t.dataset.invId); if (el) { if (v === '') { el.textContent = ''; el.className = 'inv-diff'; } else if (isNaN(Number(v))) { el.textContent = 'keine Zahl'; el.className = 'inv-diff neg'; } else { const df = Number(v) - b; el.textContent = df > 0 ? '+' + df : df === 0 ? '±0' : String(df); el.className = 'inv-diff ' + (df < 0 ? 'neg' : df > 0 ? 'pos' : 'muted'); } } const all = [...document.querySelectorAll('[data-inv-id]')], n = all.filter(x => x.value.trim()).length, dv = all.filter(x => x.value.trim() && Number(x.value.replace(',', '.')) !== (Number(String(x.dataset.invBefore).replace(',', '.')) || 0)).length; const sm = $('#inv-sum'); if (sm) sm.textContent = n ? `${n} Artikel gezählt · ${dv} Abweichungen` : 'Noch nichts gezählt.'; return; }
     if (t.matches?.('[data-inv-search]')) { const q = normTxt(t.value); document.querySelectorAll('.inv-row[data-inv-name]').forEach(r => r.classList.toggle('hidden', !!q && !r.dataset.invName.includes(q))); return; }
+    if (t.matches?.('[data-it-q]')) { S.itQ = t.value; clearTimeout(S.itQT); S.itQT = setTimeout(() => { const pos = t.selectionStart; renderAdmin(); setTimeout(() => { const i = $('[data-it-q]'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch { } } }, 30); }, 350); return; }
     if (t.matches?.('[data-diag]')) { S.diagQ = t.value; S.diagRun = null; renderDiag(); return; }
     if (t.matches?.('[data-bl-search]')) { S.blQ = t.value; const pos = t.selectionStart; renderBlacklist(); const n = $('[data-bl-search]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } return; }
     if (t.matches?.('[data-perm-search]')) { const q = t.value.trim().toLowerCase(), root = t.closest('form') || document; root.querySelectorAll('.pgroups .perms').forEach(g => { const gm = g.querySelector('h4 span')?.textContent.toLowerCase().includes(q); let any = false; g.querySelectorAll('label').forEach(l => { const hit = !q || gm || l.textContent.toLowerCase().includes(q); l.classList.toggle('p-hide', !hit); any = any || hit; }); g.classList.toggle('p-hide', !any); }); return; }
