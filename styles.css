@@ -923,3 +923,84 @@ body.light .doc-row{background:#fff}
 .disc-made{font-size:11.5px;color:#c9d6cf}.disc-heart{color:#d05a5a}
 .disc-copy{font-size:10.5px;color:var(--muted)}
 .disc-text{font-size:10px;line-height:1.5;color:var(--muted-2, #7f8f8a);text-align:justify;hyphens:auto}
+/* ===== Hellmodus: Kontraste verbessert ===== */
+body.light{--muted:#55685f;--muted-2:#66786f;--line:#cfdad3}
+body.light .nav-link{color:#3f524a}
+body.light .nav-icon{color:#4e7465}
+body.light .nav-link.active{background:#dcebe4;color:#173f31;box-shadow:inset 3px 0 #2f8a63;font-weight:600}
+body.light .nav-link.active .nav-icon{color:#1f5a43}
+body.light .nav-link:hover{background:#e8f0eb;color:#173f31}
+body.light .nav-count{background:#dfe9e3;color:#2c4a3f}
+body.light .breadcrumb strong{color:#23332d}
+body.light .breadcrumb{color:#5a6d64}
+body.light .online-line,body.light .connection{color:#4f645b}
+body.light .sidebar-brand>div:nth-child(2) span,body.light .sidebar-foot{color:#5f726a}
+body.light .eyebrow{color:#5a6c64}
+body.light .chevron{color:#5a6c64}
+/* Avatare mit Initialen */
+body.light .avatar:not(.has-img),body.light .top-avatar:not(.has-img){color:#1d3229;text-shadow:none}
+/* Symbol-Knöpfe */
+body.light .icon-button,body.light .mvb{color:#3c5047;background:#fff;border-color:#c9d6ce}
+body.light .icon-button:hover,body.light .mvb:hover{background:#eef4f0;color:#173f31}
+body.light .icon-button.danger,body.light .mvb.danger{color:#b42336;border-color:#e3a9b0}
+body.light .icon-button:disabled,body.light .mvb:disabled{opacity:.45}
+body.light .button.ghost.danger,body.light .danger-text{color:#a8273a}
+body.light .mini-hist{color:#4f645b}
+/* Textlinks */
+body.light .text-action,body.light .text-action span{color:#1f6b4b}
+body.light .text-action.danger-text{color:#a8273a}
+/* Kapitel-Navigation im Lehrbuch */
+body.light .bk-nav-item.active .bk-nav-btn{color:#173f31}
+body.light .bk-col h4{color:#1f6b4b}
+/* Chips & Gruppen-Knöpfe */
+body.light .chip-btn{color:#2c4a3f;border-color:#c9d6ce}
+body.light .admin-groups button{color:#2c4a3f}
+body.light .admin-groups button span{color:#3f6656}
+body.light .category-button{color:#3f524a}
+body.light .category-button.active{color:#173f31}
+/* Formulare */
+body.light .field{color:#2c3d36}
+/* Kalender */
+body.light .cal-day{color:#23332d;border-top-color:#d6e0d9;border-right-color:#dde6e0}
+body.light .cal-day.outside{color:#9aa9a2}
+body.light .agenda-time{color:#1f6b4b}
+/* Dienst & Besetzung */
+body.light .duty-city.understaffed{background:#fdf0f1;border-color:#d9808b!important}
+body.light .duty-city.understaffed .duty-city-head span{color:#fff;background:#b42336}
+body.light .duty-city-head span{background:#d6efe1;color:#155a36}
+body.light .under-note{color:#a8273a}
+body.light .ov-staff-row{color:#23332d;background:#fff}
+body.light .ov-staff-row.low{background:#fdecee;border-color:#d9808b;color:#8c1c2c}
+body.light .ov-staff-row.ok{background:#e6f5ec;border-color:#6dbf93;color:#155a36}
+body.light .rsvp-sum .y{color:#16794a}body.light .rsvp-sum .m{color:#8a5a00}body.light .rsvp-sum .n{color:#a8273a}
+/* Tags & Hinweise aus dem dunklen Design */
+body.light .test-badge{color:#5b3fa6;border-color:#a894dc;background:#efeafc}
+body.light .tag-storno,body.light .bl-red,body.light .tag.urg-high{color:#a8273a!important;border-color:#e3a9b0!important;background:#fdf0f1}
+body.light .bl-gold,body.light .tag.urg-mid,body.light .warn-txt{color:#7a5410!important;border-color:#e3c88a!important}
+body.light .bl-blue{color:#24456e;border-color:#9fb9dd;background:#eef3fb}
+body.light .tag.urg-low{color:#155a36;border-color:#8fd0ad}
+body.light .bl-tg,body.light .tg-tag{color:#24456e}
+body.light .mr-tag.done{color:#155a36;border-color:#8fd0ad;background:#e6f5ec}
+body.light .shop-miss,body.light .neg,body.light .row-low .c-amount,body.light td.c-amount.t-text{color:#b42336}
+body.light .shop-buyer,body.light .it-note,body.light .sell-chip{color:#155a36!important}
+body.light .ing-qty{color:#1f6b4b}
+body.light li.short .ing-qty,body.light li.short .ing-have{color:#b42336}
+body.light .pend{color:#7a5410}
+body.light .undo-conf,body.light .cart-warn{color:#7a5410}
+body.light .cart-warn{background:#fff6e2;border-color:#e3c88a}
+body.light .op-ins{color:#16794a}body.light .op-upd{color:#8a5a00}body.light .op-del{color:#b42336}
+body.light .disc-made{color:#2c3d36}
+body.light .forum-meta b{color:#2c3d36}
+body.light .muted-pill{background:#e6eee9;color:#2c4a3f}
+body.light .diag-card.u-high{border-left-color:#c23b4b}
+body.light .test-banner{background:#efeafc;color:#3b2a73;border-color:#a894dc}
+body.light .rec-check.star{color:#5f6f68}
+body.light .danger-text,body.light .text-action.danger-text{color:#a8273a!important}
+body.light .category-button.active{background:#dcebe4!important}
+body.light .view-switch{background:#e6eee9!important;border-color:#c9d6ce!important}
+body.light .view-switch button{color:#3f524a!important}
+body.light .view-switch button.active{background:#fff!important;color:#173f31!important}
+body.light .top-avatar:not(.has-img){background:linear-gradient(145deg,#cfe3d8,#b4d3c3);border-color:#6fa58b}
+body.light .notice-list li{border-color:#d9c3c8;background:#fff}
+body.light .notice-list li::before{background:#fbe1e6;color:#a8273a}
+body.light .notice-body span{color:#3f524a}
