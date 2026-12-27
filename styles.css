@@ -886,3 +886,6 @@ body.light .doc-row{background:#fff}
 .storno-list{margin:8px 0 12px;padding-left:18px;display:grid;gap:4px;font-size:13px}
 .cc-live{font-size:13px;margin:4px 0 12px}
 @media (max-width:760px){.cart-line{grid-template-columns:1fr 64px;grid-template-areas:"p q" "s s" "t x"}.cart-line .cl-price{grid-area:p}.cart-line .cl-qty{grid-area:q}.cart-line .cl-stock,.cart-line .cl-stock-ro{grid-area:s}.cart-line .cl-sum{grid-area:t;text-align:left}.cart-line>button,.cart-line>span:last-child{grid-area:x;justify-self:end}.cart-line{border:1px solid var(--line);border-radius:9px;padding:8px}}
+/* Handy: Kopfzeile passt immer (Profilbild wurde bei langen Seitennamen abgeschnitten) */
+@media(max-width:620px){.topbar{gap:8px}.breadcrumb{min-width:0;flex:1 1 auto;overflow:hidden}.breadcrumb strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%}.top-actions{gap:6px;flex-shrink:0}.gsearch-wrap{flex-shrink:1;min-width:0}}
+@media(max-width:400px){.top-actions{gap:4px}.top-actions .icon-button{width:34px;height:34px}}

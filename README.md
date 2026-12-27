@@ -140,3 +140,7 @@ Neue Tabellen später mit `select public.arr_undo_attach_all();` einbinden.
 
 ## Version 36 – Archiv für Verkäufe
 `supabase/rights_v36.sql` ausführen (`arr_settings.sale_archive_days`, Standard 7, RPC `arr_save_sale_archive`).
+
+## Version 37 – Fehlerberichte, Aufräumen, schnellerer Start
+`supabase/rights_v37.sql` ausführen: `arr_client_errors` + `arr_report_error`/`arr_errors_list`/`arr_errors_clear` (Recht `errors_view`), täglicher Cron `arr-cleanup` (Benachrichtigungen > 60 Tage, Protokoll > 180 Tage, Fehler > 30 Tage).
+Veröffentlichung: Die GitHub-Action baut jetzt nach `_site` (nur Webseiten-Dateien, `app.js`/`styles.css` mit esbuild verkleinert). Der Ordner `supabase/` und die README sind damit nicht mehr öffentlich abrufbar. Der Service Worker speichert versionierte Dateien (`?v=`) zwischen; die App zeigt beim Start den zuletzt geladenen Stand (localStorage `arr_snap_<uid>`, wird beim Abmelden gelöscht).

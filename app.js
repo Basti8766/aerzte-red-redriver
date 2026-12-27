@@ -28,7 +28,7 @@
     duty_clock: 'Ein- und ausstempeln', duty_board: 'Sehen, wer im Dienst ist', duty_settings: 'Automatische Abmeldung einstellen', manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
     meds_view: 'Medikamente ansehen', meds_edit: 'Medikamente bearbeiten',
     book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
-    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', alerts_receive: 'Automatische Hinweise erhalten', alerts_settings: 'Hinweise einstellen', report_pdf: 'Monatsbericht erstellen', file_view: 'Personalakte ansehen', file_edit: 'Personalakte bearbeiten (Notizen)', blacklist_view: 'Blacklist ansehen', blacklist_suggest: 'Blacklist: Einträge vorschlagen', blacklist_edit: 'Blacklist: eintragen, ändern & Vorschläge freigeben', backup_view: 'Sicherungen herunterladen & erstellen', weekly_receive: 'Wochenrückblick erhalten', must_read: 'Pflicht-Lektüre festlegen', reads_view: 'Lesebestätigungen einsehen', polls_create: 'Umfragen erstellen', activity_view: 'Aktivitäts-Warnung sehen', cert_create: 'Urkunden erstellen', inventory: 'Inventur durchführen', docs_view: 'Dokumente ansehen', docs_edit: 'Dokumente verwalten', test_undo: 'Teständerungen ansehen & rückgängig machen', notice_view: 'Wichtige Hinweise ansehen', notice_edit: 'Wichtige Hinweise bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
+    absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', alerts_receive: 'Automatische Hinweise erhalten', alerts_settings: 'Hinweise einstellen', report_pdf: 'Monatsbericht erstellen', file_view: 'Personalakte ansehen', file_edit: 'Personalakte bearbeiten (Notizen)', blacklist_view: 'Blacklist ansehen', blacklist_suggest: 'Blacklist: Einträge vorschlagen', blacklist_edit: 'Blacklist: eintragen, ändern & Vorschläge freigeben', backup_view: 'Sicherungen herunterladen & erstellen', weekly_receive: 'Wochenrückblick erhalten', must_read: 'Pflicht-Lektüre festlegen', reads_view: 'Lesebestätigungen einsehen', polls_create: 'Umfragen erstellen', activity_view: 'Aktivitäts-Warnung sehen', cert_create: 'Urkunden erstellen', inventory: 'Inventur durchführen', docs_view: 'Dokumente ansehen', docs_edit: 'Dokumente verwalten', test_undo: 'Teständerungen ansehen & rückgängig machen', errors_view: 'Fehlerberichte ansehen', notice_view: 'Wichtige Hinweise ansehen', notice_edit: 'Wichtige Hinweise bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
     contacts_view: 'Kontakte ansehen', contacts_edit: 'Kontakte bearbeiten', partners_view: 'Kooperationen ansehen', partners_edit: 'Kooperationen bearbeiten',
     applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_view: 'Kündigungen ansehen', resign_edit: 'Kündigungen bearbeiten',
     pstock_view: 'Bestand ansehen', pstock_edit: 'Bestand bearbeiten', psale_view: 'Verkäufe ansehen', psale_edit: 'Verkäufe eintragen & bearbeiten',
@@ -53,7 +53,7 @@
     ['Adressbuch', ['contacts_view', 'contacts_edit', 'partners_view', 'partners_edit']],
     ['Pharmazie', ['pstock_view', 'pstock_edit', 'precipe_view', 'precipe_edit', 'pharma_produce', 'psale_view', 'psale_edit', 'pcash_view', 'pcash_edit', 'pcollect_view', 'pcollect_edit', 'inventory']],
     ['Schwarzes Brett: Pflicht-Lektüre & Umfragen', ['must_read', 'reads_view', 'polls_create']],
-    ['Berichte, Sicherung & Dokumente', ['weekly_receive', 'activity_view', 'backup_view', 'docs_view', 'docs_edit', 'cert_create', 'test_undo']],
+    ['Berichte, Sicherung & Dokumente', ['weekly_receive', 'activity_view', 'backup_view', 'docs_view', 'docs_edit', 'cert_create', 'test_undo', 'errors_view']],
     ['Ausrüstung', ['horses_view', 'horses_edit', 'carriages_view', 'carriages_edit', 'weapons_view', 'weapons_edit']],
     ['Personal', ['applicants_view', 'applicants_edit', 'resign_view', 'resign_edit']],
     ['Übersicht', ['resp_view', 'resp_edit']]
@@ -112,7 +112,7 @@
     return m;
   }
   async function run(promise) { const { data, error } = await promise; if (error) throw error; return data; }
-  async function guarded(fn, okMsg) { try { const r = await fn(); if (okMsg) toast(okMsg); return r ?? true; } catch (e) { console.warn(e); toast(errMsg(e), 4500); return false; } }
+  async function guarded(fn, okMsg) { try { const r = await fn(); if (okMsg) toast(okMsg); return r ?? true; } catch (e) { console.warn(e); if (e instanceof Error && /^(TypeError|ReferenceError|RangeError|SyntaxError)$/.test(e.name)) reportError?.(`${e.name}: ${e.message}`, e.stack); toast(errMsg(e), 4500); return false; } }
 
   const roleById = id => S.roles.find(r => r.id === id) || null;
   const profileById = id => S.profiles.find(p => p.id === id) || null;
@@ -257,6 +257,9 @@
     async weeklyPreview() { return run(db.rpc('arr_weekly_preview')); },
     async weeklyNow() { return run(db.rpc('arr_weekly_now')); },
     async saveWeeklyPost(b) { return run(db.rpc('arr_save_weekly_post', { p_on: b })); },
+    async reportError(e) { return run(db.rpc('arr_report_error', { p_msg: e.msg, p_stack: e.stack || null, p_page: e.page || null, p_ua: e.ua || null, p_version: e.version || null })); },
+    async errorsList() { return run(db.rpc('arr_errors_list')); },
+    async errorsClear(ids) { return run(db.rpc('arr_errors_clear', { p_ids: ids || null })); },
     async setTest(uid, on) { return run(db.rpc('arr_test_set', { p_user: uid, p_on: on })); },
     async undoList() { return run(db.rpc('arr_undo_list', { p_limit: 200 })); },
     async undoTx(tx, actor) { return run(db.rpc('arr_undo_tx', { p_tx: tx, p_actor: actor })); },
@@ -345,6 +348,7 @@
     ];
     const memberRoles = ['u2', 'u3', 'u4', 'u5', 'u6'].map(u => ({ user_id: u, role_id: 'r0' })).concat([{ user_id: 'u2', role_id: 'r1' }, { user_id: 'u4', role_id: 'r2' }, { user_id: 'u4', role_id: 'r3' }]);
     const uname = n => n.toLowerCase().replace(/^dr\.\s*/, '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '');
+    const errMock = [{ id: 'e1', first_at: iso(Date.now() - 2 * D), last_at: iso(Date.now() - 3600e3), user_id: 'u3', msg: "TypeError: Cannot read properties of undefined (reading 'name')", stack: 'at renderPharma (app.js:3051:12)', page: 'pharma', ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Safari', version: '202612262213', count: 4 }];
     const stockMovesMock = [], cashChecksMock = [{ at: iso(Date.now() - 4 * D), by: 'u2', counted: 1200, expected: 1210, diff: -10, note: 'Wechselgeld fehlte' }];
     const undoMock = [
       { tx: 9001, actor: 'u3', at: iso(Date.now() - 50 * 60e3), count: 4, undone: false, conflict: null, items: [{ id: 1, tbl: 'arr_posts', op: 'INSERT', label: 'Testbeitrag' }, { id: 2, tbl: 'arr_notifications', op: 'INSERT', label: 'Neuer Beitrag' }, { id: 3, tbl: 'arr_notifications', op: 'INSERT', label: 'Neuer Beitrag' }, { id: 4, tbl: 'arr_log', op: 'INSERT', label: 'Beitrag erstellt' }] },
@@ -492,6 +496,9 @@
       async weeklyList() { return clone(mockWeekly); },
       async weeklyPreview() { return clone(mockWeekly[0].data); },
       async weeklyNow() {}, async saveWeeklyPost(b) { settings.weekly_post = b; },
+      async reportError(e) { errMock.unshift({ id: id(), first_at: iso(Date.now()), last_at: iso(Date.now()), user_id: ME, count: 1, ...e }); },
+      async errorsList() { return clone(errMock); },
+      async errorsClear(ids) { if (!ids) errMock.length = 0; else ids.forEach(x => { const i = errMock.findIndex(e => e.id === x); if (i >= 0) errMock.splice(i, 1); }); },
       async setTest(uid, on) { const p = profiles.find(x => x.id === uid); if (p) p.is_test = !!on; },
       async undoList() { return clone(undoMock); },
       async undoTx(tx) { undoMock.filter(g => g.tx === tx).forEach(g => { g.undone = true; g.undone_at = iso(Date.now()); g.items.forEach(i => i.undone = true); }); return { ok: true }; },
@@ -598,15 +605,47 @@
   const api = preview ? makeMock() : remote;
 
   // ───────────── Laden & Live-Updates ─────────────
+  // Lokaler Zwischenspeicher: beim nächsten Öffnen sofort die letzten Daten zeigen
+  const SNAP_KEY = uid => 'arr_snap_' + uid;
+  let snapTimer = 0;
+  function saveSnap(d) {
+    if (preview || !S.user) return;
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(() => { try { const o = { ...d, myReads: [...(d.myReads || [])], _at: Date.now(), _v: 1 }; const txt = JSON.stringify(o); if (txt.length < 3.5e6) localStorage.setItem(SNAP_KEY(S.user.id), txt); else localStorage.removeItem(SNAP_KEY(S.user.id)); } catch { try { localStorage.removeItem(SNAP_KEY(S.user.id)); } catch { } } }, 1500);
+  }
+  function readSnap(uid) { try { const o = JSON.parse(localStorage.getItem(SNAP_KEY(uid)) || 'null'); if (!o || o._v !== 1 || Date.now() - o._at > 14 * 864e5) return null; return o; } catch { return null; } }
+  function dropSnap(uid) { try { if (uid) localStorage.removeItem(SNAP_KEY(uid)); Object.keys(localStorage).filter(k => k.startsWith('arr_snap_')).forEach(k => { if (!uid || k === SNAP_KEY(uid)) localStorage.removeItem(k); }); } catch { } }
+
   async function reload() {
     const d = await api.loadAll();
+    saveSnap(d);
     Object.assign(S, d);
     if (!(S.myReads instanceof Set)) S.myReads = new Set(S.myReads || []);
     const fresh = profileById(S.user.id); if (fresh) S.me = fresh;
     if (S.page === 'post' && S.arg) S.replies = await api.loadReplies(S.arg);
     renderAll();
   }
-  function scheduleReload() { clearTimeout(reloadTimer); reloadTimer = setTimeout(() => reload().catch(e => console.warn(e)), 400); }
+  let reloadWaitSince = 0;
+  function uiBusy() {
+    const a = document.activeElement, modalOpen = !!document.querySelector('#modal[open], dialog[open]');
+    const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.matches('[type=checkbox],[type=radio],[type=button]');
+    return modalOpen || typing || (a && a.isContentEditable);
+  }
+  function scheduleReload() {
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => {
+      if (uiBusy() && (!reloadWaitSince || Date.now() - reloadWaitSince < 120000)) { reloadWaitSince = reloadWaitSince || Date.now(); return scheduleReload(); }
+      reloadWaitSince = 0; reload().catch(e => console.warn(e));
+    }, reloadWaitSince ? 2500 : 400);
+  }
+  // Nur „zuletzt gesehen“ geändert? Dann nichts neu laden, nur den Wert übernehmen.
+  function onProfileChange(payload) {
+    const n = payload?.new, p = n && profileById(n.id);
+    if (p && payload.eventType === 'UPDATE' && Object.keys(p).every(k => ['last_seen_at', 'updated_at'].includes(k) || !(k in n) || JSON.stringify(p[k] ?? null) === JSON.stringify(n[k] ?? null))) {
+      p.last_seen_at = n.last_seen_at; if (S.me?.id === p.id) S.me.last_seen_at = n.last_seen_at; return;
+    }
+    scheduleReload();
+  }
 
   function startRealtime() {
     if (!db) return;
@@ -627,7 +666,7 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_absences' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_blacklist' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_polls' }, scheduleReload)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_profiles' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_profiles' }, onProfileChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_settings' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_duty' }, () => { S.dutyLog = null; scheduleReload(); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'arr_notifications', filter: `user_id=eq.${S.user.id}` }, payload => {
@@ -986,6 +1025,7 @@
     if (can('backup_view')) t.push('backups');
     if (can('docs_view') || can('docs_edit')) t.push('docs');
     if (can('test_undo') || S.me?.is_owner) t.push('testundo');
+    if (can('errors_view')) t.push('errors');
     return t;
   }
   const outranks = p => !!p && p.id !== S.me.id && rankOf(p) < rankOf(S.me);
@@ -1039,8 +1079,8 @@
     });
   }
 
-  const ADMIN_TAB_NAMES = { members: 'Mitglieder', users: 'Benutzer', applicants: 'Bewerbungen', resign: 'Kündigungen', warns: 'Verwarnungen', ranks: 'Ränge', roles: 'Rollen', duty: 'Dienst', nav: 'Menü', alerts: 'Hinweise', broadcast: 'Rundschreiben', log: 'Protokoll', report: 'Bericht', weekly: 'Wochenrückblick', activity: 'Aktivität', backups: 'Sicherungen', docs: 'Dokumente', testundo: 'Testkonten' };
-  const ADMIN_GROUPS = [['people', 'Personal', '♙', ['members', 'users', 'activity', 'applicants', 'resign', 'warns']], ['rights', 'Rechte & Rollen', '♜', ['roles', 'ranks']], ['config', 'Einstellungen', '⚙', ['duty', 'nav', 'alerts']], ['comm', 'Rundschreiben', '✦', ['broadcast']], ['reports', 'Berichte', '▤', ['report', 'weekly', 'backups', 'docs', 'testundo', 'log']]];
+  const ADMIN_TAB_NAMES = { members: 'Mitglieder', users: 'Benutzer', applicants: 'Bewerbungen', resign: 'Kündigungen', warns: 'Verwarnungen', ranks: 'Ränge', roles: 'Rollen', duty: 'Dienst', nav: 'Menü', alerts: 'Hinweise', broadcast: 'Rundschreiben', log: 'Protokoll', report: 'Bericht', weekly: 'Wochenrückblick', activity: 'Aktivität', backups: 'Sicherungen', docs: 'Dokumente', testundo: 'Testkonten', errors: 'Fehlerberichte' };
+  const ADMIN_GROUPS = [['people', 'Personal', '♙', ['members', 'users', 'activity', 'applicants', 'resign', 'warns']], ['rights', 'Rechte & Rollen', '♜', ['roles', 'ranks']], ['config', 'Einstellungen', '⚙', ['duty', 'nav', 'alerts']], ['comm', 'Rundschreiben', '✦', ['broadcast']], ['reports', 'Berichte', '▤', ['report', 'weekly', 'backups', 'docs', 'testundo', 'errors', 'log']]];
   function renderAdmin() {
     const tabs = adminTabs();
     if (!tabs.includes(S.adminTab)) S.adminTab = tabs[0];
@@ -1067,6 +1107,7 @@
     else if (S.adminTab === 'backups') renderAdminBackups(body);
     else if (S.adminTab === 'docs') renderAdminDocs(body);
     else if (S.adminTab === 'testundo') renderAdminTestUndo(body);
+    else if (S.adminTab === 'errors') renderAdminErrors(body);
     else if (S.adminTab === 'log') { if (!S.log) body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Protokoll wird geladen …</p></div>'; loadLog(body); }
     else if (S.adminTab === 'broadcast') {
       body.innerHTML = `<form class="panel admin-panel" id="broadcast-form"><div class="panel-head"><div><p class="eyebrow">RUNDSCHREIBEN</p><h3>Nachricht an alle Mitglieder</h3></div></div><p class="muted admin-hint">Erscheint bei allen aktiven Mitgliedern unter Benachrichtigungen – auch bei denen, die allgemeine Hinweise ausgeschaltet haben.</p><label class="field">Titel<input name="title" maxlength="120" required placeholder="Zum Beispiel: Dienstplan geändert"></label><label class="field">Nachricht<textarea name="body" rows="4" maxlength="1000" placeholder="Was sollen alle wissen?"></textarea></label><button class="button primary" type="submit">An alle senden</button></form>`;
@@ -2431,6 +2472,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
+    { v: '2026-12-27', t: 'Schneller & stabiler ⚡', i: ['⚡ Schnellerer Start: die Seite zeigt sofort den zuletzt geladenen Stand und aktualisiert im Hintergrund', '📦 Code und Design werden verkleinert und auf dem Gerät zwischengespeichert', '🔄 Live-Aktualisierung schlauer: kein ständiges Neuladen mehr, und nie während du tippst oder ein Fenster offen ist', '🧹 Alte Benachrichtigungen (60 Tage) und Protokolleinträge (180 Tage) werden automatisch aufgeräumt', '🐞 Fehlerberichte: technische Fehler werden gesammelt und sind in der Verwaltung sichtbar', '📱 Kopfzeile am Handy: das Profilbild wird nicht mehr abgeschnitten'] },
     { v: '2026-12-24.2', t: 'Pharmazie-Paket 💊', i: ['🛒 Verkauf mit Warenkorb: mehrere Produkte auf einmal, Partner-Rabatt, Warnung bei zu wenig Bestand', '↩ Verkäufe stornieren – Lager und Kassenbuch werden automatisch korrigiert', '⏱ Bestandsverlauf je Lagerartikel (wer hat wann wie viel gebucht)', '🧮 Kassenprüfung: gezähltes Geld mit dem Kassenbuch vergleichen', '📒 Kassenbuch & Verkäufe sortierbar, fertige Buchungen wandern ins Archiv', '📊 Verkaufs-Übersicht mit Summen und Bestsellern', '⚗ Rezepte: Kosten automatisch, Gewinn pro Stück, feste Verknüpfung zum Lager', '🎯 Soll-Bestände für alle Artikel auf einen Blick festlegen', '🗄 Archiv auch für Verkäufe (Tage einstellbar)', '🗄 Bewerbungen lassen sich archivieren (und zurückholen)'] },
     { v: '2026-12-24', t: 'Weihnachts-Update 🎄', i: ['📌 Pflicht-Lektüre: wichtige Beiträge im Schwarzen Brett müssen mit „Gelesen ✓“ bestätigt werden', '📊 Umfragen direkt im Schwarzen Brett', '🖼 Eigenes Charakterbild im Profil hochladen', '🩺 Diagnose-Hilfe im Lehrbuch: Symptome eingeben, passende Behandlung finden', '📋 Inventur in der Pharmazie', '🏅 Urkunden als PDF (Leitung, in der Personalakte)', '📈 Wochenrückblick, Aktivitäts-Warnung, automatische Datensicherung und Dokumente (Verwaltung → Berichte)', '✦ Rundschreiben jetzt auch über „＋ Neu“', '🩺 Diagnose-Hilfe erweitert: Symptome zum Anklicken, ähnliche Wörter & Tippfehler, Dringlichkeit 🔴🟡🟢, Mensch/Native/Tier, direkt verkaufen und Behandlung als Checkliste', '🧪 Testkonten: Änderungen eines Testkontos lassen sich in der Verwaltung unter Berichte → Testkonten einzeln oder komplett rückgängig machen', '🛒 Einkaufsliste im Lager: fehlende Artikel automatisch, „Übernehme ich“ und „Eingekauft“ bucht direkt ins Lager', '⏱ Lehrbuch-Versionen: wer was wann geändert hat, frühere Fassungen wiederherstellen'] },
     { v: '2026-12-23', t: 'Personalakte, App & Blacklist', i: ['🗂 Personalakte für jedes Mitglied (Leitung)', '📱 Portal als App installieren + Push-Mitteilungen (Einstellungen)', '⏰ Erinnerung vor Terminen, Zusagen direkt in der Kalender-Liste', '⛔ Blacklist mit Vorschlägen und Freigabe', '☆ Favoriten im Menü, Gruppen einklappbar, Leiste unten am Handy', '＋ Neu-Knopf oben rechts', 'ⓘ Hilfe auf jeder Seite'] },
@@ -2529,6 +2571,32 @@
       <div class="doc-list">${list.map((r, i) => `<div class="doc-row"><span class="doc-ic">${/docs\.google/.test(r.data.url || '') ? '📄' : /sheets|spreadsheet/.test(r.data.url || '') ? '📊' : '🔗'}</span><div class="doc-main"><a href="${esc(safeUrl(r.data.url))}" target="_blank" rel="noopener noreferrer"><b>${esc(r.data.title || r.data.url)}</b></a>${r.data.note ? `<small class="muted">${esc(r.data.note)}</small>` : ''}</div><a class="button ghost sm-btn" href="${esc(safeUrl(r.data.url))}" target="_blank" rel="noopener noreferrer">Öffnen ↗</a>${edit ? `<span class="row-actions"><button type="button" class="icon-button small-icon" data-rec-move="-1" data-rec-id="${r.id}" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben">▲</button><button type="button" class="icon-button small-icon" data-rec-move="1" data-rec-id="${r.id}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Nach unten">▼</button><button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" aria-label="Löschen">🗑</button></span>` : ''}</div>`).join('') || '<p class="muted empty-line">Noch keine Dokumente.</p>'}</div></div>`;
   }
   const safeUrl = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : '#';
+  // ───────────── Fehlerberichte ─────────────
+  const APP_VER = (document.querySelector('script[src*="app.js"]')?.src.match(/v=(\d+)/) || [])[1] || '';
+  const errSeen = new Set();
+  function reportError(msg, stack) {
+    try {
+      if (!S.user || !msg) return;
+      const m = String(msg).slice(0, 500); if (/ResizeObserver|Script error\.?$|Load failed|NetworkError|Failed to fetch|AbortError/i.test(m)) return;
+      const key = m + '|' + (S.page || ''); if (errSeen.has(key) || errSeen.size > 40) return; errSeen.add(key);
+      api.reportError({ msg: m, stack: String(stack || '').slice(0, 2000), page: (S.page || '') + (S.adminTab && S.page === 'admin' ? '/' + S.adminTab : ''), ua: navigator.userAgent, version: APP_VER }).catch(() => {});
+    } catch { }
+  }
+  window.addEventListener('error', e => reportError(e.message || e.error?.message, e.error?.stack || `${e.filename || ''}:${e.lineno || ''}:${e.colno || ''}`));
+  window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r && (r instanceof Error) && /^(TypeError|ReferenceError|RangeError|SyntaxError)$/.test(r.name)) reportError(`${r.name}: ${r.message}`, r.stack); });
+  async function renderAdminErrors(body) {
+    body.innerHTML = '<div class="panel admin-panel"><p class="muted empty-line">Lädt …</p></div>';
+    let list = []; try { list = await api.errorsList() || []; } catch (e) { body.innerHTML = `<div class="panel admin-panel"><p class="muted empty-line">${esc(errMsg(e))}</p></div>`; return; }
+    const dt = t => esc(fmt(new Date(t), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }));
+    const dev = ua => /iPhone|iPad/.test(ua) ? '📱 iPhone' : /Android/.test(ua) ? '📱 Android' : /Windows/.test(ua) ? '💻 Windows' : /Mac/.test(ua) ? '💻 Mac' : '💻';
+    const total = list.reduce((a, e) => a + (e.count || 1), 0);
+    body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">BERICHTE</p><h3>Fehlerberichte</h3></div>${list.length ? '<button type="button" class="button ghost danger sm-btn" data-err-clear-all>Alle löschen</button>' : ''}</div>
+      <p class="muted admin-hint">Technische Fehler, die bei Mitgliedern im Browser aufgetreten sind – automatisch gesammelt. Gleiche Fehler werden zusammengefasst. Einträge älter als 30 Tage verschwinden von selbst. Schick mir die Meldung einfach, dann kann ich den Fehler beheben.</p>
+      ${list.length ? `<p class="muted">${list.length} verschiedene Fehler · ${total}× aufgetreten</p><div class="undo-list">${list.map(e => { const p = profileById(e.user_id);
+        return `<details class="undo-row err-row"><summary><span class="undo-time">${dt(e.last_at)}</span><span class="undo-main"><b class="err-msg">${esc(e.msg)}</b><small class="muted">${esc(p?.display_name || 'Unbekannt')} · Seite: ${esc(e.page || '–')} · ${dev(e.ua || '')} · ${e.count}× ${e.count > 1 ? `seit ${dt(e.first_at)}` : ''}</small></span><button type="button" class="button ghost sm-btn" data-err-clear="${e.id}">Erledigt</button></summary>
+          <pre class="err-stack">${esc([e.msg, e.stack, 'Seite: ' + (e.page || '–'), 'Version: ' + (e.version || '–'), 'Gerät: ' + (e.ua || '–')].filter(Boolean).join('\n'))}</pre><button type="button" class="text-action" data-err-copy="${e.id}">Meldung kopieren</button></details>`; }).join('')}</div>` : '<p class="muted empty-line">Keine Fehler gemeldet. 👍</p>'}</div>`;
+    S.errList = list;
+  }
   // ───────────── Testkonten & Rückgängig ─────────────
   const UNDO_TBL = { arr_posts: 'Beitrag', arr_replies: 'Antwort', arr_events: 'Termin', arr_event_series: 'Termin-Serie', arr_rsvps: 'Zusage', arr_records: 'Eintrag', arr_medications: 'Medikament', arr_book_entries: 'Lehrbuch-Eintrag', arr_book_chapters: 'Lehrbuch-Kapitel', arr_profiles: 'Profil', arr_member_admin_details: 'Mitglieder-Details', arr_member_roles: 'Rollen-Zuweisung', arr_roles: 'Rolle', arr_ranks: 'Rang', arr_absences: 'Abmeldung', arr_duty: 'Dienstzeit', arr_notifications: 'Benachrichtigung', arr_log: 'Protokoll', arr_settings: 'Einstellungen', arr_blacklist: 'Blacklist', arr_warnings: 'Verwarnung', arr_staff_notes: 'Personalakte', arr_polls: 'Umfrage', arr_poll_votes: 'Umfrage-Stimme', arr_post_reads: 'Lesebestätigung', arr_inventories: 'Inventur', arr_responsibilities: 'Zuständigkeit', arr_cities: 'Stadt', arr_city_alerts: 'Stadt-Hinweis', arr_notes: 'Notiz', arr_access_links: 'Zugangslink', arr_weekly: 'Wochenrückblick' };
   const UNDO_OP = { INSERT: ['＋', 'angelegt', 'op-ins'], UPDATE: ['✎', 'geändert', 'op-upd'], DELETE: ['🗑', 'gelöscht', 'op-del'] };
@@ -3602,6 +3670,9 @@
     if (d.sollEdit !== undefined) return openSollEditor();
     if (d.cashCheck !== undefined) return openCashCheck();
     if (d.cashDays !== undefined) return openArchiveDays();
+    if (d.errClear) return guarded(() => api.errorsClear([d.errClear]), 'Als erledigt entfernt').then(ok => ok && renderAdmin());
+    if (d.errClearAll !== undefined) return confirmBox('Alle Fehlerberichte löschen?', 'Die Liste wird geleert. Neue Fehler werden weiter gesammelt.', 'Alle löschen', async () => { if (await guarded(() => api.errorsClear(null), 'Fehlerberichte gelöscht')) renderAdmin(); });
+    if (d.errCopy) { const er = (S.errList || []).find(x => x.id === d.errCopy); if (!er) return; const txt = [er.msg, er.stack, 'Seite: ' + (er.page || '–'), 'Version: ' + (er.version || '–'), 'Gerät: ' + (er.ua || '–'), `${er.count}× · zuletzt ${er.last_at}`].join('\n'); return (navigator.clipboard?.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Kopiert ✓'), () => toast('Kopieren nicht möglich.')); }
     if (d.appArchview !== undefined) { S.appArch = !S.appArch; return renderAdmin(); }
     if (d.appArch) { const r = S.records.find(x => x.id === d.appArch); if (!r) return; const on = d.archOn === '1', data = { ...r.data }; if (on) Object.assign(data, { archived: true, archived_at: new Date().toISOString(), archived_by: S.me.display_name }); else { delete data.archived; delete data.archived_at; delete data.archived_by; }
       return guarded(() => api.saveRecord('applicant', r.id, data), on ? `${r.data.name} archiviert 🗄` : `${r.data.name} zurückgeholt ↺`).then(async ok => { if (ok) { await reload(); renderAdmin(); } }); }
@@ -3913,6 +3984,7 @@
     try { const sub = await currentSub(); if (sub) { await api.pushUnsubscribe(sub.endpoint).catch(() => {}); await sub.unsubscribe().catch(() => {}); } } catch {}
     clearInterval(heartbeatTimer); clearInterval(pendingTimer);
     try { if (presenceChannel) await presenceChannel.untrack(); } catch {}
+    dropSnap(S.user?.id);
     if (db) await db.auth.signOut();
     location.hash = ''; location.reload();
   }
@@ -3945,16 +4017,30 @@
   // ───────────── Start ─────────────
   async function boot(authUser) {
     S.user = authUser;
+    const snap = !preview && authUser?.id ? readSnap(authUser.id) : null;
+    if (snap) { try { paintSnap(snap); } catch (e) { console.warn(e); S.fromSnap = false; } }
     try {
       S.me = await api.join(authUser?.user_metadata?.display_name || null);
     } catch (e) {
       console.error(e);
       const msg = errMsg(e);
-      if (/Kein Zugang/.test(msg) && db) { try { await db.auth.signOut({ scope: 'local' }); } catch {} }
+      if (/Kein Zugang/.test(msg) && db) { try { await db.auth.signOut({ scope: 'local' }); } catch {} dropSnap(authUser?.id); }
+      if (S.fromSnap && !/Kein Zugang/.test(msg)) { toast('Keine Verbindung – du siehst den zuletzt gespeicherten Stand.', 6000); return; }
       showOnly('#auth-view'); authError(/Kein Zugang/.test(msg) ? msg : 'Profil konnte nicht geladen werden: ' + msg); return;
     }
-    if (S.me.status !== 'active') return showPending();
-    await enterApp();
+    if (S.me.status !== 'active') { dropSnap(authUser?.id); return showPending(); }
+    try { await enterApp(); } catch (e) { console.error(e); if (S.fromSnap) toast('Daten konnten nicht aktualisiert werden – du siehst den zuletzt gespeicherten Stand.', 6000); else throw e; }
+  }
+  function paintSnap(snap) {
+    const d = { ...snap }; delete d._at; delete d._v;
+    Object.assign(S, d); S.myReads = new Set(d.myReads || []);
+    const me = profileById(S.user.id); if (!me || me.status !== 'active') return;
+    S.me = me; S.fromSnap = true;
+    try { S.lastVisit = Number(localStorage.getItem('arr-last-visit-' + S.user.id) || 0) || Date.now() - 3 * 864e5; } catch { S.lastVisit = Date.now() - 3 * 864e5; }
+    showOnly('#app-shell');
+    $('#today-label').textContent = fmt(new Date(), { weekday: 'short', day: '2-digit', month: 'short' });
+    $('#connection-label').textContent = 'Aktualisiere …';
+    renderIdentity(); renderBadges(); fromHash();
   }
   async function enterApp() {
     try {
@@ -3963,7 +4049,8 @@
       setTimeout(() => { try { localStorage.setItem('arr-last-visit-' + S.user.id, String(Date.now())); } catch {} }, 4000);
     } catch { S.lastVisit = Date.now() - 3 * 86400e3; }
     await api.dutyPing().catch(() => {});
-    Object.assign(S, await api.loadAll());
+    const fresh = await api.loadAll(); saveSnap(fresh);
+    Object.assign(S, fresh); S.fromSnap = false;
     if (!(S.myReads instanceof Set)) S.myReads = new Set(S.myReads || []);
     S.me = profileById(S.user.id) || S.me;
     S.entered = true;
