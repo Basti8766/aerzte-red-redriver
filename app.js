@@ -2339,10 +2339,10 @@
       if (f.size > 15 * 1024 * 1024) return toast('Das Bild ist zu groß (max. 15 MB vor dem Verkleinern).');
       try {
         const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Bild konnte nicht gelesen werden.')); i.src = URL.createObjectURL(f); });
-        const S2 = Math.max(320, Math.min(640, Math.min(img.naturalWidth, img.naturalHeight))), c = document.createElement('canvas'); c.width = S2; c.height = S2; const g = c.getContext('2d');
+        const S2 = Math.max(320, Math.min(1080, Math.min(img.naturalWidth, img.naturalHeight))), c = document.createElement('canvas'); c.width = S2; c.height = S2; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
         const m = Math.min(img.naturalWidth, img.naturalHeight); g.fillStyle = '#0b1118'; g.fillRect(0, 0, S2, S2);
         g.drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, S2, S2);
-        const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
+        const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
         const url = await guarded(() => api.uploadAvatar(blob), 'Charakterbild gespeichert ✓'); if (!url) return;
         S.me.avatar_url = url; const pr = profileById(S.me.id); if (pr) pr.avatar_url = url; renderIdentity(); renderPage(S.page);
       } catch (e) { toast(errMsg(e)); }
