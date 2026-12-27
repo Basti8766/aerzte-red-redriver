@@ -146,7 +146,7 @@
   const isOnline = id => S.online.has(id);
   function avatar(p, cls = 'avatar avatar-sm') {
     const c = roleColor(p);
-    if (p?.avatar_url) return `<div class="has-img ${cls}" style="background-image:url(&quot;${esc(p.avatar_url)}&quot;);border-color:${c}99" role="img" aria-label="${esc(p.display_name || '')}"></div>`;
+    if (p?.avatar_url) return `<div class="has-img ${cls}" style="background-image:url(&quot;${esc(p.avatar_url)}&quot;);border-color:${c}99" role="img" aria-label="${esc(p.display_name || '')}" data-av-zoom="${esc(p.id || '')}" title="Bild groß anzeigen"></div>`;
     return `<div class="${cls}" style="background:linear-gradient(145deg,${c}66,${c}22);border-color:${c}99">${esc(initials(p?.display_name))}</div>`;
   }
   function rolesChips(p) { const l = rolesOfP(p); return l.length ? `<span class="chips">${l.map(roleChip).join('')}</span>` : ''; }
@@ -2339,7 +2339,7 @@
       if (f.size > 15 * 1024 * 1024) return toast('Das Bild ist zu groß (max. 15 MB vor dem Verkleinern).');
       try {
         const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Bild konnte nicht gelesen werden.')); i.src = URL.createObjectURL(f); });
-        const S2 = 320, c = document.createElement('canvas'); c.width = S2; c.height = S2; const g = c.getContext('2d');
+        const S2 = Math.max(320, Math.min(640, Math.min(img.naturalWidth, img.naturalHeight))), c = document.createElement('canvas'); c.width = S2; c.height = S2; const g = c.getContext('2d');
         const m = Math.min(img.naturalWidth, img.naturalHeight); g.fillStyle = '#0b1118'; g.fillRect(0, 0, S2, S2);
         g.drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, S2, S2);
         const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
@@ -2487,7 +2487,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
-    { v: '2026-12-27', t: 'Schneller & stabiler ⚡', i: ['⚡ Schnellerer Start: die Seite zeigt sofort den zuletzt geladenen Stand und aktualisiert im Hintergrund', '📦 Code und Design werden verkleinert und auf dem Gerät zwischengespeichert', '🔄 Live-Aktualisierung schlauer: kein ständiges Neuladen mehr, und nie während du tippst oder ein Fenster offen ist', '🧹 Alte Benachrichtigungen (60 Tage) und Protokolleinträge (180 Tage) werden automatisch aufgeräumt', '🐞 Fehlerberichte: technische Fehler werden gesammelt und sind in der Verwaltung sichtbar', '📱 Kopfzeile am Handy: das Profilbild wird nicht mehr abgeschnitten', '💻 Neuer Bereich IT-Anliegen in der Verwaltung: Vorschläge, Änderungswünsche und Fehler melden, Status In Bearbeitung / Erledigt'] },
+    { v: '2026-12-27', t: 'Schneller & stabiler ⚡', i: ['⚡ Schnellerer Start: die Seite zeigt sofort den zuletzt geladenen Stand und aktualisiert im Hintergrund', '📦 Code und Design werden verkleinert und auf dem Gerät zwischengespeichert', '🔄 Live-Aktualisierung schlauer: kein ständiges Neuladen mehr, und nie während du tippst oder ein Fenster offen ist', '🧹 Alte Benachrichtigungen (60 Tage) und Protokolleinträge (180 Tage) werden automatisch aufgeräumt', '🐞 Fehlerberichte: technische Fehler werden gesammelt und sind in der Verwaltung sichtbar', '📱 Kopfzeile am Handy: das Profilbild wird nicht mehr abgeschnitten', '💻 Neuer Bereich IT-Anliegen in der Verwaltung: Vorschläge, Änderungswünsche und Fehler melden, Status In Bearbeitung / Erledigt', '🖼 Auf ein Charakterbild tippen zeigt es groß an'] },
     { v: '2026-12-24.2', t: 'Pharmazie-Paket 💊', i: ['🛒 Verkauf mit Warenkorb: mehrere Produkte auf einmal, Partner-Rabatt, Warnung bei zu wenig Bestand', '↩ Verkäufe stornieren – Lager und Kassenbuch werden automatisch korrigiert', '⏱ Bestandsverlauf je Lagerartikel (wer hat wann wie viel gebucht)', '🧮 Kassenprüfung: gezähltes Geld mit dem Kassenbuch vergleichen', '📒 Kassenbuch & Verkäufe sortierbar, fertige Buchungen wandern ins Archiv', '📊 Verkaufs-Übersicht mit Summen und Bestsellern', '⚗ Rezepte: Kosten automatisch, Gewinn pro Stück, feste Verknüpfung zum Lager', '🎯 Soll-Bestände für alle Artikel auf einen Blick festlegen', '🗄 Archiv auch für Verkäufe (Tage einstellbar)', '🗄 Bewerbungen lassen sich archivieren (und zurückholen)'] },
     { v: '2026-12-24', t: 'Weihnachts-Update 🎄', i: ['📌 Pflicht-Lektüre: wichtige Beiträge im Schwarzen Brett müssen mit „Gelesen ✓“ bestätigt werden', '📊 Umfragen direkt im Schwarzen Brett', '🖼 Eigenes Charakterbild im Profil hochladen', '🩺 Diagnose-Hilfe im Lehrbuch: Symptome eingeben, passende Behandlung finden', '📋 Inventur in der Pharmazie', '🏅 Urkunden als PDF (Leitung, in der Personalakte)', '📈 Wochenrückblick, Aktivitäts-Warnung, automatische Datensicherung und Dokumente (Verwaltung → Berichte)', '✦ Rundschreiben jetzt auch über „＋ Neu“', '🩺 Diagnose-Hilfe erweitert: Symptome zum Anklicken, ähnliche Wörter & Tippfehler, Dringlichkeit 🔴🟡🟢, Mensch/Native/Tier, direkt verkaufen und Behandlung als Checkliste', '🧪 Testkonten: Änderungen eines Testkontos lassen sich in der Verwaltung unter Berichte → Testkonten einzeln oder komplett rückgängig machen', '🛒 Einkaufsliste im Lager: fehlende Artikel automatisch, „Übernehme ich“ und „Eingekauft“ bucht direkt ins Lager', '⏱ Lehrbuch-Versionen: wer was wann geändert hat, frühere Fassungen wiederherstellen'] },
     { v: '2026-12-23', t: 'Personalakte, App & Blacklist', i: ['🗂 Personalakte für jedes Mitglied (Leitung)', '📱 Portal als App installieren + Push-Mitteilungen (Einstellungen)', '⏰ Erinnerung vor Terminen, Zusagen direkt in der Kalender-Liste', '⛔ Blacklist mit Vorschlägen und Freigabe', '☆ Favoriten im Menü, Gruppen einklappbar, Leiste unten am Handy', '＋ Neu-Knopf oben rechts', 'ⓘ Hilfe auf jeder Seite'] },
@@ -2586,6 +2586,23 @@
       <div class="doc-list">${list.map((r, i) => `<div class="doc-row"><span class="doc-ic">${/docs\.google/.test(r.data.url || '') ? '📄' : /sheets|spreadsheet/.test(r.data.url || '') ? '📊' : '🔗'}</span><div class="doc-main"><a href="${esc(safeUrl(r.data.url))}" target="_blank" rel="noopener noreferrer"><b>${esc(r.data.title || r.data.url)}</b></a>${r.data.note ? `<small class="muted">${esc(r.data.note)}</small>` : ''}</div><a class="button ghost sm-btn" href="${esc(safeUrl(r.data.url))}" target="_blank" rel="noopener noreferrer">Öffnen ↗</a>${edit ? `<span class="row-actions"><button type="button" class="icon-button small-icon" data-rec-move="-1" data-rec-id="${r.id}" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben">▲</button><button type="button" class="icon-button small-icon" data-rec-move="1" data-rec-id="${r.id}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Nach unten">▼</button><button type="button" class="icon-button small-icon" data-rec-edit="${r.id}" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-rec-del="${r.id}" aria-label="Löschen">🗑</button></span>` : ''}</div>`).join('') || '<p class="muted empty-line">Noch keine Dokumente.</p>'}</div></div>`;
   }
   const safeUrl = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : '#';
+  // ───────────── Charakterbild groß anzeigen ─────────────
+  function openAvatarZoom(uid) {
+    const p = profileById(uid); if (!p?.avatar_url) return;
+    closeAvatarZoom();
+    const rk = rankOfP ? rankOfP(p) : null;
+    const el = document.createElement('div'); el.className = 'av-zoom'; el.id = 'av-zoom'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Charakterbild von ' + (p.display_name || ''));
+    el.innerHTML = `<figure class="av-zoom-fig"><img src="${esc(p.avatar_url)}" alt="${esc(p.display_name || '')}"><figcaption><b>${esc(p.display_name || '')}</b>${rk?.name ? `<small>${esc(rk.name)}</small>` : ''}</figcaption></figure><button type="button" class="av-zoom-x" aria-label="Schließen">×</button>`;
+    document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('show'));
+    el.addEventListener('click', ev => { ev.stopPropagation(); closeAvatarZoom(); });
+  }
+  function closeAvatarZoom() { $('#av-zoom')?.remove(); }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#av-zoom')) { e.stopPropagation(); closeAvatarZoom(); } }, true);
+  document.addEventListener('click', e => {
+    const a = e.target.closest?.('[data-av-zoom]'); if (!a || !a.dataset.avZoom) return;
+    if (a.closest('.identity-card, .top-avatar, #av-zoom')) return;
+    e.preventDefault(); e.stopPropagation(); openAvatarZoom(a.dataset.avZoom);
+  }, true);
   // ───────────── IT-Anliegen ─────────────
   const IT_KIND = { idea: ['💡', 'Vorschlag'], change: ['✎', 'Änderungswunsch'], bug: ['🐞', 'Fehler'] };
   const IT_PRIO = { high: ['🔴', 'Hoch'], normal: ['🟡', 'Normal'], low: ['🟢', 'Niedrig'] };
