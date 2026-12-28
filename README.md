@@ -153,3 +153,5 @@ Veröffentlichung: Die GitHub-Action baut jetzt nach `_site` (nur Webseiten-Date
 `rights_v40.sql`: Archiv für Dokumente – Rechte `docs_archive` (archivieren & zurückholen) und `docs_archive_view` (Archiv ansehen, per RLS erzwungen), RPC `arr_doc_archive`, Schutz-Trigger gegen Ändern des Archiv-Status über normales Speichern.
 
 `rights_v42.sql`: Kündigen aus der Verwaltung – Recht `members_dismiss` (automatisch für Rollen mit `remove_members`), RPC `arr_dismiss_member` (entzieht alle Rollen und den Rang, sperrt den Zugang, beendet den Dienst, legt einen Kündigungs-Eintrag mit Grund/Notizen an), `arr_left_info` für das Benutzer-Archiv, Realtime für `arr_poll_votes` und `arr_it_tickets`.
+
+`rights_v43.sql`: Feste Termine verwalten – Recht `series_edit` (automatisch für Rollen mit `events_edit`), Rhythmus jede Woche / n-ter / letzter Wochentag, Tabelle `arr_series_skips` + Trigger (abgesagte Einzeltermine kommen nicht wieder), RPCs `arr_series_list`, `arr_series_save`, `arr_series_active`, `arr_series_delete`.

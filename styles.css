@@ -1010,3 +1010,16 @@ body.light .notice-body span{color:#3f524a}
 .admin-user-table .left-info { display: block; margin-top: .2rem; font-size: .72rem; color: var(--muted, #9a9a9a); max-width: 14rem; }
 .dismiss-box { border: 1px solid rgba(222,11,53,.4); background: rgba(222,11,53,.07); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; }
 body.light .dismiss-box { background: #fdecef; border-color: #e6a3b0; color: #3a1a20; }
+
+/* v43 Feste Termine */
+.series-list { display: grid; gap: 8px; margin-top: 10px; }
+.series-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.02); }
+.series-row.is-paused { opacity: .65; }
+.series-info { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.series-info b { font-size: 13px; }
+.series-info small { font-size: 11px; }
+.series-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.series-hint { font-size: 12px; color: var(--muted); margin: 6px 0; }
+.series-manage-btn { font-size: 11px; margin-left: 6px; white-space: nowrap; }
+body.light .series-row { background: #fff; }
+@media (max-width: 640px) { .series-row { align-items: flex-start; } .series-manage-btn { margin-left: 0; } }

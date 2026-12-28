@@ -19,7 +19,7 @@
     events_rsvp: 'Zu Terminen zu- und absagen', events_rsvp_view: 'Zusagen anderer sehen',
     members_view: 'Mitgliederliste sehen', members_lastseen: '„Zuletzt online“ sehen', profile_edit: 'Eigenes Profil bearbeiten', absence_view: 'Abmeldungen ansehen', absence_self: 'Eigene Abmeldungen erstellen & bearbeiten',
     pin: 'Beiträge anpinnen', edit_others: 'Beiträge anderer bearbeiten', moderate: 'Beiträge anderer löschen',
-    events_edit: 'Termine anderer bearbeiten', events_delete: 'Termine anderer löschen', timeout: 'Timeout vergeben',
+    events_edit: 'Termine anderer bearbeiten', series_edit: 'Feste Termine verwalten', events_delete: 'Termine anderer löschen', timeout: 'Timeout vergeben',
     warns_view: 'Verwarnungen sehen', warn: 'Verwarnungen geben', warns_delete: 'Verwarnungen löschen',
     approve_members: 'Mitglieder freischalten', assign_ranks: 'Ränge zuweisen', assign_roles: 'Rollen zuweisen',
     remove_members: 'Mitglieder entfernen', members_dismiss: 'Mitarbeiter kündigen', manage_ranks: 'Ränge bearbeiten', manage_roles: 'Rollen bearbeiten',
@@ -37,7 +37,7 @@
   };
   const PGROUPS = [
     ['Forum', ['forum_read', 'forum_new', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'announce']],
-    ['Kalender', ['events_view', 'events_create', 'events_edit_own', 'events_rsvp', 'events_rsvp_view']],
+    ['Kalender', ['events_view', 'events_create', 'events_edit_own', 'events_rsvp', 'events_rsvp_view', 'series_edit']],
     ['Mitglieder & Profil', ['members_view', 'members_lastseen', 'profile_edit']],
     ['Abmeldungen', ['absence_view', 'absence_self', 'absence_others']],
     ['Dienst', ['duty_clock', 'duty_board', 'duty_stats', 'duty_settings', 'manage_cities', 'duty_log', 'duty_edit', 'duty_delete_log']],
@@ -207,6 +207,10 @@
     async createEvent(row) { return run(db.from('arr_events').insert(row)); },
     async updateEvent(id, row) { return run(db.from('arr_events').update(row).eq('id', id)); },
     async deleteEvent(id) { return run(db.from('arr_events').delete().eq('id', id)); },
+    async seriesList() { return (await run(db.rpc('arr_series_list'))) || []; },
+    async seriesSave(id, data) { return run(db.rpc('arr_series_save', { p_id: id || null, p_data: data })); },
+    async seriesActive(id, on) { return run(db.rpc('arr_series_active', { p_id: id, p_on: !!on })); },
+    async seriesDelete(id, removeFuture) { return run(db.rpc('arr_series_delete', { p_id: id, p_remove_future: !!removeFuture })); },
     async setRsvp(event_id, status) {
       if (!status) return run(db.from('arr_rsvps').delete().eq('event_id', event_id).eq('user_id', S.user.id));
       return run(db.from('arr_rsvps').upsert({ event_id, user_id: S.user.id, status, updated_at: new Date().toISOString() }));
@@ -396,6 +400,7 @@
       { id: 'a1', post_id: 'p4', body: 'Ich kann ab 15 Uhr dazukommen.', author_id: 'u4', created_at: iso(now - 90 * 60e3), updated_at: iso(now - 90 * 60e3) },
       { id: 'a2', post_id: 'p3', body: 'Danke! Ich hole morgen Verbände ab.', author_id: 'u3', created_at: iso(now - 4 * H), updated_at: iso(now - 4 * H) }
     ];
+    const seriesMock = [{ id: 's1', title: 'Ärztebesprechung', nth: 2, weekday: 0, at_time: '20:00', duration_min: 60, location: null, description: 'Feste Besprechung aller Ärzte – jeden 2. Sonntag im Monat.', active: true }];
     const events = [
       { id: 'e1', title: 'Dienstbesprechung', description: 'Kurze Lagebesprechung und Wochenplanung.', location: 'Valentine · Praxis', starts_at: at(0, 20), ends_at: null, created_by: 'u1' },
       { id: 'e2', title: 'Bereitschaftsdienst', description: 'Ärztliche Bereitschaft in Saint Denis.', location: 'Saint Denis', starts_at: at(2, 14), ends_at: at(2, 18), created_by: 'u1' },
@@ -597,6 +602,10 @@
       async createEvent(row) { events.push({ id: id(), created_by: ME, ...row }); },
       async updateEvent(eid, row) { Object.assign(events.find(e => e.id === eid), row); },
       async deleteEvent(eid) { events.splice(events.findIndex(e => e.id === eid), 1); },
+      async seriesList() { return clone(seriesMock.map(x => ({ ...x, next: events.filter(e => e.series_id === x.id && new Date(e.starts_at) > new Date()).map(e => e.starts_at).sort()[0] || null, skips: 0 }))); },
+      async seriesSave(sid, data) { if (sid) Object.assign(seriesMock.find(x => x.id === sid), data); else { sid = id(); seriesMock.push({ id: sid, active: true, ...data }); } return sid; },
+      async seriesActive(sid, on) { seriesMock.find(x => x.id === sid).active = !!on; if (!on) for (let i = events.length - 1; i >= 0; i--) if (events[i].series_id === sid && new Date(events[i].starts_at) > new Date()) events.splice(i, 1); },
+      async seriesDelete(sid, rm) { for (let i = events.length - 1; i >= 0; i--) if (events[i].series_id === sid) { if (rm && new Date(events[i].starts_at) > new Date()) events.splice(i, 1); else events[i].series_id = null; } seriesMock.splice(seriesMock.findIndex(x => x.id === sid), 1); },
       async setRsvp(event_id, status) { const i = rsvps.findIndex(r => r.event_id === event_id && r.user_id === ME); if (i >= 0) rsvps.splice(i, 1); if (status) rsvps.push({ event_id, user_id: ME, status }); },
       async markRead(ids) { notifications.forEach(x => { if (!ids || ids.includes(x.id)) x.read = true; }); },
       async deleteNotifications(ids) { ids.forEach(i => notifications.splice(notifications.findIndex(x => x.id === i), 1)); },
@@ -948,6 +957,7 @@
   function renderCalendar() {
     const d = S.calDate, year = d.getFullYear(), month = d.getMonth(), EV = calEvents();
     const sw = $('#cal-series'); if (sw) { sw.checked = calShowSeries(); sw.closest('label')?.classList.toggle('hidden', !S.events.some(e => e.series_id)); }
+    $('#series-manage')?.classList.toggle('hidden', !can('series_edit'));
     $('#month-title').textContent = fmt(d, { month: 'long', year: 'numeric' });
     $('#agenda-title').textContent = `Im ${fmt(d, { month: 'long' })}`;
     $$('.view-switch button').forEach(b => b.classList.toggle('active', b.dataset.view === S.calView));
@@ -990,10 +1000,63 @@
     modal({
       eyebrow: 'ÄRR KALENDER', title: e.title, submit: null,
       body: `<dl class="detail-list"><dt>Wann</dt><dd>${fmt(e.starts_at, { weekday: 'long', day: '2-digit', month: 'long' })}, ${fmt(e.starts_at, { hour: '2-digit', minute: '2-digit' })} Uhr${e.ends_at ? ' – ' + (sameDay(e.starts_at, e.ends_at) ? '' : fmt(e.ends_at, { day: '2-digit', month: 'short' }) + ', ') + fmt(e.ends_at, { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : ''}</dd>${e.location ? `<dt>Ort</dt><dd>${esc(e.location)}</dd>` : ''}<dt>Eingetragen von</dt><dd>${esc(nameOf(e.created_by))}</dd></dl>
+        ${e.series_id ? `<p class="series-hint">🔁 Fester Termin${can('series_edit') ? ' · <button type="button" class="text-action" data-series-manage>Feste Termine verwalten</button>' : ''}</p>` : ''}
         ${e.description ? `<p class="sheet-bio">${esc(e.description)}</p>` : ''}
         ${can('events_rsvp') ? `<p class="eyebrow">DEINE ANTWORT</p><div class="rsvp-row">${Object.entries(RSVP).map(([k, v]) => `<button type="button" class="button ${mine === k ? 'primary' : 'ghost'}" data-rsvp="${k}" data-rsvp-event="${e.id}">${v}</button>`).join('')}</div>` : ''}
         ${can('events_rsvp_view') ? `<div class="rsvp-lists">${Object.keys(RSVP).map(k => { const g = group(k); return `<p><b>${RSVP[k]} (${g.length})</b><span>${g.join(', ') || '–'}</span></p>`; }).join('')}${(() => { const open = S.profiles.filter(p => p.status === 'active' && !rs.some(r => r.user_id === p.id)).map(p => esc(p.display_name)); return `<p><b>Noch keine Antwort (${open.length})</b><span>${open.join(', ') || '–'}</span></p>`; })()}</div>` : ''}
-        ${editable || canDeleteEvent(e) ? `<div class="item-actions modal-extra">${editable ? `<button type="button" class="text-action" data-event-edit="${e.id}">Bearbeiten</button>` : ''}${canDeleteEvent(e) ? `<button type="button" class="text-action danger-text" data-event-delete="${e.id}">Löschen</button>` : ''}</div>` : ''}`
+        ${editable || canDeleteEvent(e) ? `<div class="item-actions modal-extra">${editable ? `<button type="button" class="text-action" data-event-edit="${e.id}">Bearbeiten</button>` : ''}${canDeleteEvent(e) ? `<button type="button" class="text-action danger-text" data-event-delete="${e.id}">${e.series_id ? 'Diesen Termin absagen' : 'Löschen'}</button>` : ''}</div>` : ''}`
+    });
+  }
+
+  // ───────────── Feste Termine (Serien) ─────────────
+  const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+  const NTH = [[0, 'Jede Woche'], [1, 'Jeden 1.'], [2, 'Jeden 2.'], [3, 'Jeden 3.'], [4, 'Jeden 4.'], [5, 'Jeden 5.'], [-1, 'Jeden letzten']];
+  const seriesRule = x => x.nth === 0 ? `Jeden ${WD[x.weekday]}` : `Jeden ${x.nth === -1 ? 'letzten' : x.nth + '.'} ${WD[x.weekday]} im Monat`;
+  async function openSeriesManager() {
+    let list;
+    try { list = await api.seriesList(); } catch (e) { return toast(errMsg(e)); }
+    S.seriesList = list;
+    modal({
+      eyebrow: 'ÄRR KALENDER', title: 'Feste Termine', wide: true, submit: '＋ Neuer fester Termin',
+      body: `<p class="muted">Feste Termine werden automatisch für die nächsten 12 Monate (wöchentliche für 13 Wochen) in den Kalender eingetragen. Einzelne Tage sagst du direkt im Termin ab.</p>
+        <div class="series-list">${list.map(x => `<div class="series-row${x.active ? '' : ' is-paused'}"><div class="series-info"><b>${esc(x.title)}</b><small>${esc(seriesRule(x))} · ${esc(x.at_time)} Uhr${x.duration_min ? ' · ' + x.duration_min + ' Min.' : ''}${x.location ? ' · ' + esc(x.location) : ''}</small><small class="muted">${x.active ? (x.next ? 'Nächster: ' + fmt(x.next, { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Kein kommender Termin') : '⏸ Pausiert'}${x.skips ? ' · ' + x.skips + ' Tag(e) abgesagt' : ''}</small></div>
+          <div class="series-actions"><button type="button" class="icon-button small-icon" data-series-edit="${x.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon" data-series-toggle="${x.id}" title="${x.active ? 'Pausieren' : 'Fortsetzen'}" aria-label="${x.active ? 'Pausieren' : 'Fortsetzen'}">${x.active ? '⏸' : '▶'}</button><button type="button" class="icon-button small-icon danger-text" data-series-del="${x.id}" title="Löschen" aria-label="Löschen">🗑</button></div></div>`).join('') || '<p class="muted empty-line">Noch keine festen Termine.</p>'}</div>`,
+      onSubmit: () => { setTimeout(() => openSeriesEditor(null), 0); return true; }
+    });
+  }
+  function openSeriesEditor(sid) {
+    const x = sid ? (S.seriesList || []).find(y => y.id === sid) : null;
+    modal({
+      eyebrow: 'FESTER TERMIN', title: x ? 'Festen Termin bearbeiten' : 'Neuer fester Termin', submit: 'Speichern',
+      body: `<label class="field">Titel<input name="title" minlength="3" maxlength="120" required value="${esc(x?.title || '')}" placeholder="z. B. Ärztebesprechung"></label>
+        <div class="form-grid"><label class="field">Rhythmus<select class="select-box" name="nth">${NTH.map(([v, l]) => `<option value="${v}" ${(x ? x.nth : 1) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="field">Wochentag<select class="select-box" name="weekday">${[1, 2, 3, 4, 5, 6, 0].map(v => `<option value="${v}" ${(x ? x.weekday : 0) === v ? 'selected' : ''}>${WD[v]}</option>`).join('')}</select></label>
+        <label class="field">Uhrzeit<input type="time" name="at_time" required value="${esc(x?.at_time || '20:00')}"></label>
+        <label class="field">Dauer (Minuten)<input type="number" name="duration_min" min="0" max="1440" step="5" value="${x ? x.duration_min : 60}"></label></div>
+        <label class="field">Ort<input name="location" maxlength="120" value="${esc(x?.location || '')}" placeholder="optional"></label>
+        <label class="field">Beschreibung<textarea name="description" maxlength="3000" rows="3" placeholder="optional">${esc(x?.description || '')}</textarea></label>
+        <p class="muted small-note" id="series-preview"></p>
+        ${x ? '<p class="muted small-note">Ändern sich Rhythmus, Wochentag oder Uhrzeit, werden alle kommenden Termine neu angelegt (abgesagte Tage und Zusagen für kommende Termine entfallen). Vergangene bleiben unverändert.</p>' : ''}`,
+      onSubmit: async fd => {
+        const data = { title: String(fd.get('title') || '').trim(), nth: Number(fd.get('nth')), weekday: Number(fd.get('weekday')), at_time: String(fd.get('at_time') || ''), duration_min: Number(fd.get('duration_min') || 0), location: String(fd.get('location') || '').trim(), description: String(fd.get('description') || '').trim() };
+        if (data.title.length < 3) { toast('Der Titel braucht mindestens 3 Zeichen.'); return false; }
+        if (!data.at_time) { toast('Bitte eine Uhrzeit angeben.'); return false; }
+        const ok = await guarded(() => api.seriesSave(sid, data), 'Fester Termin gespeichert ✓');
+        if (ok) { await reload(); setTimeout(openSeriesManager, 0); }
+        return !!ok;
+      }
+    });
+    const upd = () => { const f = $('#modal-form'); if (!f) return; const el = $('#series-preview'); if (el) el.textContent = '🔁 ' + seriesRule({ nth: Number(f.nth.value), weekday: Number(f.weekday.value) }) + (f.at_time.value ? ', ' + f.at_time.value + ' Uhr' : ''); };
+    $('#modal-form')?.addEventListener('change', upd); upd();
+  }
+  function openSeriesDelete(sid) {
+    const x = (S.seriesList || []).find(y => y.id === sid); if (!x) return;
+    modal({
+      eyebrow: 'FESTER TERMIN', title: `„${x.title}“ löschen?`, submit: 'Löschen', danger: true,
+      body: `<p>Der feste Termin wird gelöscht und nicht mehr neu angelegt. Vergangene Termine bleiben im Kalender.</p>
+        <label class="check-row"><input type="checkbox" name="rm" checked> Kommende Termine aus dem Kalender entfernen</label>
+        <p class="muted small-note">Ohne Haken bleiben die bereits eingetragenen kommenden Termine als normale Termine stehen.</p>`,
+      onSubmit: async fd => { const ok = await guarded(() => api.seriesDelete(sid, fd.get('rm') === 'on'), 'Fester Termin gelöscht.'); if (ok) { await reload(); setTimeout(openSeriesManager, 0); } return !!ok; }
     });
   }
 
@@ -2535,6 +2598,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
+    { v: '2026-12-28.2', t: 'Feste Termine verwalten 🔁', i: ['🔁 Im Kalender unter „🔁 Verwalten“: feste Termine anlegen, ändern, pausieren und löschen', '📅 Rhythmus frei wählbar: jede Woche, jeden 1.–5. oder letzten Wochentag im Monat – mit Uhrzeit, Dauer, Ort und Beschreibung', '🚫 Einzelne Tage absagen: „Diesen Termin absagen“ im Termin – der Tag kommt nicht automatisch wieder', '🔐 Neues Recht „Feste Termine verwalten“'] },
     { v: '2026-12-28', t: 'Kündigen per Klick 📝', i: ['📝 Neuer Button „Kündigen“ bei den Mitarbeitern in der Verwaltung und unter Kündigungen „＋ Kündigung“ mit Mitarbeiter-Auswahl', '🔒 Beim Kündigen werden alle Rollen und der Rang entzogen, der Zugang gesperrt und ein laufender Dienst beendet', '🗂 Automatischer Eintrag unter Kündigungen – jetzt auch mit Notizen; das Konto landet im Benutzer-Archiv (wieder aufnehmbar)', '🔄 Live-Aktualisierung jetzt auch für Rollen & Rechte, Umfrage-Stimmen, Lesebestätigungen und IT-Anliegen'] },
     { v: '2026-12-27', t: 'Schneller & stabiler ⚡', i: ['⚡ Schnellerer Start: die Seite zeigt sofort den zuletzt geladenen Stand und aktualisiert im Hintergrund', '📦 Code und Design werden verkleinert und auf dem Gerät zwischengespeichert', '🔄 Live-Aktualisierung schlauer: kein ständiges Neuladen mehr, und nie während du tippst oder ein Fenster offen ist', '🧹 Alte Benachrichtigungen (60 Tage) und Protokolleinträge (180 Tage) werden automatisch aufgeräumt', '🐞 Fehlerberichte: technische Fehler werden gesammelt und sind in der Verwaltung sichtbar', '📱 Kopfzeile am Handy: das Profilbild wird nicht mehr abgeschnitten', '💻 Neuer Bereich IT-Anliegen in der Verwaltung: Vorschläge, Änderungswünsche und Fehler melden, Status In Bearbeitung / Erledigt', '🖼 Auf ein Charakterbild tippen zeigt es groß an', '📕 Unter Verwaltung → Dokumente lassen sich jetzt auch Dateien wie PDFs hochladen', '🗄 Dokumente lassen sich archivieren und wieder zurückholen (mit eigenen Rechten)', '☀ Hellmodus überarbeitet: deutlich bessere Lesbarkeit (Menü, Knöpfe, Dienst-Besetzung, Kalender, Hinweise)'] },
     { v: '2026-12-24.2', t: 'Pharmazie-Paket 💊', i: ['🛒 Verkauf mit Warenkorb: mehrere Produkte auf einmal, Partner-Rabatt, Warnung bei zu wenig Bestand', '↩ Verkäufe stornieren – Lager und Kassenbuch werden automatisch korrigiert', '⏱ Bestandsverlauf je Lagerartikel (wer hat wann wie viel gebucht)', '🧮 Kassenprüfung: gezähltes Geld mit dem Kassenbuch vergleichen', '📒 Kassenbuch & Verkäufe sortierbar, fertige Buchungen wandern ins Archiv', '📊 Verkaufs-Übersicht mit Summen und Bestsellern', '⚗ Rezepte: Kosten automatisch, Gewinn pro Stück, feste Verknüpfung zum Lager', '🎯 Soll-Bestände für alle Artikel auf einen Blick festlegen', '🗄 Archiv auch für Verkäufe (Tage einstellbar)', '🗄 Bewerbungen lassen sich archivieren (und zurückholen)'] },
@@ -3660,6 +3724,11 @@
       return;
     }
     if (d.eventEdit) return openEventEditor(d.eventEdit);
+    if (t.id === 'series-manage' || 'seriesManage' in d) { if ($('#modal').open) $('#modal').close(); return setTimeout(openSeriesManager, 0); }
+    if (d.seriesEdit) { $('#modal').close(); return setTimeout(() => openSeriesEditor(d.seriesEdit), 0); }
+    if (d.seriesDel) { $('#modal').close(); return setTimeout(() => openSeriesDelete(d.seriesDel), 0); }
+    if (d.seriesToggle) { const x = (S.seriesList || []).find(y => y.id === d.seriesToggle); if (!x) return; $('#modal').close(); if (await guarded(() => api.seriesActive(x.id, !x.active), x.active ? 'Fester Termin pausiert – kommende Termine entfernt.' : 'Fester Termin fortgesetzt.')) await reload(); return setTimeout(openSeriesManager, 0); }
+    if (d.eventDelete && S.events.find(x => x.id === d.eventDelete)?.series_id) return confirmBox('Diesen Termin absagen?', 'Nur dieser eine Tag wird abgesagt (inkl. Zusagen). Der feste Termin bleibt bestehen und dieser Tag wird nicht wieder angelegt.', 'Absagen', async () => { const ok = await guarded(() => api.deleteEvent(d.eventDelete), 'Termin abgesagt.'); if (ok) await reload(); return ok; });
     if (d.eventDelete) return confirmBox('Termin löschen?', 'Der Termin und alle Zusagen werden gelöscht.', 'Löschen', async () => { const ok = await guarded(() => api.deleteEvent(d.eventDelete), 'Termin gelöscht.'); if (ok) await reload(); return ok; });
     // Benachrichtigungen
     if (d.notif) {
