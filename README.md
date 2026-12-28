@@ -155,3 +155,5 @@ Veröffentlichung: Die GitHub-Action baut jetzt nach `_site` (nur Webseiten-Date
 `rights_v42.sql`: Kündigen aus der Verwaltung – Recht `members_dismiss` (automatisch für Rollen mit `remove_members`), RPC `arr_dismiss_member` (entzieht alle Rollen und den Rang, sperrt den Zugang, beendet den Dienst, legt einen Kündigungs-Eintrag mit Grund/Notizen an), `arr_left_info` für das Benutzer-Archiv, Realtime für `arr_poll_votes` und `arr_it_tickets`.
 
 `rights_v43.sql`: Feste Termine verwalten – Recht `series_edit` (automatisch für Rollen mit `events_edit`), Rhythmus jede Woche / n-ter / letzter Wochentag, Tabelle `arr_series_skips` + Trigger (abgesagte Einzeltermine kommen nicht wieder), RPCs `arr_series_list`, `arr_series_save`, `arr_series_active`, `arr_series_delete`.
+
+`rights_v44.sql`: Pharmazie-Logik – Zutaten per `stock_id` verknüpft (`arr_ing_stock`), `arr_produce` blockiert bei fehlenden Lagerartikeln und rechnet doppelte Zutaten zusammen, `arr_sell_cart` speichert tatsächlich abgezogene Mengen, Trigger `arr_pharma_guard` schützt Verkäufe und verknüpfte Kassenbuchungen, `arr_cash_balance` zählt nur Bezahltes.

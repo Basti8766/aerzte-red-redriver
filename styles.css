@@ -1023,3 +1023,4 @@ body.light .dismiss-box { background: #fdecef; border-color: #e6a3b0; color: #3a
 .series-manage-btn { font-size: 11px; margin-left: 6px; white-space: nowrap; }
 body.light .series-row { background: #fff; }
 @media (max-width: 640px) { .series-row { align-items: flex-start; } .series-manage-btn { margin-left: 0; } }
+.lock-ico { cursor: help; opacity: .7; }
