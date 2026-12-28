@@ -695,6 +695,7 @@
         if (payload.new?.title) toast(`♧ ${payload.new.title}`);
         scheduleReload();
       })
+      .on('system', {}, msg => { if (msg?.status === 'error' || /error/i.test(msg?.extension || '')) { console.warn('Realtime', msg); reportError('Live-Aktualisierung: ' + (msg?.message || 'Fehler beim Abonnieren'), JSON.stringify(msg).slice(0, 500)); $('#connection-label').textContent = 'Live eingeschränkt'; } })
       .subscribe(status => {
         $('#connection-label').textContent = status === 'SUBSCRIBED' ? 'Live verbunden' : 'Verbinde …';
         $('#connection-dot').classList.toggle('online', status === 'SUBSCRIBED');
@@ -1103,7 +1104,7 @@
   }
 
   const ADMIN_TAB_NAMES = { members: 'Mitglieder', users: 'Benutzer', applicants: 'Bewerbungen', resign: 'Kündigungen', warns: 'Verwarnungen', ranks: 'Ränge', roles: 'Rollen', duty: 'Dienst', nav: 'Menü', alerts: 'Hinweise', broadcast: 'Rundschreiben', log: 'Protokoll', report: 'Bericht', weekly: 'Wochenrückblick', activity: 'Aktivität', backups: 'Sicherungen', docs: 'Dokumente', testundo: 'Testkonten', errors: 'Fehlerberichte', it: 'IT-Anliegen' };
-  const ADMIN_GROUPS = [['people', 'Personal', '♙', ['members', 'users', 'activity', 'applicants', 'resign', 'warns']], ['rights', 'Rechte & Rollen', '♜', ['roles', 'ranks']], ['config', 'Einstellungen', '⚙', ['duty', 'nav', 'alerts']], ['comm', 'Rundschreiben', '✦', ['broadcast']], ['reports', 'Berichte', '▤', ['report', 'weekly', 'backups', 'docs', 'testundo', 'errors', 'log']], ['itg', 'IT-Anliegen', '💻', ['it']]];
+  const ADMIN_GROUPS = [['people', 'Personal', '♙', ['members', 'users', 'activity', 'applicants', 'resign', 'warns', 'testundo']], ['rights', 'Rechte & Rollen', '♜', ['roles', 'ranks']], ['config', 'Einstellungen', '⚙', ['duty', 'nav', 'alerts']], ['comm', 'Rundschreiben', '✦', ['broadcast']], ['reports', 'Berichte', '▤', ['report', 'weekly', 'backups', 'docs', 'errors', 'log']], ['itg', 'IT-Anliegen', '💻', ['it']]];
   function renderAdmin() {
     const tabs = adminTabs();
     if (!tabs.includes(S.adminTab)) S.adminTab = tabs[0];

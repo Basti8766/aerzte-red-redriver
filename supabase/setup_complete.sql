@@ -7175,3 +7175,7 @@ revoke all on function public.arr_doc_archive(uuid, boolean) from public, anon; 
 
 -- Wer Dokumente bearbeiten darf, bekommt zunächst auch die Archiv-Rechte
 update public.arr_roles set perms = (select array_agg(distinct x) from unnest(perms || array['docs_archive', 'docs_archive_view']) x) where 'docs_edit' = any(perms);
+
+
+-- v41: arr_profiles in die Realtime-Publikation (sonst schlägt das Live-Abo fehl)
+alter publication supabase_realtime add table public.arr_profiles;
