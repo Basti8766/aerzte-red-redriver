@@ -151,3 +151,5 @@ Veröffentlichung: Die GitHub-Action baut jetzt nach `_site` (nur Webseiten-Date
 ## Version 39/40 – Dateien & Archiv bei Dokumenten
 `rights_v39.sql`: privater Bucket `arr-docs` (25 MB, PDF/Bilder/Office/Text/ZIP; lesen `docs_view`, hochladen/löschen `docs_edit`).
 `rights_v40.sql`: Archiv für Dokumente – Rechte `docs_archive` (archivieren & zurückholen) und `docs_archive_view` (Archiv ansehen, per RLS erzwungen), RPC `arr_doc_archive`, Schutz-Trigger gegen Ändern des Archiv-Status über normales Speichern.
+
+`rights_v42.sql`: Kündigen aus der Verwaltung – Recht `members_dismiss` (automatisch für Rollen mit `remove_members`), RPC `arr_dismiss_member` (entzieht alle Rollen und den Rang, sperrt den Zugang, beendet den Dienst, legt einen Kündigungs-Eintrag mit Grund/Notizen an), `arr_left_info` für das Benutzer-Archiv, Realtime für `arr_poll_votes` und `arr_it_tickets`.

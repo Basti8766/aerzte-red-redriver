@@ -1004,3 +1004,9 @@ body.light .top-avatar:not(.has-img){background:linear-gradient(145deg,#cfe3d8,#
 body.light .notice-list li{border-color:#d9c3c8;background:#fff}
 body.light .notice-list li::before{background:#fbe1e6;color:#a8273a}
 body.light .notice-body span{color:#3f524a}
+
+/* v42 Kündigen */
+.dismiss-list { margin: .4rem 0 0 1.1rem; padding: 0; display: grid; gap: .2rem; }
+.admin-user-table .left-info { display: block; margin-top: .2rem; font-size: .72rem; color: var(--muted, #9a9a9a); max-width: 14rem; }
+.dismiss-box { border: 1px solid rgba(222,11,53,.4); background: rgba(222,11,53,.07); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; }
+body.light .dismiss-box { background: #fdecef; border-color: #e6a3b0; color: #3a1a20; }

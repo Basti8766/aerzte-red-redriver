@@ -22,7 +22,7 @@
     events_edit: 'Termine anderer bearbeiten', events_delete: 'Termine anderer löschen', timeout: 'Timeout vergeben',
     warns_view: 'Verwarnungen sehen', warn: 'Verwarnungen geben', warns_delete: 'Verwarnungen löschen',
     approve_members: 'Mitglieder freischalten', assign_ranks: 'Ränge zuweisen', assign_roles: 'Rollen zuweisen',
-    remove_members: 'Mitglieder entfernen', manage_ranks: 'Ränge bearbeiten', manage_roles: 'Rollen bearbeiten',
+    remove_members: 'Mitglieder entfernen', members_dismiss: 'Mitarbeiter kündigen', manage_ranks: 'Ränge bearbeiten', manage_roles: 'Rollen bearbeiten',
     users_view: 'Benutzerübersicht sehen', users_edit: 'Benutzerdaten bearbeiten', invite: 'Benutzer anlegen & einladen',
     warn_settings: 'Verwarnungs-Regeln ändern', view_log: 'Protokoll sehen', broadcast: 'Rundschreiben senden', manage_nav: 'Menü „Zusammenarbeit“ sortieren',
     duty_clock: 'Ein- und ausstempeln', duty_board: 'Sehen, wer im Dienst ist', duty_settings: 'Automatische Abmeldung einstellen', manage_cities: 'Städte verwalten', duty_log: 'Dienstprotokoll sehen', duty_edit: 'Dienstzeiten bearbeiten', duty_delete_log: 'Dienstprotokoll löschen', password_links: 'Passwort-Links erstellen', users_delete: 'Benutzer endgültig löschen',
@@ -47,7 +47,7 @@
     ['Fachbereiche', ['quals_view', 'quals_edit']],
     ['Preisliste', ['prices_view', 'prices_edit']],
     ['Moderation', ['pin', 'edit_others', 'moderate', 'events_edit', 'events_delete', 'timeout', 'warns_view', 'warn', 'warns_delete']],
-    ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'users_delete', 'warn_settings', 'view_log', 'broadcast', 'manage_nav', 'alerts_receive', 'alerts_settings', 'report_pdf']],
+    ['Verwaltung', ['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'members_dismiss', 'manage_ranks', 'manage_roles', 'users_view', 'users_edit', 'invite', 'password_links', 'users_delete', 'warn_settings', 'view_log', 'broadcast', 'manage_nav', 'alerts_receive', 'alerts_settings', 'report_pdf']],
     ['Medikamente', ['meds_view', 'meds_edit']],
     ['Lehrbuch', ['book_view', 'book_edit']],
     ['Adressbuch', ['contacts_view', 'contacts_edit', 'partners_view', 'partners_edit']],
@@ -215,6 +215,8 @@
     async deleteNotifications(ids) { return run(db.from('arr_notifications').delete().in('id', ids)); },
     async setMember(uid, status, rankId) { return run(db.rpc('arr_set_member', { p_user: uid, p_status: status, p_rank: rankId || null })); },
     async setMemberRoles(uid, ids) { return run(db.rpc('arr_set_member_roles', { p_user: uid, p_roles: ids })); },
+    async dismissMember(uid, reason, date, notes) { return run(db.rpc('arr_dismiss_member', { p_user: uid, p_reason: reason || null, p_date: date || null, p_notes: notes || null })); },
+    async leftInfo() { return run(db.rpc('arr_left_info')).catch(() => []); },
     async saveRank(r) { return run(db.rpc('arr_save_rank', { p_id: r.id || null, p_name: r.name, p_number: r.number, p_color: r.color, p_perms: [], p_default: !!r.is_default })); },
     async deleteRank(id) { return run(db.rpc('arr_delete_rank', { p_id: id })); },
     async reorderRanks(ids) { return run(db.rpc('arr_reorder_ranks', { p_ids: ids })); },
@@ -599,6 +601,8 @@
       async markRead(ids) { notifications.forEach(x => { if (!ids || ids.includes(x.id)) x.read = true; }); },
       async deleteNotifications(ids) { ids.forEach(i => notifications.splice(notifications.findIndex(x => x.id === i), 1)); },
       async setMember(uid, status, rankId) { const p = profiles.find(x => x.id === uid); if (status === 'active' && p.status !== 'active') roles.filter(r => r.is_default).forEach(r => { if (!memberRoles.some(m => m.user_id === uid && m.role_id === r.id)) memberRoles.push({ user_id: uid, role_id: r.id }); }); Object.assign(p, { status, rank_id: status === 'active' ? (rankId || ranks.find(r => r.is_default).id) : p.rank_id }); if (status === 'pending') memberRoles.splice(0, memberRoles.length, ...memberRoles.filter(m => m.user_id !== uid)); },
+      async dismissMember(uid, reason, date, notes) { const p = profiles.find(x => x.id === uid); memberRoles.splice(0, memberRoles.length, ...memberRoles.filter(m => m.user_id !== uid)); const rk = (S.ranks || []).find(r => r.id === p.rank_id)?.name; p.status = 'blocked'; p.rank_id = null; p.left_at = iso(Date.now()); p.left_reason = reason || null; await this.saveRecord('resignation', null, JSON.parse(JSON.stringify({ date: date || new Date().toLocaleDateString('de-DE'), name: p.display_name, rank: rk, reason: reason || undefined, notes: notes || undefined, user_id: uid }))); return { rank: rk }; },
+      async leftInfo() { return profiles.filter(p => p.status === 'blocked').map(p => ({ id: p.id, left_at: p.left_at || null, left_reason: p.left_reason || null })); },
       async setMemberRoles(uid, ids) { memberRoles.splice(0, memberRoles.length, ...memberRoles.filter(m => m.user_id !== uid), ...ids.map(r => ({ user_id: uid, role_id: r }))); },
       async saveRank(r) { if (r.is_default) ranks.forEach(x => { x.is_default = false; }); if (r.id) Object.assign(ranks.find(x => x.id === r.id), r); else ranks.push({ ...r, id: id() }); },
       async reorderRanks(ids) { ids.forEach((rid, i) => { ranks.find(r => r.id === rid).number = ids.length - i; }); },
@@ -688,6 +692,10 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_absences' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_blacklist' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_polls' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_poll_votes' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_roles' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_post_reads' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_it_tickets' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_profiles' }, onProfileChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_settings' }, scheduleReload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'arr_duty' }, () => { S.dutyLog = null; scheduleReload(); })
@@ -1030,7 +1038,7 @@
   // ───────────── Verwaltung (aufgebaut wie Squad Hub) ─────────────
   function adminTabs() {
     const t = [];
-    if (['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'timeout', 'warn'].some(can)) t.push('members');
+    if (['approve_members', 'assign_ranks', 'assign_roles', 'remove_members', 'members_dismiss', 'timeout', 'warn'].some(can)) t.push('members');
     if (can('users_view') || can('invite')) t.push('users');
     if (can('manage_ranks')) t.push('ranks');
     if (can('manage_roles')) t.push('roles');
@@ -1170,8 +1178,9 @@
           }
           const rolesBtn = canGiveRoles(p) ? `<button type="button" class="button ghost sm-btn" data-roles-for="${p.id}">＋ Rollen</button>` : '';
           const rm = can('remove_members') && out && !p.is_owner && p.status !== 'blocked' ? `<button type="button" class="button ghost danger sm-btn" data-rm="${p.id}">${pend ? 'Ablehnen' : 'Entfernen'}</button>` : '';
+          const dismiss = can('members_dismiss') && !self && !p.is_owner && p.status === 'active' && (S.me.is_owner || out) ? `<button type="button" class="button ghost danger sm-btn" data-dismiss="${p.id}" title="Alle Rollen entziehen, Rang zurücksetzen und ins Benutzer-Archiv verschieben">Kündigen</button>` : '';
           const sub = [p.discord_name && 'Discord: ' + p.discord_name, pend ? 'angemeldet ' + rel(p.created_at) : (can('members_lastseen') && p.last_seen_at && 'zuletzt ' + rel(p.last_seen_at))].filter(Boolean).map(esc).join(' · ');
-          return `<div class="arow ${pend ? 'is-pending' : ''}">${avatar(p)}<div class="admin-who"><b><button type="button" class="link-name" data-member="${p.id}">${esc(p.display_name)}</button>${self ? ' (du)' : ''}${pend ? ' <span class="pend">· wartet auf Freischaltung</span>' : ''}${warnBadge(p)}</b><small>${sub}</small>${rolesChips(p)}${toInfo(p)}</div><div class="arow-actions">${control}${rolesBtn}${modButtons(p)}${rm}</div></div>`;
+          return `<div class="arow ${pend ? 'is-pending' : ''}">${avatar(p)}<div class="admin-who"><b><button type="button" class="link-name" data-member="${p.id}">${esc(p.display_name)}</button>${self ? ' (du)' : ''}${pend ? ' <span class="pend">· wartet auf Freischaltung</span>' : ''}${warnBadge(p)}</b><small>${sub}</small>${rolesChips(p)}${toInfo(p)}</div><div class="arow-actions">${control}${rolesBtn}${modButtons(p)}${dismiss}${rm}</div></div>`;
         }).join('') || `<p class="muted empty-line">${q ? 'Niemand gefunden.' : f === 'pending' ? 'Keine offenen Anfragen. 🎉' : f === 'blocked' ? 'Niemand entfernt.' : 'Noch keine Mitglieder.'}</p>`}</div></div>`;
     });
   }
@@ -1719,10 +1728,39 @@
     });
   }
 
+  // Kündigen: Rollen weg, Rang weg, ins Benutzer-Archiv
+  function openDismiss(uid) {
+    const pick = !uid;
+    const cands = S.profiles.filter(x => x.status === 'active' && !x.is_owner && x.id !== S.me.id && (S.me.is_owner || outranks(x))).sort((x, y) => x.display_name.localeCompare(y.display_name, 'de'));
+    if (pick && !cands.length) return can('resign_edit') ? openRecEditor('resignation') : toast('Es gibt niemanden, den du kündigen kannst.');
+    const p = pick ? null : profileById(uid); if (!pick && !p) return;
+    const info = x => { const roles = (S.memberRoles || []).filter(m => m.user_id === x.id).map(m => roleById(m.role_id)?.name).filter(Boolean);
+      return `<b>Das passiert:</b><ul class="dismiss-list"><li>Rang <b>${esc(rankOfP(x)?.name || 'ohne Rang')}</b> wird entzogen → „Nicht freigeschaltet“</li><li>${roles.length ? 'Alle Rollen werden entzogen: ' + roles.map(esc).join(', ') : 'Keine Rollen vorhanden'}</li><li>Kein Zugang mehr zum Portal, laufender Dienst wird beendet</li><li>Eintrag unter <b>Personal → Kündigungen</b>, Konto unter <b>Benutzer → Archiv</b> (dort wieder aufnehmbar)</li></ul>`; };
+    const today = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    modal({
+      eyebrow: 'KÜNDIGUNG', title: pick ? 'Mitarbeiter kündigen' : `${p.display_name} kündigen`, submit: 'Kündigen', danger: true,
+      body: `${pick ? `<label class="field"><span>Mitarbeiter</span><select class="select-box" name="user" id="dismiss-user" required><option value="">– bitte auswählen –</option>${cands.map(x => `<option value="${x.id}">${esc(x.display_name)} · ${esc(rankOfP(x)?.name || 'ohne Rang')}</option>`).join('')}</select></label>` : ''}
+        <div class="dismiss-box" id="dismiss-info"${pick ? ' hidden' : ''}>${pick ? '' : info(p)}</div>
+        <label class="field"><span>Datum</span><input name="date" value="${esc(today)}" maxlength="20"></label>
+        <label class="field"><span>Grund (optional)</span><textarea name="reason" rows="2" maxlength="500" placeholder="z. B. auf eigenen Wunsch, Inaktivität …"></textarea></label>
+        <label class="field"><span>Notizen (optional)</span><textarea name="notes" rows="3" maxlength="2000" placeholder="Interne Notizen zur Kündigung …"></textarea></label>
+        ${pick && can('resign_edit') ? '<p class="muted small-note">Jemand ohne Portalkonto? <button type="button" class="text-action" data-dismiss-manual>Nur Eintrag anlegen</button></p>' : ''}`,
+      onSubmit: async fd => {
+        const id = pick ? String(fd.get('user') || '') : uid; const who = profileById(id);
+        if (!who) { toast('Bitte einen Mitarbeiter auswählen.'); return false; }
+        const ok = await guarded(() => api.dismissMember(id, String(fd.get('reason') || '').trim(), String(fd.get('date') || '').trim(), String(fd.get('notes') || '').trim()), `${who.display_name} wurde gekündigt und ins Archiv verschoben.`);
+        if (ok) await reload();
+        return !!ok;
+      }
+    });
+    if (pick) $('#dismiss-user')?.addEventListener('change', e => { const x = profileById(e.target.value), box = $('#dismiss-info'); box.hidden = !x; box.innerHTML = x ? info(x) : ''; });
+  }
   // Benutzerverwaltung (Tabelle, Einladungen)
   async function loadAdminUsers(body = $('#admin-body')) {
     try {
-      S.adminMembers = await api.adminMembers();
+      const [mem, left] = await Promise.all([api.adminMembers(), api.leftInfo()]);
+      const li = new Map((left || []).map(x => [x.id, x])); mem.forEach(m => { const x = li.get(m.id); if (x) { m.left_at = x.left_at; m.left_reason = x.left_reason; } });
+      S.adminMembers = mem;
       if (S.page === 'admin' && S.adminTab === 'users' && body === $('#admin-body')) renderAdminUsers(body);
     } catch (e) {
       body.innerHTML = `<div class="panel admin-panel"><p class="muted">Benutzer konnten nicht geladen werden: ${esc(errMsg(e))}</p></div>`;
@@ -1751,13 +1789,13 @@
     <div class="admin-user-table-wrap"><table class="admin-user-table"><thead><tr><th>Benutzer</th><th>DN</th><th>Einstellung</th><th>Geburtstag</th><th>Wunschabteilung</th><th>Rang</th><th>Rollen</th><th>Status</th><th>Aktionen</th></tr></thead><tbody>${list.map(p => {
       const editable = can('users_edit') && !p.is_owner && p.id !== S.me.id && outranks(p);
       const rk = p.status === 'active' ? rankOfP(p) : null; const pr = (p.role_ids || []).map(roleById).filter(Boolean);
-      const statusLabel = p.status === 'active' ? 'Aktiv' : p.status === 'blocked' ? 'Archiviert' : p.status === 'invited' ? (p.open_link && new Date(p.open_link.expires_at) > new Date() ? 'Eingeladen' : 'Link abgelaufen') : 'Wartet';
+      const statusLabel = p.status === 'active' ? 'Aktiv' : p.status === 'blocked' ? (p.left_at ? 'Gekündigt' : 'Archiviert') : p.status === 'invited' ? (p.open_link && new Date(p.open_link.expires_at) > new Date() ? 'Eingeladen' : 'Link abgelaufen') : 'Wartet';
       const linkBtn = p.status === 'invited' ? (can('invite') ? `<button class="icon-button small-icon" data-user-link="${p.id}" aria-label="Einladungslink erzeugen" title="Neuen Einladungslink erzeugen">🔗</button>` : '') : (p.status === 'active' && can('password_links') && !p.is_owner && p.id !== S.me.id && outranks(p) ? `<button class="icon-button small-icon" data-user-link="${p.id}" aria-label="Passwort-Link erzeugen" title="Passwort vergessen: Link zum Zurücksetzen erzeugen">🔑</button>` : '');
       return `<tr><td><button class="admin-user-identity" data-user-view="${p.id}">${avatar(p)}<span><b>${esc(p.display_name)}</b><small>${p.username ? '@' + esc(p.username) : '–'}${tgOf(p.id) ? ' · TG ' + esc(tgOf(p.id)) : ''}${p.email ? ' · ' + esc(p.email) : ''}</small></span></button></td>
         <td>${esc(p.service_number || '–')}</td><td>${p.created_at ? fmt(p.created_at,{day:'2-digit',month:'2-digit',year:'numeric'}) : '–'}</td>
         <td>${p.birthday ? fmt(p.birthday,{day:'2-digit',month:'2-digit',year:'numeric'}) : '–'}</td><td>${esc(p.requested_department || '–')}</td>
         <td>${rk ? `<span class="rank-pill" style="--c:${rk.color}"><i></i>${esc(rk.name)} · ${rk.number}</span>` : '–'}</td><td>${pr.length ? `<span class="chips">${pr.map(roleChip).join('')}</span>` : '<span class="muted">–</span>'}</td>
-        <td><span class="status-pill ${p.status}">${statusLabel}</span></td><td><div class="admin-user-actions">
+        <td><span class="status-pill ${p.status}">${statusLabel}</span>${p.status === 'blocked' && p.left_at ? `<small class="left-info" title="${esc(p.left_reason || '')}">${fmt(p.left_at,{day:'2-digit',month:'2-digit',year:'numeric'})}${p.left_reason ? ' · ' + esc(p.left_reason.length > 40 ? p.left_reason.slice(0, 40) + '…' : p.left_reason) : ''}</small>` : ''}</td><td><div class="admin-user-actions">
           <button class="icon-button small-icon" data-user-view="${p.id}" aria-label="Benutzer ansehen" title="Ansehen">◉</button>${linkBtn}
           ${editable ? `<button class="icon-button small-icon" data-user-edit="${p.id}" aria-label="Benutzer bearbeiten" title="Bearbeiten">✎</button>` : ''}${can('remove_members') && outranks(p) && !p.is_owner ? (p.status==='blocked' ? `<button class="icon-button small-icon" data-user-unblock="${p.id}" aria-label="Wieder aufnehmen" title="Wieder aufnehmen">↻</button>${can('users_delete') ? `<button class="icon-button small-icon danger" data-user-purge="${p.id}" aria-label="Endgültig löschen" title="Endgültig löschen">🗑</button>` : ''}` : `<button class="icon-button small-icon danger" data-user-block="${p.id}" aria-label="Entfernen" title="Entfernen">⌑</button>`) : ''}
         </div></td></tr>`;
@@ -2497,6 +2535,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
+    { v: '2026-12-28', t: 'Kündigen per Klick 📝', i: ['📝 Neuer Button „Kündigen“ bei den Mitarbeitern in der Verwaltung und unter Kündigungen „＋ Kündigung“ mit Mitarbeiter-Auswahl', '🔒 Beim Kündigen werden alle Rollen und der Rang entzogen, der Zugang gesperrt und ein laufender Dienst beendet', '🗂 Automatischer Eintrag unter Kündigungen – jetzt auch mit Notizen; das Konto landet im Benutzer-Archiv (wieder aufnehmbar)', '🔄 Live-Aktualisierung jetzt auch für Rollen & Rechte, Umfrage-Stimmen, Lesebestätigungen und IT-Anliegen'] },
     { v: '2026-12-27', t: 'Schneller & stabiler ⚡', i: ['⚡ Schnellerer Start: die Seite zeigt sofort den zuletzt geladenen Stand und aktualisiert im Hintergrund', '📦 Code und Design werden verkleinert und auf dem Gerät zwischengespeichert', '🔄 Live-Aktualisierung schlauer: kein ständiges Neuladen mehr, und nie während du tippst oder ein Fenster offen ist', '🧹 Alte Benachrichtigungen (60 Tage) und Protokolleinträge (180 Tage) werden automatisch aufgeräumt', '🐞 Fehlerberichte: technische Fehler werden gesammelt und sind in der Verwaltung sichtbar', '📱 Kopfzeile am Handy: das Profilbild wird nicht mehr abgeschnitten', '💻 Neuer Bereich IT-Anliegen in der Verwaltung: Vorschläge, Änderungswünsche und Fehler melden, Status In Bearbeitung / Erledigt', '🖼 Auf ein Charakterbild tippen zeigt es groß an', '📕 Unter Verwaltung → Dokumente lassen sich jetzt auch Dateien wie PDFs hochladen', '🗄 Dokumente lassen sich archivieren und wieder zurückholen (mit eigenen Rechten)', '☀ Hellmodus überarbeitet: deutlich bessere Lesbarkeit (Menü, Knöpfe, Dienst-Besetzung, Kalender, Hinweise)'] },
     { v: '2026-12-24.2', t: 'Pharmazie-Paket 💊', i: ['🛒 Verkauf mit Warenkorb: mehrere Produkte auf einmal, Partner-Rabatt, Warnung bei zu wenig Bestand', '↩ Verkäufe stornieren – Lager und Kassenbuch werden automatisch korrigiert', '⏱ Bestandsverlauf je Lagerartikel (wer hat wann wie viel gebucht)', '🧮 Kassenprüfung: gezähltes Geld mit dem Kassenbuch vergleichen', '📒 Kassenbuch & Verkäufe sortierbar, fertige Buchungen wandern ins Archiv', '📊 Verkaufs-Übersicht mit Summen und Bestsellern', '⚗ Rezepte: Kosten automatisch, Gewinn pro Stück, feste Verknüpfung zum Lager', '🎯 Soll-Bestände für alle Artikel auf einen Blick festlegen', '🗄 Archiv auch für Verkäufe (Tage einstellbar)', '🗄 Bewerbungen lassen sich archivieren (und zurückholen)'] },
     { v: '2026-12-24', t: 'Weihnachts-Update 🎄', i: ['📌 Pflicht-Lektüre: wichtige Beiträge im Schwarzen Brett müssen mit „Gelesen ✓“ bestätigt werden', '📊 Umfragen direkt im Schwarzen Brett', '🖼 Eigenes Charakterbild im Profil hochladen', '🩺 Diagnose-Hilfe im Lehrbuch: Symptome eingeben, passende Behandlung finden', '📋 Inventur in der Pharmazie', '🏅 Urkunden als PDF (Leitung, in der Personalakte)', '📈 Wochenrückblick, Aktivitäts-Warnung, automatische Datensicherung und Dokumente (Verwaltung → Berichte)', '✦ Rundschreiben jetzt auch über „＋ Neu“', '🩺 Diagnose-Hilfe erweitert: Symptome zum Anklicken, ähnliche Wörter & Tippfehler, Dringlichkeit 🔴🟡🟢, Mensch/Native/Tier, direkt verkaufen und Behandlung als Checkliste', '🧪 Testkonten: Änderungen eines Testkontos lassen sich in der Verwaltung unter Berichte → Testkonten einzeln oder komplett rückgängig machen', '🛒 Einkaufsliste im Lager: fehlende Artikel automatisch, „Übernehme ich“ und „Eingekauft“ bucht direkt ins Lager', '⏱ Lehrbuch-Versionen: wer was wann geändert hat, frühere Fassungen wiederherstellen'] },
@@ -3100,7 +3139,7 @@
     contact: { name: 'Kontakt', view: 'contacts_view', edit: 'contacts_edit', title: r => r.name, fields: [F('group', 'Bereich', 'select', { opts: CONTACT_GROUPS, req: true }), F('sub', 'Einheit / Ort', 'text', { list: true, ph: 'z. B. Fort Wallace, Sheriff Valentine' }), F('rank', 'Rang / Funktion'), F('name', 'Name', 'text', { req: true }), F('tg', 'TG', 'tg'), F('prio', 'Wichtiger Ansprechpartner ★', 'bool')], cols: ['prio', 'sub', 'rank', 'name', 'tg'] },
     partner: { name: 'Kooperation', view: 'partners_view', edit: 'partners_edit', title: r => r.company, fields: [F('company', 'Firma / Partner', 'text', { req: true }), F('contact', 'Ansprechpartner'), F('tg', 'TG', 'tg'), F('discount', 'Rabatt beim Verkauf (%)', 'text', { ph: 'z. B. 10' }), F('benefits', 'Vorteile / Absprachen', 'area')], cols: ['company', 'contact', 'tg', 'discount', 'benefits'] },
     applicant: { name: 'Bewerbung', view: 'applicants_view', edit: 'applicants_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('by', 'Angenommen von (Kürzel)', 'text', { ph: 'z. B. K.B.' }), F('tg', 'TG', 'tg'), F('info', 'Infos', 'area'), F('reminded', 'Erinnerung geschickt', 'bool'), F('record', 'Führungszeugnis da', 'bool'), F('interview_date', 'Gesprächstermin', 'text', { ph: 'z. B. 22.12. 20:00' }), F('interview', 'Gespräch geführt', 'bool'), F('hired', 'Eingestellt', 'bool')], cols: ['name', 'date', 'by', 'tg', 'info', 'reminded', 'record', 'interview', 'hired'] },
-    resignation: { name: 'Kündigung', view: 'resign_view', edit: 'resign_edit', title: r => r.name, fields: [F('date', 'Wann', 'text', { ph: 'z. B. 21.12.' }), F('name', 'Wer', 'text', { req: true }), F('rank', 'Rang'), F('reason', 'Grund', 'area')], cols: ['date', 'name', 'rank', 'reason'] },
+    resignation: { name: 'Kündigung', view: 'resign_view', edit: 'resign_edit', title: r => r.name, fields: [F('date', 'Wann', 'text', { ph: 'z. B. 21.12.' }), F('name', 'Wer', 'text', { req: true }), F('rank', 'Rang'), F('reason', 'Grund', 'area'), F('notes', 'Notizen', 'area')], cols: ['date', 'name', 'rank', 'reason', 'notes'] },
     pharma_stock: { name: 'Lagerartikel', view: 'pstock_view', edit: 'pstock_edit', title: r => r.name, fields: [F('name', 'Artikel', 'text', { req: true }), F('amount', 'Bestand', 'text', { ph: 'z. B. 120' }), F('target', 'Soll-Bestand', 'text', { ph: 'Optional' }), F('note', 'Notiz', 'area')], cols: ['name', 'amount', 'target', 'note'] },
     pharma_sale: { name: 'Verkauf', view: 'psale_view', edit: 'psale_edit', title: r => r.product, fields: [F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('product', 'Produkt', 'text', { req: true }), F('qty', 'Stückzahl'), F('buyer', 'Käufer'), F('doctor', 'Arzt / Verkäufer'), F('total', 'Betrag ($)', 'money')], cols: ['date', 'product', 'qty', 'buyer', 'doctor', 'total'] },
     pharma_cash: { name: 'Kassenbuch-Eintrag', view: 'pcash_view', edit: 'pcash_edit', title: r => r.item || r.party, fields: [F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('staff', 'Mitarbeiter'), F('party', 'Geschäftspartner'), F('accepted', 'Angenommen von'), F('item', 'Ware / Leistung', 'area'), F('income', 'Einnahme ($)', 'money'), F('expense', 'Ausgabe ($)', 'money'), F('ordered', 'Bestellt', 'bool'), F('order_date', 'Bestelldatum'), F('delivered', 'Geliefert', 'bool'), F('delivery_date', 'Lieferdatum'), F('stored', 'Eingelagert', 'bool'), F('paid', 'Bezahlt', 'bool')], cols: ['date', 'staff', 'party', 'item', 'ordered', 'delivered', 'stored', 'paid', 'income', 'expense'] },
@@ -3664,6 +3703,7 @@
     if (d.recipeEdit) return openRecipeEditor(d.recipeEdit);
     if (d.recipeReset !== undefined) { S.recipeN = {}; return renderPage(S.page); }
     if (d.priceReset !== undefined) { S.priceQty = {}; return renderPrices(); }
+    if (d.recNew === 'resignation' && can('members_dismiss')) return openDismiss(null);
     if (d.recNew) return openRecEditor(d.recNew);
     if (d.recEdit) { const r = S.records.find(x => x.id === d.recEdit); return r && openRecEditor(r.kind, r.id); }
     if (d.recDel) return askDeleteRec(d.recDel);
@@ -3708,6 +3748,8 @@
     if (d.userBlock) return confirmBox('Benutzer entfernen?', 'Der Login bleibt erhalten, aber der Zugang zum Portal wird gesperrt.', 'Entfernen', async () => { const ok = await guarded(() => api.setMember(d.userBlock, 'blocked', null), 'Benutzer entfernt.'); if (ok) { await reload(); loadAdminUsers(); } return ok; });
     if (d.userUnblock) { if (await guarded(() => api.setMember(d.userUnblock, 'pending', null), 'Wieder in die Anfragen gesetzt.')) { await reload(); loadAdminUsers(); } return; }
     // Verwaltung: Mitglieder
+    if (d.dismiss) return openDismiss(d.dismiss);
+    if ('dismissManual' in d) { $('#modal').close(); setTimeout(() => openRecEditor('resignation'), 0); return; }
     if (d.rm) { if (!armed(t, 'Sicher?')) return; const p = profileById(d.rm); if (await guarded(() => api.setMember(d.rm, 'blocked', null), p?.status === 'pending' ? 'Anfrage abgelehnt.' : 'Mitglied entfernt.')) await reload(); return; }
     if (d.unblock) { if (await guarded(() => api.setMember(d.unblock, 'pending', null), 'Wieder aufgenommen – wartet auf Freischaltung.')) await reload(); return; }
     if (d.warn) return openWarn(d.warn);
