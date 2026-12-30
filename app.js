@@ -238,6 +238,7 @@
     async dutyUpdate(id, cityId, start, end) { return run(db.rpc('arr_duty_update', { p_id: id, p_city: cityId || null, p_start: start, p_end: end || null })); },
     async dutyDelete(id) { return run(db.rpc('arr_duty_delete', { p_id: id })); },
     async dutyClear(from, user, city) { return run(db.rpc('arr_duty_clear', { p_from: from || null, p_user: user || null, p_city: city || null })); },
+    async dutyClearIds(ids) { return run(db.rpc('arr_duty_clear_ids', { p_ids: ids })); },
     async dutyPing() { return run(db.rpc('arr_duty_ping')); },
     async sellCart(items, buyer, partner, cash, force) { return run(db.rpc('arr_sell_cart', { p_items: items, p_buyer: buyer || null, p_partner: partner || null, p_cash: !!cash, p_force: !!force })); },
     async saleCancel(id, reason) { return run(db.rpc('arr_sale_cancel', { p_sale: id, p_reason: reason || null })); },
@@ -469,7 +470,8 @@
       { id: 'd1', user_id: 'u2', city_id: 'c2', city_name: 'Valentine', started_at: iso(now - 1.5 * H), ended_at: null },
       { id: 'd2', user_id: 'u3', city_id: 'c1', city_name: 'Saint Denis', started_at: iso(now - 26 * H), ended_at: iso(now - 22.5 * H), auto_ended: true },
       { id: 'd3', user_id: 'u1', city_id: 'c3', city_name: 'Rhodes', started_at: iso(now - 50 * H), ended_at: iso(now - 47 * H) },
-      { id: 'd4', user_id: 'u2', city_id: 'c1', city_name: 'Saint Denis', started_at: iso(now - 74 * H), ended_at: iso(now - 69.75 * H) }
+      { id: 'd4', user_id: 'u2', city_id: 'c1', city_name: 'Saint Denis', started_at: iso(now - 74 * H), ended_at: iso(now - 69.75 * H) },
+      { id: 'd5', user_id: 'u1', city_id: 'c2', city_name: 'Valentine', started_at: iso(now - 240 * H), ended_at: iso(now - 236 * H) }
     ];
     return {
       async join() { return clone(me()); },
@@ -501,6 +503,7 @@
       async dutyUpdate(did, cid, start, end) { const x = duty.find(d => d.id === did); if (!x) throw new Error('Dieser Eintrag existiert nicht mehr.'); if (end && end < start) throw new Error('Das Ende liegt vor dem Beginn.'); const c = cid && cities.find(k => k.id === cid); Object.assign(x, { started_at: start, ended_at: end || null, auto_ended: end === x.ended_at ? x.auto_ended : false }, c ? { city_id: c.id, city_name: c.name } : {}); },
       async dutyDelete(did) { duty.splice(duty.findIndex(d => d.id === did), 1); },
       async dutyClear(from, user, city) { const keep = duty.filter(d => !d.ended_at || (from && d.started_at < from) || (user && d.user_id !== user) || (city && d.city_name !== city)); const n = duty.length - keep.length; duty.splice(0, duty.length, ...keep); return n; },
+      async dutyClearIds(ids) { const set = new Set(ids); const keep = duty.filter(d => !(d.ended_at && set.has(d.id))); const n = duty.length - keep.length; duty.splice(0, duty.length, ...keep); return n; },
       async dutyPing() { return duty.some(x => x.user_id === ME && !x.ended_at); },
       async saveNavOrder(order) { settings.nav_order = order; },
       async saveDashboard(l) { mockDash = l; },
@@ -589,7 +592,7 @@
       async saveCity(c) { const v = c.name.trim(); if (cities.some(x => x.name.toLowerCase() === v.toLowerCase() && x.id !== c.id)) throw new Error('Diese Stadt gibt es schon.'); if (c.id) { cities.find(x => x.id === c.id).name = v; duty.forEach(x => { if (x.city_id === c.id && !x.ended_at) x.city_name = v; }); } else cities.push({ id: id(), name: v, sort: Math.max(0, ...cities.map(x => x.sort)) + 1 }); },
       async deleteCity(cid) { cities.splice(cities.findIndex(x => x.id === cid), 1); duty.forEach(x => { if (x.city_id === cid) x.city_id = null; }); },
       async reorderCities(ids) { ids.forEach((cid, i) => { cities.find(x => x.id === cid).sort = i + 1; }); },
-      async loadDutyLog() { return clone(duty); },
+      async loadDutyLog() { return clone(duty).map(d => ({ ...d, archived_at: d.archived_at || (d.ended_at && Date.now() - new Date(d.started_at) > 7 * 864e5 ? new Date().toISOString() : null) })); },
       async loadReplies(pid) { return clone(replies.filter(r => r.post_id === pid)); },
       async updateMe(patch) { Object.assign(me(), patch); },
       async setTg(uid, tg) { if (tg && !/^\d{1,8}$/.test(tg)) throw new Error('Die TG-Nummer darf nur aus 1 bis 8 Ziffern bestehen.'); profiles.find(p => p.id === uid).tg = tg || null; },
@@ -1108,7 +1111,8 @@
     if (can('warns_view')) t.push('warns');
     if (can('view_log')) t.push('log');
     if (can('broadcast')) t.push('broadcast');
-    if (can('manage_cities') || can('duty_log') || can('duty_settings')) t.push('duty');
+    if (can('duty_log') || can('duty_board')) t.push('dutylog');
+    if (can('manage_cities') || can('duty_settings')) t.push('duty');
     if (can('applicants_view')) t.push('applicants');
     if (can('resign_view')) t.push('resign');
     if (can('manage_nav')) t.push('nav');
@@ -1174,8 +1178,8 @@
     });
   }
 
-  const ADMIN_TAB_NAMES = { members: 'Mitglieder', users: 'Benutzer', applicants: 'Bewerbungen', resign: 'Kündigungen', warns: 'Verwarnungen', ranks: 'Ränge', roles: 'Rollen', duty: 'Dienst', nav: 'Menü', alerts: 'Hinweise', broadcast: 'Rundschreiben', log: 'Protokoll', report: 'Bericht', weekly: 'Wochenrückblick', activity: 'Aktivität', backups: 'Sicherungen', docs: 'Dokumente', testundo: 'Testkonten', errors: 'Fehlerberichte', it: 'IT-Anliegen' };
-  const ADMIN_GROUPS = [['people', 'Personal', '♙', ['members', 'users', 'activity', 'applicants', 'resign', 'warns', 'testundo']], ['rights', 'Rechte & Rollen', '♜', ['roles', 'ranks']], ['config', 'Einstellungen', '⚙', ['duty', 'nav', 'alerts']], ['comm', 'Rundschreiben', '✦', ['broadcast']], ['reports', 'Berichte', '▤', ['report', 'weekly', 'backups', 'docs', 'errors', 'log']], ['itg', 'IT-Anliegen', '💻', ['it']]];
+  const ADMIN_TAB_NAMES = { members: 'Mitglieder', users: 'Benutzer', applicants: 'Bewerbungen', resign: 'Kündigungen', warns: 'Verwarnungen', ranks: 'Ränge', roles: 'Rollen', dutylog: 'Dienstprotokoll', duty: 'Städte & Abmeldung', nav: 'Menü', alerts: 'Hinweise', broadcast: 'Rundschreiben', log: 'Systemprotokoll', report: 'Bericht', weekly: 'Wochenrückblick', activity: 'Aktivität', backups: 'Sicherungen', docs: 'Dokumente', testundo: 'Testkonten', errors: 'Fehlerberichte', it: 'IT-Anliegen' };
+  const ADMIN_GROUPS = [['people', 'Personal', '♙', ['members', 'users', 'applicants', 'resign', 'warns', 'testundo']], ['rights', 'Rechte & Rollen', '♜', ['roles', 'ranks']], ['dutyg', 'Dienst', '⏱', ['dutylog']], ['config', 'Einstellungen', '⚙', ['duty', 'nav', 'alerts']], ['comm', 'Rundschreiben', '✦', ['broadcast']], ['reports', 'Berichte', '▤', ['report', 'weekly', 'activity', 'backups', 'docs', 'log']], ['feedback', 'Rückmeldungen', '✉', ['it', 'errors']]];
   function renderAdmin() {
     const tabs = adminTabs();
     if (!tabs.includes(S.adminTab)) S.adminTab = tabs[0];
@@ -1192,6 +1196,7 @@
     else if (S.adminTab === 'ranks') renderAdminRanks(body);
     else if (S.adminTab === 'roles') renderAdminRoleList(body);
     else if (S.adminTab === 'duty') renderAdminDuty(body);
+    else if (S.adminTab === 'dutylog') renderAdminDutyLog(body);
     else if (S.adminTab === 'applicants') renderAdminRecords(body, 'applicant');
     else if (S.adminTab === 'resign') renderAdminRecords(body, 'resignation');
     else if (S.adminTab === 'nav') renderAdminNav(body);
@@ -1532,7 +1537,7 @@
       return;
     }
     if (!S.cities.length) {
-      modal({ eyebrow: 'DIENST', title: 'Im Dienst anmelden', submit: null, body: `<p class="muted">Es sind noch keine Städte angelegt.${can('manage_cities') ? ' Lege sie unter Verwaltung → Dienst an.' : ' Die Leitung muss sie erst in der Verwaltung anlegen.'}</p>` });
+      modal({ eyebrow: 'DIENST', title: 'Im Dienst anmelden', submit: null, body: `<p class="muted">Es sind noch keine Städte angelegt.${can('manage_cities') ? ' Lege sie unter Verwaltung → Einstellungen → Städte & Abmeldung an.' : ' Die Leitung muss sie erst in der Verwaltung anlegen.'}</p>` });
       return;
     }
     const last = (S.lastCity && S.cities.some(c => c.id === S.lastCity)) ? S.lastCity : S.cities[0].id;
@@ -1564,26 +1569,33 @@
   }
   function renderAdminDuty(body) {
     const list = S.cities, last = list.length - 1;
-    const now = S.onDuty.slice().sort((a, b) => new Date(a.started_at) - new Date(b.started_at));
     const cityPanel = can('manage_cities') ? `<div class="panel admin-panel table-panel"><div class="panel-head"><div><p class="eyebrow">DIENST</p><h3>Städte <span class="tip" tabindex="0" title="Diese Städte stehen beim Anmelden im Dienst zur Auswahl – in der Reihenfolge, die du hier mit ▲ ▼ festlegst.">?</span></h3></div><button type="button" class="button primary" data-city-new>＋ Neue Stadt</button></div>
       <div class="table-wrap"><table class="data-table" id="city-table"><thead><tr><th class="mv-col">Reihenfolge</th><th>Stadt</th><th>Jetzt im Dienst</th><th>Mindestbesetzung <span class="tip" tabindex="0" title="Wie viele Ärzte mindestens im Dienst sein sollen. 0 = keine Vorgabe. Auf der Übersicht wird angezeigt, wenn eine Praxis unterbesetzt ist.">?</span></th><th class="right">Aktionen</th></tr></thead><tbody>${list.map((c, i) => `<tr><td class="mv-col"><span class="mv"><button type="button" class="mvb" data-ct-move="-1" data-ct-id="${c.id}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="mvb" data-ct-move="1" data-ct-id="${c.id}" aria-label="Nach unten" ${i === last ? 'disabled' : ''}>▼</button></span></td><td><b>${esc(c.name)}</b></td><td>${S.onDuty.filter(x => x.city_id === c.id).length}</td><td><input class="qty-input min-input" type="number" min="0" max="20" step="1" data-city-min="${c.id}" value="${c.min_staff || 0}" aria-label="Mindestbesetzung ${esc(c.name)}"></td><td class="right"><div class="row-actions"><button type="button" class="icon-button small-icon" data-city-edit="${c.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-city-del="${c.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td></tr>`).join('') || '<tr><td colspan="5" class="empty-cell">Noch keine Städte – lege z. B. „Saint Denis“ oder „Valentine“ an.</td></tr>'}</tbody></table></div></div>` : '';
-    const nowPanel = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">LIVE</p><h3>Jetzt im Dienst</h3></div><span class="pill muted-pill">${now.length}</span></div>${now.length ? `<div class="duty-now">${now.map(x => { const p = profileById(x.user_id); return `<div class="arow">${avatar(p)}<div class="admin-who"><b><button type="button" class="link-name" data-member="${x.user_id}">${esc(nameOf(x.user_id))}</button></b><small>${esc(x.city_name)} · seit ${fmt(x.started_at, { hour: '2-digit', minute: '2-digit' })} Uhr (${durTxt(Date.now() - new Date(x.started_at))})</small></div><span class="duty-chip on">Im Dienst</span></div>`; }).join('')}</div>` : '<p class="muted empty-line">Gerade ist niemand im Dienst.</p>'}</div>`;
-    const logPanel = can('duty_log') ? `<div class="panel admin-panel" id="duty-log-panel"><p class="muted empty-line">Dienstprotokoll wird geladen …</p></div>` : '';
     const autoPanel = can('duty_settings') ? `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">EINSTELLUNG</p><h3>Automatische Abmeldung <span class="tip" tabindex="0" title="Offene Seiten melden sich jede Minute beim Server. Kommt in der eingestellten Zeit kein Lebenszeichen (Seite geschlossen, Browser beendet, PC aus), wird man automatisch außer Dienst gesetzt. Als Dienstende gilt das letzte Lebenszeichen. Achtung: Am Handy pausiert der Browser im Hintergrund.">?</span></h3></div></div>
       <div class="auto-row"><label class="switch" title="Ein/Aus"><input type="checkbox" id="duty-auto" ${dutyAuto() ? 'checked' : ''}><span></span></label><span>${dutyAuto() ? 'Eingeschaltet – abmelden nach' : 'Ausgeschaltet'}</span><select class="select-box" id="duty-min" aria-label="Wartezeit" ${dutyAuto() ? '' : 'disabled'}>${[5, 10, 15, 20].map(m => `<option value="${m}" ${m === dutyMin() ? 'selected' : ''}>${m} Minuten</option>`).join('')}</select><span class="muted">ohne geöffnete Seite</span></div></div>` : '';
-    body.innerHTML = cityPanel + autoPanel + nowPanel + logPanel;
+    body.innerHTML = cityPanel + autoPanel;
+  }
+  // Reiter „Dienstprotokoll“: wer ist jetzt im Dienst, dazu das Protokoll (Filter, Archiv, PDF)
+  function renderAdminDutyLog(body) {
+    const now = S.onDuty.slice().sort((a, b) => new Date(a.started_at) - new Date(b.started_at));
+    const nowPanel = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">LIVE</p><h3>Jetzt im Dienst</h3></div><span class="pill muted-pill">${now.length}</span></div>${now.length ? `<div class="duty-now">${now.map(x => { const p = profileById(x.user_id); return `<div class="arow">${avatar(p)}<div class="admin-who"><b><button type="button" class="link-name" data-member="${x.user_id}">${esc(nameOf(x.user_id))}</button></b><small>${esc(x.city_name)} · seit ${fmt(x.started_at, { hour: '2-digit', minute: '2-digit' })} Uhr (${durTxt(Date.now() - new Date(x.started_at))})</small></div><span class="duty-chip on">Im Dienst</span></div>`; }).join('')}</div>` : '<p class="muted empty-line">Gerade ist niemand im Dienst.</p>'}</div>`;
+    const logPanel = can('duty_log') ? `<div class="panel admin-panel" id="duty-log-panel"><p class="muted empty-line">Dienstprotokoll wird geladen …</p></div>` : '';
+    body.innerHTML = nowPanel + logPanel;
     if (can('duty_log')) { if (S.dutyLog) renderDutyLog(); else loadDutyLog(); }
   }
   async function loadDutyLog() {
     try { S.dutyLog = await api.loadDutyLog(); renderDutyLog(); }
     catch (e) { const el = $('#duty-log-panel'); if (el) el.innerHTML = `<p class="muted">Dienstprotokoll konnte nicht geladen werden: ${esc(errMsg(e))}</p>`; }
   }
-  const DUTY_RANGES = [['1', 'Letzte 24 Stunden'], ['7', 'Letzte 7 Tage'], ['30', 'Letzte 30 Tage'], ['all', 'Alles']];
+  // Hauptprotokoll zeigt Dienste bis 7 Tage; ältere liegen im Archiv (Zeitraum „Archiv“)
+  const DUTY_RANGES = [['1', 'Letzte 24 Stunden'], ['7', 'Letzte 7 Tage'], ['all', 'Alles (ohne Archiv)'], ['archive', 'Archiv (älter als 7 Tage)']];
   // Aktueller Filter des Dienstprotokolls (gilt auch für PDF und Löschen)
   function dutyFilter() {
-    const user = S['duty-user'] || '', city = S['duty-city'] || '', range = S['duty-range'] || '30';
-    const from = range === 'all' ? null : new Date(Date.now() - Number(range) * 864e5).toISOString();
-    const rows = (S.dutyLog || []).filter(x => (!user || x.user_id === user) && (!city || x.city_name === city) && (!from || new Date(x.started_at) >= new Date(from)));
+    const user = S['duty-user'] || '', city = S['duty-city'] || '', range = S['duty-range'] || '7';
+    const archived = range === 'archive';
+    const from = (range === 'all' || archived) ? null : new Date(Date.now() - Number(range) * 864e5).toISOString();
+    const base = (S.dutyLog || []).filter(x => archived ? !!x.archived_at : !x.archived_at);
+    const rows = base.filter(x => (!user || x.user_id === user) && (!city || x.city_name === city) && (!from || new Date(x.started_at) >= new Date(from)));
     const label = [DUTY_RANGES.find(r => r[0] === range)?.[1] || 'Alles', user ? nameOf(user) : 'alle Mitglieder', city || 'alle Städte'].join(' · ');
     return { user, city, range, from, rows, label };
   }
@@ -1598,7 +1610,7 @@
     el.innerHTML = `<div class="panel-head"><div><p class="eyebrow">PROTOKOLL</p><h3>Dienstprotokoll</h3></div><span class="pill muted-pill">${rows.length} · ${durTxt(total)}</span></div>
       <div class="toolbar admin-toolbar wrap-tools"><select class="select-box" id="duty-user" aria-label="Mitglied"><option value="">Alle Mitglieder</option>${users.map(([id, n]) => `<option value="${id}" ${id === f.user ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><select class="select-box" id="duty-city" aria-label="Stadt"><option value="">Alle Städte</option>${cityNames.map(n => `<option ${n === f.city ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><select class="select-box" id="duty-range" aria-label="Zeitraum">${DUTY_RANGES.map(([v, l]) => `<option value="${v}" ${v === f.range ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <span class="tool-gap"></span><button type="button" class="button secondary sm-btn" data-duty-pdf ${rows.length ? '' : 'disabled'}>⤓ PDF herunterladen</button>${can('duty_delete_log') ? `<button type="button" class="button ghost danger sm-btn" data-duty-clear ${rows.some(x => x.ended_at) ? '' : 'disabled'}>Protokoll löschen</button>` : ''}</div>
-      <p class="muted admin-hint">PDF und Löschen gelten für den eingestellten Filter: <b>${esc(f.label)}</b>.</p>
+      <p class="muted admin-hint">PDF und Löschen gelten für den eingestellten Filter: <b>${esc(f.label)}</b>.${f.range === 'archive' ? ' Archiv: abgeschlossene Dienste, die älter als 7 Tage sind.' : ' Dienste, die älter als 7 Tage sind, wandern automatisch ins Archiv.'}</p>
       <div class="table-wrap"><table class="data-table duty-table"><thead><tr><th>Mitglied</th><th>Stadt</th><th>Im Dienst</th><th>Außer Dienst</th><th>Dauer</th>${edit ? '<th class="right">Aktionen</th>' : ''}</tr></thead><tbody>${rows.map(x => `<tr><td data-l="Mitglied"><button type="button" class="link-name" data-member="${x.user_id}">${esc(nameOf(x.user_id))}</button></td><td data-l="Stadt">${esc(x.city_name)}</td><td data-l="Im Dienst">${dtShort(x.started_at)}</td><td data-l="Außer Dienst">${x.ended_at ? dtShort(x.ended_at) + (x.auto_ended ? ' <span class="duty-chip auto" title="Automatisch abgemeldet – Seite war geschlossen">automatisch</span>' : '') : '<span class="duty-chip on">läuft</span>'}</td><td data-l="Dauer">${durTxt(dutyMs(x))}</td>${edit ? `<td class="right" data-l=""><div class="row-actions"><button type="button" class="icon-button small-icon" data-duty-edit="${x.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-duty-del="${x.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`).join('') || `<tr><td colspan="${edit ? 6 : 5}" class="empty-cell">Keine Einträge in diesem Zeitraum.</td></tr>`}</tbody></table></div>`;
   }
   // datetime-local <-> ISO (Ortszeit)
@@ -1630,7 +1642,7 @@
       eyebrow: afterPdf ? 'PDF HERUNTERGELADEN' : 'BITTE BESTÄTIGEN', title: 'Dienstprotokoll löschen?', submit: `Ja, ${n} ${n === 1 ? 'Eintrag' : 'Einträge'} löschen`, danger: true,
       body: `<p class="muted">${afterPdf ? 'Das PDF wurde heruntergeladen. ' : ''}Sollen die <b>${n} abgeschlossenen ${n === 1 ? 'Eintrag' : 'Einträge'}</b> im Filter <b>${esc(f.label)}</b> jetzt endgültig gelöscht werden?${open ? ` Laufende Dienste (${open}) bleiben erhalten.` : ''}</p><p class="muted admin-hint">Das kann nicht rückgängig gemacht werden.</p>`,
       onSubmit: async () => {
-        const res = await guarded(() => api.dutyClear(f.from, f.user, f.city));
+        const res = await guarded(() => api.dutyClearIds(f.rows.filter(x => x.ended_at).map(x => x.id)));
         if (res === false) return false;
         toast(`Dienstprotokoll gelöscht (${typeof res === 'number' ? res : n} Einträge).`);
         S.dutyLog = null; await reload();
@@ -1723,7 +1735,7 @@
     keepFocus('log-search', () => {
       const q = (S.logQ || '').toLowerCase().trim();
       const list = (S.log || []).filter(l => !q || [nameOf(l.actor), l.action, l.target ? nameOf(l.target) : '', l.detail].join(' ').toLowerCase().includes(q));
-      body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">VERWALTUNG</p><h3>Protokoll</h3></div><span class="pill muted-pill">${(S.log || []).length}</span></div>
+      body.innerHTML = `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">VERWALTUNG</p><h3>Systemprotokoll</h3></div><span class="pill muted-pill">${(S.log || []).length}</span></div>
         <div class="toolbar admin-toolbar"><label class="search-box">⌕<input id="log-search" value="${esc(S.logQ || '')}" placeholder="Protokoll durchsuchen …"></label></div>
         <div class="log-list">${list.map(l => `<div class="log-row"><span class="log-time">${fmt(l.created_at, { day: '2-digit', month: '2-digit' })}<br>${fmt(l.created_at, { hour: '2-digit', minute: '2-digit' })}</span><span><b>${esc(l.actor ? nameOf(l.actor) : 'System')}</b> ${esc(l.action)}${l.target ? ` <b>${esc(nameOf(l.target))}</b>` : ''}${l.detail ? ` <span class="muted">${esc(l.detail)}</span>` : ''}</span></div>`).join('') || '<p class="muted empty-line">Noch keine Einträge.</p>'}</div></div>`;
     });
@@ -2147,7 +2159,7 @@
         <label class="check-row"><input type="checkbox" name="stock" ${st.alert_stock !== false ? 'checked' : ''}>Lagerartikel fällt unter den Soll-Bestand</label>
         <label class="check-row"><input type="checkbox" name="absence" ${st.alert_absence !== false ? 'checked' : ''}>Jemand trägt eine Abmeldung ein</label>
         <label class="field">Praxis unterbesetzt – Hinweis nach<select class="select-box" name="staff">${[[0, 'aus'], [15, '15 Minuten'], [30, '30 Minuten'], [60, '1 Stunde'], [120, '2 Stunden']].map(([v, l]) => `<option value="${v}" ${Number(st.alert_staff_min ?? 30) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <p class="muted admin-hint">Gilt nur für Städte mit Mindestbesetzung (Verwaltung → Dienst). Pro Unterbesetzung gibt es nur einen Hinweis, bis die Praxis wieder ausreichend besetzt ist.</p>
+        <p class="muted admin-hint">Gilt nur für Städte mit Mindestbesetzung (Verwaltung → Einstellungen → Städte & Abmeldung). Pro Unterbesetzung gibt es nur einen Hinweis, bis die Praxis wieder ausreichend besetzt ist.</p>
         <button type="submit" class="button primary">Speichern</button></form></div>
       <div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">KALENDER</p><h3>Erinnerung an Termine</h3></div></div>
       <p class="muted admin-hint">Alle, die Termine sehen dürfen und nicht abgesagt haben, bekommen vorher eine Meldung – auch als Push-Mitteilung aufs Handy, wenn sie das eingeschaltet haben. Wer noch nicht geantwortet hat, wird zusätzlich ans Zu- oder Absagen erinnert.</p>
@@ -2599,6 +2611,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
+    { v: '2026-12-30', t: 'Dienst-Archiv & neue Verwaltung 🗂', i: ['🗂 Dienstzeiten, die älter als 7 Tage sind, wandern automatisch ins Archiv (Zeitraum „Archiv“ im Dienstprotokoll)', '⏱ Neue Gruppe „Dienst“ in der Verwaltung: Jetzt im Dienst und das Dienstprotokoll', '⚙ Einstellungen enthält jetzt nur noch Städte & Abmeldung, Menü und Hinweise', '🧾 „Protokoll“ heißt jetzt „Systemprotokoll“', '✉ Neue Gruppe „Rückmeldungen“: IT-Anliegen und Fehlerberichte', '📊 Aktivität ist jetzt unter Berichte zu finden'] },
     { v: '2026-12-28.3', t: 'Pharmazie: sauberere Buchungen ⚗', i: ['🔗 Zutaten sind jetzt fest mit dem Lagerartikel verknüpft – auch nach dem Umbenennen', '⚠ Herstellen mit Zutaten, die es nicht im Lager gibt, fragt vorher nach (statt still „aus dem Nichts“ zu buchen)', '➕ Steht eine Zutat doppelt im Rezept, wird der Bedarf zusammengerechnet', '↩ Storno bucht nur zurück, was beim Verkauf wirklich abgezogen wurde', '🔒 Verkäufe aus dem Verkaufsfenster und ihre Kassenbuchungen sind gegen Löschen/Ändern geschützt – Korrektur per Storno', '💰 Kassenstand zählt nur bezahlte Buchungen, offene Beträge werden extra angezeigt'] },
     { v: '2026-12-28.2', t: 'Feste Termine verwalten 🔁', i: ['🔁 Im Kalender unter „🔁 Verwalten“: feste Termine anlegen, ändern, pausieren und löschen', '📅 Rhythmus frei wählbar: jede Woche, jeden 1.–5. oder letzten Wochentag im Monat – mit Uhrzeit, Dauer, Ort und Beschreibung', '🚫 Einzelne Tage absagen: „Diesen Termin absagen“ im Termin – der Tag kommt nicht automatisch wieder', '🔐 Neues Recht „Feste Termine verwalten“'] },
     { v: '2026-12-28', t: 'Kündigen per Klick 📝', i: ['📝 Neuer Button „Kündigen“ bei den Mitarbeitern in der Verwaltung und unter Kündigungen „＋ Kündigung“ mit Mitarbeiter-Auswahl', '🔒 Beim Kündigen werden alle Rollen und der Rang entzogen, der Zugang gesperrt und ein laufender Dienst beendet', '🗂 Automatischer Eintrag unter Kündigungen – jetzt auch mit Notizen; das Konto landet im Benutzer-Archiv (wieder aufnehmbar)', '🔄 Live-Aktualisierung jetzt auch für Rollen & Rechte, Umfrage-Stimmen, Lesebestätigungen und IT-Anliegen'] },
