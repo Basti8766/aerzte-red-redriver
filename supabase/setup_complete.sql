@@ -7642,3 +7642,44 @@ update public.arr_records r set data = jsonb_set(r.data, '{ingredients}', (
   select coalesce(jsonb_agg(case when public.arr_ing_stock(i) is not null then i || jsonb_build_object('stock_id', public.arr_ing_stock(i)) else i end order by o), '[]'::jsonb)
   from jsonb_array_elements(r.data->'ingredients') with ordinality x(i, o)))
 where r.kind = 'recipe' and jsonb_typeof(r.data->'ingredients') = 'array';
+
+-- ===================== rights_v45.sql (inkl. v46: Archiv ab 10 Tagen) =====================
+-- ÄRR Portal – Version 45/46: Dienstprotokoll-Archiv. Beendete Dienstzeiten, die länger als 10 Tage zurückliegen, werden archiviert (Zeile bleibt erhalten). Gezieltes Löschen der angezeigten Einträge über arr_duty_clear_ids. Nach rights_v44 ausführen.
+alter table public.arr_duty add column if not exists archived_at timestamptz;
+create index if not exists arr_duty_archived_idx on public.arr_duty (archived_at) where archived_at is not null;
+
+create or replace function public.arr_duty_archive()
+returns int language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  update public.arr_duty
+     set archived_at = now()
+   where archived_at is null
+     and ended_at is not null
+     and started_at < now() - interval '10 days';
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.arr_duty_archive() from public, anon, authenticated;
+
+do $$
+begin
+  if exists (select 1 from cron.job where jobname = 'arr-duty-archive') then perform cron.unschedule('arr-duty-archive'); end if;
+  perform cron.schedule('arr-duty-archive', '25 3 * * *', 'select public.arr_duty_archive()');
+end $$;
+
+select public.arr_duty_archive();
+
+create or replace function public.arr_duty_clear_ids(p_ids uuid[])
+returns int language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  if not public.arr_can('duty_delete_log') then raise exception 'Dir fehlt das Recht „Dienstprotokoll löschen“.'; end if;
+  delete from public.arr_duty where ended_at is not null and id = any(p_ids);
+  get diagnostics n = row_count;
+  perform public.arr_log_add('hat Dienstzeiten aus dem Dienstprotokoll gelöscht:', null, n || ' Einträge');
+  return n;
+end;
+$$;
+revoke all on function public.arr_duty_clear_ids(uuid[]) from public, anon, authenticated;
+grant execute on function public.arr_duty_clear_ids(uuid[]) to authenticated;
