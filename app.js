@@ -2611,6 +2611,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
+    { v: '2026-12-30.2', t: 'Einführung mit Bildern 📖', i: ['📖 Die Einführung unter Einstellungen ist ausführlicher: 14 Schritte zu Menü, Dienst, Schwarzem Brett, Kalender, Pharmazie, Lehrbuch, Profil und Verwaltung', '🖼 Viele Schritte zeigen einen Screenshot der Seite', '↻ Erneut ansehen: Einstellungen → Einführung starten'] },
     { v: '2026-12-30', t: 'Dienst-Archiv & neue Verwaltung 🗂', i: ['🗂 Dienstzeiten, die älter als 10 Tage sind, wandern automatisch ins Archiv (Zeitraum „Archiv“ im Dienstprotokoll)', '⏱ Neue Gruppe „Dienst“ in der Verwaltung: Jetzt im Dienst und das Dienstprotokoll', '⚙ Einstellungen enthält jetzt nur noch Städte & Abmeldung, Menü und Hinweise', '🧾 „Protokoll“ heißt jetzt „Systemprotokoll“', '✉ Neue Gruppe „Rückmeldungen“: IT-Anliegen und Fehlerberichte', '📊 Aktivität ist jetzt unter Berichte zu finden'] },
     { v: '2026-12-28.3', t: 'Pharmazie: sauberere Buchungen ⚗', i: ['🔗 Zutaten sind jetzt fest mit dem Lagerartikel verknüpft – auch nach dem Umbenennen', '⚠ Herstellen mit Zutaten, die es nicht im Lager gibt, fragt vorher nach (statt still „aus dem Nichts“ zu buchen)', '➕ Steht eine Zutat doppelt im Rezept, wird der Bedarf zusammengerechnet', '↩ Storno bucht nur zurück, was beim Verkauf wirklich abgezogen wurde', '🔒 Verkäufe aus dem Verkaufsfenster und ihre Kassenbuchungen sind gegen Löschen/Ändern geschützt – Korrektur per Storno', '💰 Kassenstand zählt nur bezahlte Buchungen, offene Beträge werden extra angezeigt'] },
     { v: '2026-12-28.2', t: 'Feste Termine verwalten 🔁', i: ['🔁 Im Kalender unter „🔁 Verwalten“: feste Termine anlegen, ändern, pausieren und löschen', '📅 Rhythmus frei wählbar: jede Woche, jeden 1.–5. oder letzten Wochentag im Monat – mit Uhrzeit, Dauer, Ort und Beschreibung', '🚫 Einzelne Tage absagen: „Diesen Termin absagen“ im Termin – der Tag kommt nicht automatisch wieder', '🔐 Neues Recht „Feste Termine verwalten“'] },
@@ -3021,19 +3022,28 @@
     Object.entries(PAGE_HELP).forEach(([pg, text]) => { const h = document.querySelector(`#page-${pg} .page-heading h1`); if (h && !h.querySelector('.tip')) h.insertAdjacentHTML('beforeend', ' ' + tip(text, 'ⓘ')); });
   }
   function showTip(el) { const text = el.dataset.tipText || el.getAttribute('title') || ''; if (!text) return; const h = el.closest('h1,h2,h3,h4,th,label')?.cloneNode(true); h?.querySelectorAll('.tip,button').forEach(x => x.remove()); modal({ eyebrow: 'KURZ ERKLÄRT', title: (h?.textContent || 'Hilfe').trim() || 'Hilfe', body: `<p class="help-text">${esc(text)}</p>`, submit: null }); }
+  // Einführung: Schritt = [Titel, Text, Bild (optional), Bildunterschrift (optional)]. Bilder: img/tour/ (Beispieldaten)
   const TOUR = [
-    ['Willkommen im Ärzteportal 👋', 'In wenigen Schritten zeigen wir dir, wo du was findest. Du kannst die Einführung jederzeit unter Einstellungen wieder starten.'],
-    ['Das Menü', 'Links (am Handy über ☰) findest du alle Bereiche, sortiert in Gruppen wie Team, Wissen und Pharmazie. Gruppen lassen sich mit einem Klick auf die Überschrift einklappen. Mit dem ☆ neben einem Eintrag heftest du ihn oben als Favorit an.'],
-    ['Dienst an- und abmelden', 'Über den Knopf „Außer Dienst / Anmelden“ (am Handy der runde ▶-Knopf unten) stempelst du dich in einer Stadt ein. Alle sehen dann, wer gerade im Dienst ist.'],
-    ['Schnell etwas anlegen', 'Mit „＋ Neu“ oben rechts kannst du von überall aus z. B. einen Verkauf buchen, eine Abmeldung eintragen oder einen Termin planen.'],
-    ['Deine Übersicht', 'Die Startseite kannst du dir mit „Übersicht anpassen“ selbst einrichten. Wichtige Hinweise stehen immer ganz oben – bitte lies sie einmal durch.'],
-    ['Mitteilungen aufs Handy', 'Unter Einstellungen kannst du „Push-Mitteilungen“ einschalten und das Portal als App installieren. Dann bekommst du Hinweise und Termin-Erinnerungen auch, wenn das Portal geschlossen ist.'],
-    ['Hilfe', 'Wo ein ⓘ oder ? steht, bekommst du mit einem Klick eine kurze Erklärung. Viel Spaß im Dienst!']
+    ['Willkommen im Ärzteportal 👋', 'In wenigen Schritten zeigen wir dir, wo du was findest. Die Einführung kannst du jederzeit unter Einstellungen noch einmal ansehen.'],
+    ['Das Menü', 'Links (am Handy über ☰) findest du alle Bereiche, sortiert in Gruppen wie Team, Wissen und Pharmazie & Ausrüstung. Ein Klick auf die Überschrift klappt eine Gruppe ein. Mit dem ☆ neben einem Eintrag heftest du ihn oben als Favorit an.', 'img/tour/overview.jpg', 'Links das Menü, darunter der Dienst-Knopf.'],
+    ['Dienst an- und abmelden', 'Im roten Kasten „Außer Dienst“ wählst du eine Stadt und meldest dich mit „Anmelden“ an. Alle sehen dann, wer gerade im Dienst ist. Wer die Seite schließt, wird nach einer eingestellten Wartezeit automatisch abgemeldet.', 'img/tour/overview.jpg', 'Der rote Kasten zeigt, ob du gerade im Dienst bist.'],
+    ['Deine Übersicht', 'Die Startseite richtest du mit „Übersicht anpassen“ selbst ein. „Wichtige Hinweise“ stehen immer ganz oben – bitte lies sie einmal durch, sie gelten für alle.', 'img/tour/overview.jpg', 'Wichtige Hinweise stehen immer oben.'],
+    ['Schnell etwas anlegen', 'Mit „＋ Neu“ oben rechts kommst du von überall aus zu Verkauf, Abmeldung, Termin, Beitrag und mehr.'],
+    ['Schwarzes Brett', 'Hier stehen Neuigkeiten, Absprachen und Umfragen. Wichtige Beiträge musst du mit „Gelesen ✓“ bestätigen – so weiß die Leitung, dass du sie gesehen hast.', 'img/tour/forum.jpg', 'Beiträge, Umfragen und Pflicht-Lektüre im Schwarzen Brett.'],
+    ['Kalender & Zusagen', 'Im Kalender siehst du alle Termine, zwischen Monat und Liste wechselst du oben. Feste Besprechungen (🔁) werden automatisch eingetragen und lassen sich ausblenden. Bei Terminen kannst du zusagen; vor jedem Termin bekommst du eine Erinnerung.', 'img/tour/calendar.jpg', 'Feste Termine lassen sich mit dem Häkchen ausblenden.'],
+    ['Benachrichtigungen', 'Alle Meldungen an dich an einer Stelle. Oben filterst du nach Art, und „Alle als gelesen markieren“ räumt auf.', 'img/tour/notifications.jpg', 'Die Zahl am Menü zeigt, wie viele Meldungen offen sind.'],
+    ['Abmeldungen', 'Wer ist wann nicht da und warum? Eigene Abmeldungen trägst du hier ein. Je nach Recht kannst du auch für andere Mitglieder eintragen.', 'img/tour/absences.jpg', 'Abmeldungen mit Zeitraum und Grund.'],
+    ['Pharmazie & Preisliste', 'Im Bestand siehst du den Lagerbestand; rot heißt: unter Soll. Die „Bestellliste“ sammelt alles, was fehlt. Rezepte stellst du mit „Herstellen“ her, Verkäufe buchst du in der Preisliste mit „Verkauf buchen“. Im Kassenbuch hakst du an, was bezahlt ist.', 'img/tour/pharma.jpg', 'Bestand, Rezepte und Kassenbuch in der Pharmazie.'],
+    ['Lehrbuch & Diagnose-Hilfe', 'Das Lehrbuch hat Kapitel und Einträge für die Ausbildung. In der Diagnose-Hilfe wählst du Symptome an und bekommst passende Behandlungen vorgeschlagen.', 'img/tour/book.jpg', 'Kapitel und Einträge im Lehrbuch.'],
+    ['Dein Profil', 'Hier pflegst du deinen Charakter und dein Charakterbild. Ein Klick auf ein Charakterbild zeigt es groß.', 'img/tour/profile.jpg', 'Dein Profil mit Charakterbild und Angaben.'],
+    ['Verwaltung', 'Wenn du Rechte hast, findest du die Verwaltung im Menü. Oben wählst du den Bereich (z. B. Personal, Dienst, Einstellungen), darunter den Reiter. Was du siehst, hängt von deinen Rechten ab.', 'img/tour/admin.jpg', 'Die Verwaltung mit Bereichen und Reitern.'],
+    ['Mitteilungen aufs Handy & Hilfe', 'Unter Einstellungen kannst du „Push-Mitteilungen“ einschalten und das Portal als App installieren. Wo ein ⓘ oder ? steht, bekommst du mit einem Klick eine kurze Erklärung. Viel Spaß im Dienst!'],
   ];
   function startTour(i = 0) {
-    const [title, text] = TOUR[i], last = i === TOUR.length - 1;
+    const [title, text, img, alt] = TOUR[i], last = i === TOUR.length - 1;
+    const fig = img ? `<figure class="tour-fig"><img src="${img}" alt="${esc(alt || title)}" loading="lazy"><figcaption>${esc(alt || '')}</figcaption></figure>` : '';
     modal({ eyebrow: `EINFÜHRUNG · ${i + 1} / ${TOUR.length}`, title, submit: last ? 'Los geht’s' : 'Weiter',
-      body: `<p class="help-text">${esc(text)}</p><div class="tour-dots">${TOUR.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>`,
+      body: `<p class="help-text">${esc(text)}</p>${fig}<div class="tour-dots">${TOUR.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>`,
       onSubmit: () => { if (last) { try { localStorage.setItem('arr_tour1_' + (S.me?.id || ''), '1'); } catch {} return true; } setTimeout(() => startTour(i + 1), 0); return false; } });
     $('#modal-cancel').textContent = last ? 'Schließen' : 'Überspringen';
   }
