@@ -28,7 +28,7 @@ jobs:
       - name: Build (nur die Webseiten-Dateien, Code verkleinert)
         run: |
           mkdir -p _site
-          cp -r index.html config.js manifest.webmanifest sw.js icons _site/
+          cp -r index.html config.js manifest.webmanifest sw.js icons img _site/
           npx --yes esbuild@0.24.0 app.js --minify --target=es2020 --legal-comments=none --outfile=_site/app.js
           npx --yes esbuild@0.24.0 styles.css --minify --loader:.css=css --outfile=_site/styles.css
           ls -la _site
