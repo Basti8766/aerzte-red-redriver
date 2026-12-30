@@ -1588,10 +1588,10 @@
     catch (e) { const el = $('#duty-log-panel'); if (el) el.innerHTML = `<p class="muted">Dienstprotokoll konnte nicht geladen werden: ${esc(errMsg(e))}</p>`; }
   }
   // Hauptprotokoll zeigt Dienste bis 10 Tage; ältere liegen im Archiv (Zeitraum „Archiv“)
-  const DUTY_RANGES = [['1', 'Letzte 24 Stunden'], ['7', 'Letzte 7 Tage'], ['10', 'Letzte 10 Tage'], ['all', 'Alles (ohne Archiv)'], ['archive', 'Archiv (älter als 10 Tage)']];
+  const DUTY_RANGES = [['1', 'Letzte 24 Stunden'], ['10', 'Letzte 10 Tage'], ['all', 'Alles (ohne Archiv)'], ['archive', 'Archiv (älter als 10 Tage)']];
   // Aktueller Filter des Dienstprotokolls (gilt auch für PDF und Löschen)
   function dutyFilter() {
-    const user = S['duty-user'] || '', city = S['duty-city'] || '', range = S['duty-range'] || '7';
+    const user = S['duty-user'] || '', city = S['duty-city'] || '', range = S['duty-range'] || '10';
     const archived = range === 'archive';
     const from = (range === 'all' || archived) ? null : new Date(Date.now() - Number(range) * 864e5).toISOString();
     const base = (S.dutyLog || []).filter(x => archived ? !!x.archived_at : !x.archived_at);
