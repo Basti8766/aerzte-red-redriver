@@ -2619,7 +2619,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
-    { v: '2026-12-31.2', t: 'Menüpunkt „Bewerber“ 📝', i: ['📝 Neuer Menüpunkt „Bewerber“ im Team-Bereich', '👀 Ansehen: Recht „Bewerbungen ansehen“', '➕ Eintragen: neues Recht „Bewerber eintragen“ (Rollen mit Bearbeiten-Recht bekommen es automatisch)', '✏ Bearbeiten: Recht „Bewerbungen bearbeiten“'] },
+    { v: '2026-12-31.2', t: 'Menüpunkt „Bewerber“ 📝', i: ['📝 Neuer Menüpunkt „Bewerber“ im Team-Bereich', '👀 Ansehen: Recht „Bewerbungen ansehen“', '➕ Eintragen: neues Recht „Bewerber eintragen“ (Rollen mit Bearbeiten-Recht bekommen es automatisch)', '📋 Beim Neueintragen gibt es nur die Felder für Name, Infos & Co.; Status-Häkchen setzt man in der Verwaltung', '✏ Bearbeiten: Recht „Bewerbungen bearbeiten“'] },
     { v: '2026-12-31', t: 'Archiv zurückholen ↩', i: ['↩ Im Archiv-Zeitraum des Dienstprotokolls gibt es „Zurück ins Protokoll“', '📌 Zurückgeholte Einträge bleiben im Hauptprotokoll, auch wenn sie älter als 10 Tage sind'] },
     { v: '2026-12-30.2', t: 'Einführung mit Bildern 📖', i: ['📖 Die Einführung unter Einstellungen ist ausführlicher: 14 Schritte zu Menü, Dienst, Schwarzem Brett, Kalender, Pharmazie, Lehrbuch, Profil und Verwaltung', '🖼 Viele Schritte zeigen einen Screenshot der Seite', '↻ Erneut ansehen: Einstellungen → Einführung starten'] },
     { v: '2026-12-30', t: 'Dienst-Archiv & neue Verwaltung 🗂', i: ['🗂 Dienstzeiten, die älter als 10 Tage sind, wandern automatisch ins Archiv (Zeitraum „Archiv“ im Dienstprotokoll)', '⏱ Neue Gruppe „Dienst“ in der Verwaltung: Jetzt im Dienst und das Dienstprotokoll', '⚙ Einstellungen enthält jetzt nur noch Städte & Abmeldung, Menü und Hinweise', '🧾 „Protokoll“ heißt jetzt „Systemprotokoll“', '✉ Neue Gruppe „Rückmeldungen“: IT-Anliegen und Fehlerberichte', '📊 Aktivität ist jetzt unter Berichte zu finden'] },
@@ -3238,7 +3238,7 @@
   const REC = {
     contact: { name: 'Kontakt', view: 'contacts_view', edit: 'contacts_edit', title: r => r.name, fields: [F('group', 'Bereich', 'select', { opts: CONTACT_GROUPS, req: true }), F('sub', 'Einheit / Ort', 'text', { list: true, ph: 'z. B. Fort Wallace, Sheriff Valentine' }), F('rank', 'Rang / Funktion'), F('name', 'Name', 'text', { req: true }), F('tg', 'TG', 'tg'), F('prio', 'Wichtiger Ansprechpartner ★', 'bool')], cols: ['prio', 'sub', 'rank', 'name', 'tg'] },
     partner: { name: 'Kooperation', view: 'partners_view', edit: 'partners_edit', title: r => r.company, fields: [F('company', 'Firma / Partner', 'text', { req: true }), F('contact', 'Ansprechpartner'), F('tg', 'TG', 'tg'), F('discount', 'Rabatt beim Verkauf (%)', 'text', { ph: 'z. B. 10' }), F('benefits', 'Vorteile / Absprachen', 'area')], cols: ['company', 'contact', 'tg', 'discount', 'benefits'] },
-    applicant: { name: 'Bewerbung', view: 'applicants_view', add: 'applicants_add', edit: 'applicants_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('by', 'Angenommen von (Kürzel)', 'text', { ph: 'z. B. K.B.' }), F('tg', 'TG', 'tg'), F('info', 'Infos', 'area'), F('reminded', 'Erinnerung geschickt', 'bool'), F('record', 'Führungszeugnis da', 'bool'), F('interview_date', 'Gesprächstermin', 'text', { ph: 'z. B. 22.12. 20:00' }), F('interview', 'Gespräch geführt', 'bool'), F('hired', 'Eingestellt', 'bool')], cols: ['name', 'date', 'by', 'tg', 'info', 'reminded', 'record', 'interview', 'hired'] },
+    applicant: { name: 'Bewerbung', view: 'applicants_view', add: 'applicants_add', edit: 'applicants_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('by', 'Angenommen von (Kürzel)', 'text', { ph: 'z. B. K.B.' }), F('tg', 'TG', 'tg'), F('info', 'Infos', 'area'), F('reminded', 'Erinnerung geschickt', 'bool', { mgmt: true }), F('record', 'Führungszeugnis da', 'bool', { mgmt: true }), F('interview_date', 'Gesprächstermin', 'text', { ph: 'z. B. 22.12. 20:00' }), F('interview', 'Gespräch geführt', 'bool', { mgmt: true }), F('hired', 'Eingestellt', 'bool', { mgmt: true })], cols: ['name', 'date', 'by', 'tg', 'info', 'reminded', 'record', 'interview', 'hired'] },
     resignation: { name: 'Kündigung', view: 'resign_view', edit: 'resign_edit', title: r => r.name, fields: [F('date', 'Wann', 'text', { ph: 'z. B. 21.12.' }), F('name', 'Wer', 'text', { req: true }), F('rank', 'Rang'), F('reason', 'Grund', 'area'), F('notes', 'Notizen', 'area')], cols: ['date', 'name', 'rank', 'reason', 'notes'] },
     pharma_stock: { name: 'Lagerartikel', view: 'pstock_view', edit: 'pstock_edit', title: r => r.name, fields: [F('name', 'Artikel', 'text', { req: true }), F('amount', 'Bestand', 'text', { ph: 'z. B. 120' }), F('target', 'Soll-Bestand', 'text', { ph: 'Optional' }), F('note', 'Notiz', 'area')], cols: ['name', 'amount', 'target', 'note'] },
     pharma_sale: { name: 'Verkauf', view: 'psale_view', edit: 'psale_edit', title: r => r.product, fields: [F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('product', 'Produkt', 'text', { req: true }), F('qty', 'Stückzahl'), F('buyer', 'Käufer'), F('doctor', 'Arzt / Verkäufer'), F('total', 'Betrag ($)', 'money')], cols: ['date', 'product', 'qty', 'buyer', 'doctor', 'total'] },
@@ -3320,13 +3320,15 @@
       const list = f.type === 'select' ? f.opts : f.list ? subs : null;
       return `<label class="field">${esc(f.l)}<input name="${f.k}" ${f.type === 'money' ? 'type="number" step="0.01" min="0"' : f.type === 'tg' ? 'inputmode="numeric" maxlength="8"' : 'maxlength="300"'} ${f.req ? 'required' : ''} value="${esc(v ?? '')}" placeholder="${esc(f.ph || '')}" ${list ? `list="dl-${f.k}"` : ''}>${list ? `<datalist id="dl-${f.k}">${list.map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : ''}</label>`;
     };
-    const plain = s.fields.filter(f => f.type !== 'bool'), bools = s.fields.filter(f => f.type === 'bool');
+    // Bewerber neu eintragen (Menüpunkt): Status-Häkchen gibt es nur in der Verwaltung
+    const fields = s.fields.filter(f => !(f.mgmt && kind === 'applicant' && !r && S.page === 'applicants'));
+    const plain = fields.filter(f => f.type !== 'bool'), bools = fields.filter(f => f.type === 'bool');
     modal({
       eyebrow: s.name.toUpperCase(), title: r ? `${s.name} bearbeiten` : `${s.name} hinzufügen`, submit: r ? 'Speichern' : 'Hinzufügen',
       body: `<div class="form-grid">${plain.map(field).join('')}</div>${bools.length ? `<div class="perm-checks rec-bools">${bools.map(field).join('')}</div>` : ''}`,
       onSubmit: async fd => {
         const data = { ...(r ? r.data : {}) };
-        for (const f of s.fields) {
+        for (const f of fields) {
           delete data[f.k];
           if (f.type === 'bool') { if (fd.get(f.k)) data[f.k] = true; continue; }
           let v = String(fd.get(f.k) ?? '').trim();
