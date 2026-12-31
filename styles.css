@@ -1029,3 +1029,11 @@ body.light .series-row { background: #fff; }
 .tour-fig { margin: 12px 0 4px; }
 .tour-fig img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line, rgba(255,255,255,.12)); }
 .tour-fig figcaption { margin-top: 6px; font-size: .85rem; color: var(--muted, #92a19f); }
+/* Benachrichtigungen: einheitliche Ausrichtung & Trennlinien (Handy) */
+.notification-list .notif-day{margin:16px 0 6px}
+.notification-list .notif-day:first-child{margin-top:4px}
+.notification-list .notification-item{display:flex;align-items:center;gap:10px;padding:14px 0;border-bottom:1px solid #23333b}
+.notification-list .notification-item:last-child{border-bottom:0}
+.notification-list .notification-main{display:flex;align-items:center;gap:13px;flex:1;min-width:0;padding:0}
+.notification-list .notification-item.unread:after{margin:0 4px 0 auto;flex-shrink:0}
+.notification-list .notif-delete{flex-shrink:0;align-self:center}
