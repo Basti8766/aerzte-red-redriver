@@ -30,7 +30,7 @@
     book_view: 'Lehrbuch ansehen', book_edit: 'Lehrbuch bearbeiten', resp_view: 'Zuständigkeiten ansehen', resp_edit: 'Zuständigkeiten bearbeiten',
     absence_others: 'Abmeldungen anderer bearbeiten & für andere erstellen', quals_view: 'Fachbereiche ansehen', prices_view: 'Preisliste ansehen', prices_edit: 'Preisliste bearbeiten', precipe_view: 'Rezepte ansehen', precipe_edit: 'Rezepte bearbeiten', pharma_produce: 'Herstellen (Lager buchen)', duty_stats: 'Dienststatistik ansehen', alerts_receive: 'Automatische Hinweise erhalten', alerts_settings: 'Hinweise einstellen', report_pdf: 'Monatsbericht erstellen', file_view: 'Personalakte ansehen', file_edit: 'Personalakte bearbeiten (Notizen)', blacklist_view: 'Blacklist ansehen', blacklist_suggest: 'Blacklist: Einträge vorschlagen', blacklist_edit: 'Blacklist: eintragen, ändern & Vorschläge freigeben', backup_view: 'Sicherungen herunterladen & erstellen', weekly_receive: 'Wochenrückblick erhalten', must_read: 'Pflicht-Lektüre festlegen', reads_view: 'Lesebestätigungen einsehen', polls_create: 'Umfragen erstellen', activity_view: 'Aktivitäts-Warnung sehen', cert_create: 'Urkunden erstellen', inventory: 'Inventur durchführen', docs_view: 'Dokumente ansehen', docs_edit: 'Dokumente verwalten', test_undo: 'Teständerungen ansehen & rückgängig machen', errors_view: 'Fehlerberichte ansehen', it_create: 'IT-Anliegen erstellen', it_edit: 'IT-Anliegen bearbeiten & löschen', it_status: 'IT-Anliegen: Status abhaken (In Bearbeitung / Erledigt)', docs_archive: 'Dokumente archivieren & zurückholen', docs_archive_view: 'Dokumenten-Archiv ansehen', notice_view: 'Wichtige Hinweise ansehen', notice_edit: 'Wichtige Hinweise bearbeiten', quals_edit: 'Fachbereiche & Eid vergeben',
     contacts_view: 'Kontakte ansehen', contacts_edit: 'Kontakte bearbeiten', partners_view: 'Kooperationen ansehen', partners_edit: 'Kooperationen bearbeiten',
-    applicants_view: 'Bewerbungen ansehen', applicants_edit: 'Bewerbungen bearbeiten', resign_view: 'Kündigungen ansehen', resign_edit: 'Kündigungen bearbeiten',
+    applicants_view: 'Bewerbungen ansehen', applicants_add: 'Bewerber eintragen', applicants_edit: 'Bewerbungen bearbeiten', resign_view: 'Kündigungen ansehen', resign_edit: 'Kündigungen bearbeiten',
     pstock_view: 'Bestand ansehen', pstock_edit: 'Bestand bearbeiten', psale_view: 'Verkäufe ansehen', psale_edit: 'Verkäufe eintragen & bearbeiten',
     pcash_view: 'Kassenbuch ansehen', pcash_edit: 'Kassenbuch führen', pcollect_view: 'Sammelliste ansehen', pcollect_edit: 'Sammelliste bearbeiten',
     horses_view: 'Pferde ansehen', horses_edit: 'Pferde verwalten', carriages_view: 'Kutschen ansehen', carriages_edit: 'Kutschen verwalten', weapons_view: 'Waffen ansehen', weapons_edit: 'Waffen verwalten'
@@ -56,7 +56,7 @@
     ['Berichte, Sicherung & Dokumente', ['weekly_receive', 'activity_view', 'backup_view', 'docs_view', 'docs_edit', 'docs_archive', 'docs_archive_view', 'cert_create', 'test_undo', 'errors_view']],
     ['IT-Anliegen', ['it_create', 'it_edit', 'it_status']],
     ['Ausrüstung', ['horses_view', 'horses_edit', 'carriages_view', 'carriages_edit', 'weapons_view', 'weapons_edit']],
-    ['Personal', ['applicants_view', 'applicants_edit', 'resign_view', 'resign_edit']],
+    ['Personal', ['applicants_view', 'applicants_add', 'applicants_edit', 'resign_view', 'resign_edit']],
     ['Übersicht', ['resp_view', 'resp_edit']]
   ];
   const BASIC = ['notice_view', 'blacklist_view', 'blacklist_suggest', 'forum_read', 'forum_reply', 'forum_edit_own', 'forum_delete_own', 'events_view', 'events_rsvp', 'events_rsvp_view', 'members_view', 'members_lastseen', 'profile_edit', 'absence_view', 'absence_self', 'duty_clock', 'duty_board'];
@@ -66,7 +66,7 @@
     general: { tag: 'ALLGEMEINES', cls: 'tag-green', label: 'Allgemeines' },
     questions: { tag: 'FRAGE', cls: 'tag-blue', label: 'Fragen & Hilfe' }
   };
-  const PAGE_NAMES = { overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', contacts: 'Adressbuch', quals: 'Fachbereiche', absences: 'Abmeldungen', dstats: 'Dienststatistik', prices: 'Preisliste', pharma: 'Pharmazie', equip: 'Ausrüstung', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung', file: 'Personalakte', blacklist: 'Blacklist' };
+  const PAGE_NAMES = { applicants: 'Bewerber', overview: 'Übersicht', members: 'Mitglieder', forum: 'Schwarzes Brett', post: 'Beitrag', calendar: 'Kalender', meds: 'Medikamente', book: 'Lehrbuch', contacts: 'Adressbuch', quals: 'Fachbereiche', absences: 'Abmeldungen', dstats: 'Dienststatistik', prices: 'Preisliste', pharma: 'Pharmazie', equip: 'Ausrüstung', notifications: 'Benachrichtigungen', profile: 'Mein Profil', settings: 'Einstellungen', admin: 'Verwaltung', file: 'Personalakte', blacklist: 'Blacklist' };
   const RSVP = { yes: 'Zusage', maybe: 'Vielleicht', no: 'Absage' };
 
   // ───────────── Zustand ─────────────
@@ -751,7 +751,7 @@
   async function show(page, arg) {
     if (!S.entered) return;
     if (page === 'admin' && !adminTabs().length) page = 'overview';
-    const NEED = { blacklist: 'blacklist_view|blacklist_suggest|blacklist_edit', file: 'file_view', forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view|partners_view', quals: 'quals_view', dstats: 'duty_stats', absences: 'absence_view|absence_self|absence_others', prices: 'prices_view', pharma: 'pstock_view|precipe_view|psale_view|pcash_view|pcollect_view', equip: 'horses_view|carriages_view|weapons_view' };
+    const NEED = { applicants: 'applicants_view|applicants_add', blacklist: 'blacklist_view|blacklist_suggest|blacklist_edit', file: 'file_view', forum: 'forum_read', post: 'forum_read', calendar: 'events_view', members: 'members_view', meds: 'meds_view', book: 'book_view', contacts: 'contacts_view|partners_view', quals: 'quals_view', dstats: 'duty_stats', absences: 'absence_view|absence_self|absence_others', prices: 'prices_view', pharma: 'pstock_view|precipe_view|psale_view|pcash_view|pcollect_view', equip: 'horses_view|carriages_view|weapons_view' };
     if (NEED[page] && !can(NEED[page])) page = 'overview';
     if (page === 'post' && !arg) page = 'forum';
     if (page === 'file' && !arg) page = 'members';
@@ -792,7 +792,7 @@
   // ───────────── Rendering ─────────────
   function renderAll() { renderIdentity(); renderBadges(); renderPresence(); renderPage(S.page); }
   function renderPage(page) {
-    ({ blacklist: renderBlacklist, file: renderFile, overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, contacts: renderContacts, quals: renderQuals, dstats: renderDutyStats, absences: renderAbsences, prices: renderPrices, pharma: renderPharma, equip: renderEquip, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
+    ({ applicants: renderApplicants, blacklist: renderBlacklist, file: renderFile, overview: renderOverview, members: renderMembers, forum: renderForum, post: renderPost, calendar: renderCalendar, meds: renderMeds, book: renderBook, contacts: renderContacts, quals: renderQuals, dstats: renderDutyStats, absences: renderAbsences, prices: renderPrices, pharma: renderPharma, equip: renderEquip, notifications: renderNotifications, profile: renderProfile, settings: renderSettings, admin: renderAdmin })[page]?.();
     $$('.needs-post').forEach(el => el.classList.toggle('hidden', !can('forum_new')));
     $$('.needs-reply').forEach(el => el.classList.toggle('hidden', !can('forum_reply')));
     $$('.needs-calendar').forEach(el => el.classList.toggle('hidden', !can('events_create')));
@@ -2619,6 +2619,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
+    { v: '2026-12-31.2', t: 'Menüpunkt „Bewerber“ 📝', i: ['📝 Neuer Menüpunkt „Bewerber“ im Team-Bereich', '👀 Ansehen: Recht „Bewerbungen ansehen“', '➕ Eintragen: neues Recht „Bewerber eintragen“ (Rollen mit Bearbeiten-Recht bekommen es automatisch)', '✏ Bearbeiten: Recht „Bewerbungen bearbeiten“'] },
     { v: '2026-12-31', t: 'Archiv zurückholen ↩', i: ['↩ Im Archiv-Zeitraum des Dienstprotokolls gibt es „Zurück ins Protokoll“', '📌 Zurückgeholte Einträge bleiben im Hauptprotokoll, auch wenn sie älter als 10 Tage sind'] },
     { v: '2026-12-30.2', t: 'Einführung mit Bildern 📖', i: ['📖 Die Einführung unter Einstellungen ist ausführlicher: 14 Schritte zu Menü, Dienst, Schwarzem Brett, Kalender, Pharmazie, Lehrbuch, Profil und Verwaltung', '🖼 Viele Schritte zeigen einen Screenshot der Seite', '↻ Erneut ansehen: Einstellungen → Einführung starten'] },
     { v: '2026-12-30', t: 'Dienst-Archiv & neue Verwaltung 🗂', i: ['🗂 Dienstzeiten, die älter als 10 Tage sind, wandern automatisch ins Archiv (Zeitraum „Archiv“ im Dienstprotokoll)', '⏱ Neue Gruppe „Dienst“ in der Verwaltung: Jetzt im Dienst und das Dienstprotokoll', '⚙ Einstellungen enthält jetzt nur noch Städte & Abmeldung, Menü und Hinweise', '🧾 „Protokoll“ heißt jetzt „Systemprotokoll“', '✉ Neue Gruppe „Rückmeldungen“: IT-Anliegen und Fehlerberichte', '📊 Aktivität ist jetzt unter Berichte zu finden'] },
@@ -3165,6 +3166,7 @@
     if (can('blacklist_edit') || can('blacklist_suggest')) a.push(['data-bl-add', '⛔', can('blacklist_edit') ? 'Blacklist-Eintrag' : 'Blacklist-Vorschlag']);
     if (recCan('pharma_cash', true)) a.push(['data-rec-new="pharma_cash"', '🧾', 'Kassenbuch-Eintrag']);
     if (recCan('contact', true)) a.push(['data-rec-new="contact"', '✉', 'Kontakt']);
+    if (recCanAdd('applicant')) a.push(['data-rec-new="applicant"', '✎', 'Bewerber']);
     if (can('broadcast')) a.push(['data-broadcast-new', '✦', 'Rundschreiben']);
     if (can('invite')) a.push(['data-user-new', '＋', 'Benutzer anlegen']);
     return a;
@@ -3236,7 +3238,7 @@
   const REC = {
     contact: { name: 'Kontakt', view: 'contacts_view', edit: 'contacts_edit', title: r => r.name, fields: [F('group', 'Bereich', 'select', { opts: CONTACT_GROUPS, req: true }), F('sub', 'Einheit / Ort', 'text', { list: true, ph: 'z. B. Fort Wallace, Sheriff Valentine' }), F('rank', 'Rang / Funktion'), F('name', 'Name', 'text', { req: true }), F('tg', 'TG', 'tg'), F('prio', 'Wichtiger Ansprechpartner ★', 'bool')], cols: ['prio', 'sub', 'rank', 'name', 'tg'] },
     partner: { name: 'Kooperation', view: 'partners_view', edit: 'partners_edit', title: r => r.company, fields: [F('company', 'Firma / Partner', 'text', { req: true }), F('contact', 'Ansprechpartner'), F('tg', 'TG', 'tg'), F('discount', 'Rabatt beim Verkauf (%)', 'text', { ph: 'z. B. 10' }), F('benefits', 'Vorteile / Absprachen', 'area')], cols: ['company', 'contact', 'tg', 'discount', 'benefits'] },
-    applicant: { name: 'Bewerbung', view: 'applicants_view', edit: 'applicants_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('by', 'Angenommen von (Kürzel)', 'text', { ph: 'z. B. K.B.' }), F('tg', 'TG', 'tg'), F('info', 'Infos', 'area'), F('reminded', 'Erinnerung geschickt', 'bool'), F('record', 'Führungszeugnis da', 'bool'), F('interview_date', 'Gesprächstermin', 'text', { ph: 'z. B. 22.12. 20:00' }), F('interview', 'Gespräch geführt', 'bool'), F('hired', 'Eingestellt', 'bool')], cols: ['name', 'date', 'by', 'tg', 'info', 'reminded', 'record', 'interview', 'hired'] },
+    applicant: { name: 'Bewerbung', view: 'applicants_view', add: 'applicants_add', edit: 'applicants_edit', title: r => r.name, fields: [F('name', 'Name', 'text', { req: true }), F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('by', 'Angenommen von (Kürzel)', 'text', { ph: 'z. B. K.B.' }), F('tg', 'TG', 'tg'), F('info', 'Infos', 'area'), F('reminded', 'Erinnerung geschickt', 'bool'), F('record', 'Führungszeugnis da', 'bool'), F('interview_date', 'Gesprächstermin', 'text', { ph: 'z. B. 22.12. 20:00' }), F('interview', 'Gespräch geführt', 'bool'), F('hired', 'Eingestellt', 'bool')], cols: ['name', 'date', 'by', 'tg', 'info', 'reminded', 'record', 'interview', 'hired'] },
     resignation: { name: 'Kündigung', view: 'resign_view', edit: 'resign_edit', title: r => r.name, fields: [F('date', 'Wann', 'text', { ph: 'z. B. 21.12.' }), F('name', 'Wer', 'text', { req: true }), F('rank', 'Rang'), F('reason', 'Grund', 'area'), F('notes', 'Notizen', 'area')], cols: ['date', 'name', 'rank', 'reason', 'notes'] },
     pharma_stock: { name: 'Lagerartikel', view: 'pstock_view', edit: 'pstock_edit', title: r => r.name, fields: [F('name', 'Artikel', 'text', { req: true }), F('amount', 'Bestand', 'text', { ph: 'z. B. 120' }), F('target', 'Soll-Bestand', 'text', { ph: 'Optional' }), F('note', 'Notiz', 'area')], cols: ['name', 'amount', 'target', 'note'] },
     pharma_sale: { name: 'Verkauf', view: 'psale_view', edit: 'psale_edit', title: r => r.product, fields: [F('date', 'Datum', 'text', { ph: 'z. B. 21.12.' }), F('product', 'Produkt', 'text', { req: true }), F('qty', 'Stückzahl'), F('buyer', 'Käufer'), F('doctor', 'Arzt / Verkäufer'), F('total', 'Betrag ($)', 'money')], cols: ['date', 'product', 'qty', 'buyer', 'doctor', 'total'] },
@@ -3251,6 +3253,7 @@
     weapon: { name: 'Waffe', view: 'weapons_view', edit: 'weapons_edit', title: r => [r.model, r.serial].filter(Boolean).join(' · ') || 'Waffe', fields: [F('model', 'Modell', 'select', { opts: ['Navy', 'LeMat', 'Cattleman', 'Schofield', 'Volcanic', 'Mauser'], free: true }), F('serial', 'Seriennummer'), F('status', 'Status', 'select', { opts: STATUS_EQ }), F('recipient', 'Ausgegeben an'), F('issued_at', 'Ausgabedatum'), F('approved_by', 'Genehmigt von')], cols: ['model', 'serial', 'status', 'recipient', 'issued_at', 'approved_by'] }
   };
   const recCan = (kind, write) => { const s = REC[kind]; return !!s && can(write ? s.edit : s.view); };
+  const recCanAdd = kind => { const s = REC[kind]; return !!s && can(s.add || s.edit); };
   const recsOf = kind => S.records.filter(r => r.kind === kind).sort((a, b) => (a.sort - b.sort) || String(a.created_at).localeCompare(String(b.created_at)));
   const recField = (kind, k) => REC[kind].fields.find(f => f.k === k);
   const money = n => (Number(n) || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
@@ -3303,7 +3306,7 @@
     }).join('')}</tbody></table></div>`;
   }
   const recSearch = (kind, list) => { const q = (S.recQ[kind] || '').trim().toLowerCase(); return q ? list.filter(r => Object.values(r.data).join(' ').toLowerCase().includes(q)) : list; };
-  const recTools = (kind, extra = '') => `<div class="toolbar wrap-tools rec-tools"><label class="search-box wide-search"><span>⌕</span><input data-rec-search="${kind}" value="${esc(S.recQ[kind] || '')}" placeholder="Suchen …"></label>${extra}<button type="button" class="button ghost desk-only" data-cols="${kind}" title="Spalten ein- und ausblenden">☷ Spalten${hiddenCols(kind).size ? ` <span class="nav-count">${hiddenCols(kind).size} aus</span>` : ''}</button>${recCan(kind, true) ? `<button type="button" class="button ${kind === 'pharma_sale' ? 'ghost' : 'primary'}" data-rec-new="${kind}" ${kind === 'pharma_sale' ? 'title="Verkauf ohne Preisliste von Hand eintragen"' : ''}>＋ ${kind === 'pharma_sale' ? 'Von Hand' : esc(REC[kind].name)}</button>` : ''}</div>`;
+  const recTools = (kind, extra = '') => `<div class="toolbar wrap-tools rec-tools"><label class="search-box wide-search"><span>⌕</span><input data-rec-search="${kind}" value="${esc(S.recQ[kind] || '')}" placeholder="Suchen …"></label>${extra}<button type="button" class="button ghost desk-only" data-cols="${kind}" title="Spalten ein- und ausblenden">☷ Spalten${hiddenCols(kind).size ? ` <span class="nav-count">${hiddenCols(kind).size} aus</span>` : ''}</button>${recCanAdd(kind) ? `<button type="button" class="button ${kind === 'pharma_sale' ? 'ghost' : 'primary'}" data-rec-new="${kind}" ${kind === 'pharma_sale' ? 'title="Verkauf ohne Preisliste von Hand eintragen"' : ''}>＋ ${kind === 'pharma_sale' ? 'Von Hand' : esc(REC[kind].name)}</button>` : ''}</div>`;
 
   function openRecEditor(kind, rid = null, preset = {}) {
     const s = REC[kind], r = rid ? S.records.find(x => x.id === rid) : null, d = r ? r.data : preset;
@@ -3589,6 +3592,8 @@
       + `<div class="panel table-panel">${recTable(tab, list, { filtered: !!((S.recQ[tab] || '').trim() || sf) })}</div>`;
   }
 
+  // Seite „Bewerber“ für Mitglieder mit Recht: gleiche Liste wie in der Verwaltung, Rechte je Aktion
+  function renderApplicants() { const el = $('#applicants-body'); if (el) renderAdminRecords(el, 'applicant'); }
   // Verwaltung: Bewerbungen & Kündigungen
   function renderAdminRecords(body, kind) {
     const every = recsOf(kind), hf = S.appF || '', isApp = kind === 'applicant', showArch = isApp && !!S.appArch, nArch = isApp ? every.filter(r => r.data.archived).length : 0;
