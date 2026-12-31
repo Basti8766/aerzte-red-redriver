@@ -160,3 +160,5 @@ Veröffentlichung: Die GitHub-Action baut jetzt nach `_site` (nur Webseiten-Date
 `rights_v45.sql` (inkl. v46, Archiv ab 10 Tagen): Dienstprotokoll-Archiv – Spalte `arr_duty.archived_at`, Funktion `arr_duty_archive()` läuft täglich 03:25 (Cron `arr-duty-archive`) und archiviert beendete Dienste, die älter als 10 Tage sind; RPC `arr_duty_clear_ids` löscht genau die angezeigten Einträge (Recht `duty_delete_log`).
 `rights_v47.sql`: Archiv-Einträge zurück ins Dienstprotokoll holen – Spalte `arr_duty.keep_visible`, RPC `arr_duty_unarchive` (Recht `duty_log`); die Archivierung überspringt solche Einträge.
 `rights_v48.sql`: Recht „Bewerber eintragen“ (`applicants_add`) getrennt von „Bewerbungen bearbeiten“; Rollen mit Bearbeiten-Recht erhalten es automatisch. `arr_save_record` prüft beim Neuanlegen einer Bewerbung dieses Recht.
+
+`rights_v49.sql`: Die Standardrolle (`is_default`, derzeit „Mitarbeiter“) erhält `applicants_add`, damit Mitglieder Bewerber eintragen können.
