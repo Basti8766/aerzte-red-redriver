@@ -2619,7 +2619,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
-    { v: '2026-12-31.2', t: 'Menüpunkt „Bewerber“ 📝', i: ['📝 Neuer Menüpunkt „Bewerber“ im Team-Bereich', '👀 Ansehen: Recht „Bewerbungen ansehen“', '➕ Eintragen: neues Recht „Bewerber eintragen“ (Rollen mit Bearbeiten-Recht bekommen es automatisch)', '📋 Beim Neueintragen gibt es nur die Felder für Name, Infos & Co.; Status-Häkchen setzt man in der Verwaltung', '✏ Bearbeiten: Recht „Bewerbungen bearbeiten“'] },
+    { v: '2026-12-31.2', t: 'Menüpunkt „Bewerber“ 📝', i: ['📝 Neuer Menüpunkt „Bewerber“ im Team-Bereich', '👀 Ansehen: Recht „Bewerbungen ansehen“', '➕ Eintragen: neues Recht „Bewerber eintragen“ (Rollen mit Bearbeiten-Recht bekommen es automatisch)', '📋 Der Menüpunkt zeigt nur noch den Button „Bewerbung“ zum Anlegen; Liste und Status-Häkchen gibt es in der Verwaltung', '✏ Bearbeiten: Recht „Bewerbungen bearbeiten“'] },
     { v: '2026-12-31', t: 'Archiv zurückholen ↩', i: ['↩ Im Archiv-Zeitraum des Dienstprotokolls gibt es „Zurück ins Protokoll“', '📌 Zurückgeholte Einträge bleiben im Hauptprotokoll, auch wenn sie älter als 10 Tage sind'] },
     { v: '2026-12-30.2', t: 'Einführung mit Bildern 📖', i: ['📖 Die Einführung unter Einstellungen ist ausführlicher: 14 Schritte zu Menü, Dienst, Schwarzem Brett, Kalender, Pharmazie, Lehrbuch, Profil und Verwaltung', '🖼 Viele Schritte zeigen einen Screenshot der Seite', '↻ Erneut ansehen: Einstellungen → Einführung starten'] },
     { v: '2026-12-30', t: 'Dienst-Archiv & neue Verwaltung 🗂', i: ['🗂 Dienstzeiten, die älter als 10 Tage sind, wandern automatisch ins Archiv (Zeitraum „Archiv“ im Dienstprotokoll)', '⏱ Neue Gruppe „Dienst“ in der Verwaltung: Jetzt im Dienst und das Dienstprotokoll', '⚙ Einstellungen enthält jetzt nur noch Städte & Abmeldung, Menü und Hinweise', '🧾 „Protokoll“ heißt jetzt „Systemprotokoll“', '✉ Neue Gruppe „Rückmeldungen“: IT-Anliegen und Fehlerberichte', '📊 Aktivität ist jetzt unter Berichte zu finden'] },
@@ -3595,7 +3595,13 @@
   }
 
   // Seite „Bewerber“ für Mitglieder mit Recht: gleiche Liste wie in der Verwaltung, Rechte je Aktion
-  function renderApplicants() { const el = $('#applicants-body'); if (el) renderAdminRecords(el, 'applicant'); }
+  // Menüpunkt Bewerber: nur zum Anlegen eines Bewerbers (Liste & Status stehen in der Verwaltung)
+  function renderApplicants() {
+    const el = $('#applicants-body'); if (!el) return;
+    el.innerHTML = recCanAdd('applicant')
+      ? `<div class="panel admin-panel"><div class="panel-head"><div><p class="eyebrow">BEWERBUNG</p><h3>Neuen Bewerber eintragen</h3></div></div><button type="button" class="button primary" data-rec-new="applicant">＋ Bewerbung</button></div>`
+      : '<p class="muted empty-line">Du hast kein Recht, Bewerber einzutragen.</p>';
+  }
   // Verwaltung: Bewerbungen & Kündigungen
   function renderAdminRecords(body, kind) {
     const every = recsOf(kind), hf = S.appF || '', isApp = kind === 'applicant', showArch = isApp && !!S.appArch, nArch = isApp ? every.filter(r => r.data.archived).length : 0;
