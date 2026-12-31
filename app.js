@@ -239,6 +239,7 @@
     async dutyDelete(id) { return run(db.rpc('arr_duty_delete', { p_id: id })); },
     async dutyClear(from, user, city) { return run(db.rpc('arr_duty_clear', { p_from: from || null, p_user: user || null, p_city: city || null })); },
     async dutyClearIds(ids) { return run(db.rpc('arr_duty_clear_ids', { p_ids: ids })); },
+    async dutyUnarchiveIds(ids) { return run(db.rpc('arr_duty_unarchive', { p_ids: ids })); },
     async dutyPing() { return run(db.rpc('arr_duty_ping')); },
     async sellCart(items, buyer, partner, cash, force) { return run(db.rpc('arr_sell_cart', { p_items: items, p_buyer: buyer || null, p_partner: partner || null, p_cash: !!cash, p_force: !!force })); },
     async saleCancel(id, reason) { return run(db.rpc('arr_sale_cancel', { p_sale: id, p_reason: reason || null })); },
@@ -503,6 +504,7 @@
       async dutyUpdate(did, cid, start, end) { const x = duty.find(d => d.id === did); if (!x) throw new Error('Dieser Eintrag existiert nicht mehr.'); if (end && end < start) throw new Error('Das Ende liegt vor dem Beginn.'); const c = cid && cities.find(k => k.id === cid); Object.assign(x, { started_at: start, ended_at: end || null, auto_ended: end === x.ended_at ? x.auto_ended : false }, c ? { city_id: c.id, city_name: c.name } : {}); },
       async dutyDelete(did) { duty.splice(duty.findIndex(d => d.id === did), 1); },
       async dutyClear(from, user, city) { const keep = duty.filter(d => !d.ended_at || (from && d.started_at < from) || (user && d.user_id !== user) || (city && d.city_name !== city)); const n = duty.length - keep.length; duty.splice(0, duty.length, ...keep); return n; },
+      async dutyUnarchiveIds(ids) { const set = new Set(ids); let n = 0; duty.forEach(d => { if (set.has(d.id)) { d.kept = true; n++; } }); return n; },
       async dutyClearIds(ids) { const set = new Set(ids); const keep = duty.filter(d => !(d.ended_at && set.has(d.id))); const n = duty.length - keep.length; duty.splice(0, duty.length, ...keep); return n; },
       async dutyPing() { return duty.some(x => x.user_id === ME && !x.ended_at); },
       async saveNavOrder(order) { settings.nav_order = order; },
@@ -592,7 +594,7 @@
       async saveCity(c) { const v = c.name.trim(); if (cities.some(x => x.name.toLowerCase() === v.toLowerCase() && x.id !== c.id)) throw new Error('Diese Stadt gibt es schon.'); if (c.id) { cities.find(x => x.id === c.id).name = v; duty.forEach(x => { if (x.city_id === c.id && !x.ended_at) x.city_name = v; }); } else cities.push({ id: id(), name: v, sort: Math.max(0, ...cities.map(x => x.sort)) + 1 }); },
       async deleteCity(cid) { cities.splice(cities.findIndex(x => x.id === cid), 1); duty.forEach(x => { if (x.city_id === cid) x.city_id = null; }); },
       async reorderCities(ids) { ids.forEach((cid, i) => { cities.find(x => x.id === cid).sort = i + 1; }); },
-      async loadDutyLog() { return clone(duty).map(d => ({ ...d, archived_at: d.archived_at || (d.ended_at && Date.now() - new Date(d.started_at) > 10 * 864e5 ? new Date().toISOString() : null) })); },
+      async loadDutyLog() { return clone(duty).map(d => ({ ...d, archived_at: d.archived_at || (!d.kept && d.ended_at && Date.now() - new Date(d.started_at) > 10 * 864e5 ? new Date().toISOString() : null) })); },
       async loadReplies(pid) { return clone(replies.filter(r => r.post_id === pid)); },
       async updateMe(patch) { Object.assign(me(), patch); },
       async setTg(uid, tg) { if (tg && !/^\d{1,8}$/.test(tg)) throw new Error('Die TG-Nummer darf nur aus 1 bis 8 Ziffern bestehen.'); profiles.find(p => p.id === uid).tg = tg || null; },
@@ -1609,7 +1611,7 @@
     const cityNames = [...new Set([...S.cities.map(c => c.name), ...S.dutyLog.map(x => x.city_name)])];
     el.innerHTML = `<div class="panel-head"><div><p class="eyebrow">PROTOKOLL</p><h3>Dienstprotokoll</h3></div><span class="pill muted-pill">${rows.length} · ${durTxt(total)}</span></div>
       <div class="toolbar admin-toolbar wrap-tools"><select class="select-box" id="duty-user" aria-label="Mitglied"><option value="">Alle Mitglieder</option>${users.map(([id, n]) => `<option value="${id}" ${id === f.user ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><select class="select-box" id="duty-city" aria-label="Stadt"><option value="">Alle Städte</option>${cityNames.map(n => `<option ${n === f.city ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><select class="select-box" id="duty-range" aria-label="Zeitraum">${DUTY_RANGES.map(([v, l]) => `<option value="${v}" ${v === f.range ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <span class="tool-gap"></span><button type="button" class="button secondary sm-btn" data-duty-pdf ${rows.length ? '' : 'disabled'}>⤓ PDF herunterladen</button>${can('duty_delete_log') ? `<button type="button" class="button ghost danger sm-btn" data-duty-clear ${rows.some(x => x.ended_at) ? '' : 'disabled'}>Protokoll löschen</button>` : ''}</div>
+        <span class="tool-gap"></span>${f.range === 'archive' && can('duty_log') ? `<button type="button" class="button secondary sm-btn" data-duty-unarchive ${rows.length ? '' : 'disabled'}>↩ Zurück ins Protokoll</button>` : ''}<button type="button" class="button secondary sm-btn" data-duty-pdf ${rows.length ? '' : 'disabled'}>⤓ PDF herunterladen</button>${can('duty_delete_log') ? `<button type="button" class="button ghost danger sm-btn" data-duty-clear ${rows.some(x => x.ended_at) ? '' : 'disabled'}>Protokoll löschen</button>` : ''}</div>
       <p class="muted admin-hint">PDF und Löschen gelten für den eingestellten Filter: <b>${esc(f.label)}</b>.${f.range === 'archive' ? ' Archiv: abgeschlossene Dienste, die älter als 10 Tage sind.' : ' Dienste, die älter als 10 Tage sind, wandern automatisch ins Archiv.'}</p>
       <div class="table-wrap"><table class="data-table duty-table"><thead><tr><th>Mitglied</th><th>Stadt</th><th>Im Dienst</th><th>Außer Dienst</th><th>Dauer</th>${edit ? '<th class="right">Aktionen</th>' : ''}</tr></thead><tbody>${rows.map(x => `<tr><td data-l="Mitglied"><button type="button" class="link-name" data-member="${x.user_id}">${esc(nameOf(x.user_id))}</button></td><td data-l="Stadt">${esc(x.city_name)}</td><td data-l="Im Dienst">${dtShort(x.started_at)}</td><td data-l="Außer Dienst">${x.ended_at ? dtShort(x.ended_at) + (x.auto_ended ? ' <span class="duty-chip auto" title="Automatisch abgemeldet – Seite war geschlossen">automatisch</span>' : '') : '<span class="duty-chip on">läuft</span>'}</td><td data-l="Dauer">${durTxt(dutyMs(x))}</td>${edit ? `<td class="right" data-l=""><div class="row-actions"><button type="button" class="icon-button small-icon" data-duty-edit="${x.id}" title="Bearbeiten" aria-label="Bearbeiten">✎</button><button type="button" class="icon-button small-icon danger" data-duty-del="${x.id}" title="Löschen" aria-label="Löschen">🗑</button></div></td>` : ''}</tr>`).join('') || `<tr><td colspan="${edit ? 6 : 5}" class="empty-cell">Keine Einträge in diesem Zeitraum.</td></tr>`}</tbody></table></div>`;
   }
@@ -1634,6 +1636,12 @@
         return ok;
       }
     });
+  }
+  async function askDutyUnarchive() {
+    const f = dutyFilter(), ids = f.rows.map(x => x.id);
+    if (!ids.length) { toast('Im Archiv gibt es in diesem Filter nichts zurückzuholen.'); return; }
+    const ok = await guarded(() => api.dutyUnarchiveIds(ids), `${ids.length} Einträge zurück im Dienstprotokoll ✓`);
+    if (ok) { S.dutyLog = null; await reload(); }
   }
   function askDutyClear(afterPdf) {
     const f = dutyFilter(), n = f.rows.filter(x => x.ended_at).length, open = f.rows.length - n;
@@ -2611,6 +2619,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
+    { v: '2026-12-31', t: 'Archiv zurückholen ↩', i: ['↩ Im Archiv-Zeitraum des Dienstprotokolls gibt es „Zurück ins Protokoll“', '📌 Zurückgeholte Einträge bleiben im Hauptprotokoll, auch wenn sie älter als 10 Tage sind'] },
     { v: '2026-12-30.2', t: 'Einführung mit Bildern 📖', i: ['📖 Die Einführung unter Einstellungen ist ausführlicher: 14 Schritte zu Menü, Dienst, Schwarzem Brett, Kalender, Pharmazie, Lehrbuch, Profil und Verwaltung', '🖼 Viele Schritte zeigen einen Screenshot der Seite', '↻ Erneut ansehen: Einstellungen → Einführung starten'] },
     { v: '2026-12-30', t: 'Dienst-Archiv & neue Verwaltung 🗂', i: ['🗂 Dienstzeiten, die älter als 10 Tage sind, wandern automatisch ins Archiv (Zeitraum „Archiv“ im Dienstprotokoll)', '⏱ Neue Gruppe „Dienst“ in der Verwaltung: Jetzt im Dienst und das Dienstprotokoll', '⚙ Einstellungen enthält jetzt nur noch Städte & Abmeldung, Menü und Hinweise', '🧾 „Protokoll“ heißt jetzt „Systemprotokoll“', '✉ Neue Gruppe „Rückmeldungen“: IT-Anliegen und Fehlerberichte', '📊 Aktivität ist jetzt unter Berichte zu finden'] },
     { v: '2026-12-28.3', t: 'Pharmazie: sauberere Buchungen ⚗', i: ['🔗 Zutaten sind jetzt fest mit dem Lagerartikel verknüpft – auch nach dem Umbenennen', '⚠ Herstellen mit Zutaten, die es nicht im Lager gibt, fragt vorher nach (statt still „aus dem Nichts“ zu buchen)', '➕ Steht eine Zutat doppelt im Rezept, wird der Bedarf zusammengerechnet', '↩ Storno bucht nur zurück, was beim Verkauf wirklich abgezogen wurde', '🔒 Verkäufe aus dem Verkaufsfenster und ihre Kassenbuchungen sind gegen Löschen/Ändern geschützt – Korrektur per Storno', '💰 Kassenstand zählt nur bezahlte Buchungen, offene Beträge werden extra angezeigt'] },
@@ -3874,6 +3883,7 @@
     if (t.id === 'duty-btn') return toggleDuty();
     if (d.dutyPdf !== undefined) return exportDutyPdf(t);
     if (d.dutyClear !== undefined) return askDutyClear(false);
+    if (d.dutyUnarchive !== undefined) return askDutyUnarchive();
     if (d.dutyEdit) return openDutyEditor(d.dutyEdit);
     if (d.dutyDel) { if (!armed(t, '✓?')) return; if (await guarded(() => api.dutyDelete(d.dutyDel), 'Dienstzeit gelöscht.')) { S.dutyLog = null; await reload(); } return; }
     if (d.cityNew !== undefined) return openCityEditor(null);
