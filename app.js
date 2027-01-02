@@ -2619,6 +2619,7 @@
   }
   // ───────────── Was ist neu? ─────────────
   const NEWS = [
+    { v: '2027-01-02', t: 'Neuerungen erneut öffnen 📋', i: ['📋 Unter Einstellungen gibt es „Was ist neu?“: damit öffnest du alle Neuerungen erneut', '🧾 Die Rolle „Mitarbeiter“ darf Bewerber eintragen', '📱 Handy: Trennlinien in den Benachrichtigungen sind ausgerichtet'] },
     { v: '2026-12-31.2', t: 'Menüpunkt „Bewerber“ 📝', i: ['📝 Neuer Menüpunkt „Bewerber“ im Team-Bereich', '👀 Ansehen: Recht „Bewerbungen ansehen“', '➕ Eintragen: neues Recht „Bewerber eintragen“ (Rollen mit Bearbeiten-Recht und die Standardrolle bekommen es automatisch)', '📋 Der Menüpunkt zeigt nur noch den Button „Bewerbung“ zum Anlegen; Liste und Status-Häkchen gibt es in der Verwaltung', '👥 Die Standardrolle „Mitarbeiter“ darf Bewerber eintragen', '✏ Bearbeiten: Recht „Bewerbungen bearbeiten“'] },
     { v: '2026-12-31', t: 'Archiv zurückholen ↩', i: ['↩ Im Archiv-Zeitraum des Dienstprotokolls gibt es „Zurück ins Protokoll“', '📌 Zurückgeholte Einträge bleiben im Hauptprotokoll, auch wenn sie älter als 10 Tage sind'] },
     { v: '2026-12-30.2', t: 'Einführung mit Bildern 📖', i: ['📖 Die Einführung unter Einstellungen ist ausführlicher: 14 Schritte zu Menü, Dienst, Schwarzem Brett, Kalender, Pharmazie, Lehrbuch, Profil und Verwaltung', '🖼 Viele Schritte zeigen einen Screenshot der Seite', '↻ Erneut ansehen: Einstellungen → Einführung starten'] },
@@ -4008,6 +4009,7 @@
     if (d.fileNoteDel) { const nid = d.fileNoteDel; return confirmBox('Eintrag löschen?', 'Der Eintrag wird aus der Personalakte entfernt.', 'Löschen', async () => { const ok = await guarded(() => api.staffNoteDelete(nid), 'Eintrag gelöscht'); if (ok) { S.fileData = null; renderFile(true); } return ok; }); }
     if (d.cols) return openColsEditor(d.cols);
     if (t.id === 'tour-again') return startTour(0);
+    if (t.id === 'news-again') return showNews(true);
     if (d.permGroup !== undefined) { const box = t.closest('.perms'), ins = [...box.querySelectorAll('input[name=perm]:not([disabled])')]; const on = !ins.every(i => i.checked); ins.forEach(i => { i.checked = on; }); return; }
     if (d.permAll) { const on = d.permAll === '1'; t.closest('form')?.querySelectorAll('input[name=perm]:not([disabled])').forEach(i => { i.checked = on; }); return; }
   });
